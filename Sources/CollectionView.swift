@@ -5,7 +5,10 @@ struct CollectionView: View {
     @State private var sort = SortOrder.newest
     @State private var selected: Slab?
     @State private var selectedCert: CertSlab?
-    @State private var showCerts = false
+    @State private var section = Shelf.pulls
+    @State private var selectedPull: PackPull?
+
+    enum Shelf: Hashable { case pulls, rolls, certs }
 
     enum SortOrder: String, CaseIterable, Identifiable {
         case newest = "Newest", price = "Price", grade = "Grade"
@@ -17,6 +20,22 @@ struct CollectionView: View {
         case .newest: return store.slabs
         case .price: return store.slabs.sorted { $0.price > $1.price }
         case .grade: return store.slabs.sorted { ($0.grade, $0.price) > ($1.grade, $1.price) }
+        }
+    }
+
+    private var shelfValue: Double {
+        switch section {
+        case .pulls: return store.pullsValue
+        case .rolls: return store.slabs.reduce(0) { $0 + $1.price }
+        case .certs: return store.certs.reduce(0) { $0 + ($1.price ?? 0) }
+        }
+    }
+
+    private var sortedPulls: [PackPull] {
+        switch sort {
+        case .newest: return store.pulls
+        case .price: return store.pulls.sorted { $0.price > $1.price }
+        case .grade: return store.pulls.sorted { ($0.grade ?? 0, $0.price) > ($1.grade ?? 0, $1.price) }
         }
     }
 
@@ -35,16 +54,17 @@ struct CollectionView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(money(store.totalValue, cents: false))
+                        Text(money(shelfValue, cents: false))
                             .font(.system(size: 28, weight: .bold))
                             .foregroundStyle(Theme.value)
-                        Text("total · \(store.slabs.count) slabs")
+                        Text(section == .pulls ? "pack pulls · sellable" : "showcase · not sellable")
                             .foregroundStyle(Theme.soft)
                     }
 
-                    Picker("Show", selection: $showCerts) {
-                        Text("My rolls (\(store.slabs.count))").tag(false)
-                        Text("Real certs (\(store.certs.count))").tag(true)
+                    Picker("Show", selection: $section) {
+                        Text("Packs (\(store.pulls.count))").tag(Shelf.pulls)
+                        Text("Free (\(store.slabs.count))").tag(Shelf.rolls)
+                        Text("Certs (\(store.certs.count))").tag(Shelf.certs)
                     }
                     .pickerStyle(.segmented)
 
@@ -53,7 +73,19 @@ struct CollectionView: View {
                     }
                     .pickerStyle(.segmented)
 
-                    if showCerts {
+                    if section == .pulls {
+                        if store.pulls.isEmpty {
+                            Text("No pack pulls yet. Open some on the Packs tab.")
+                                .foregroundStyle(Theme.soft)
+                                .padding(.top, 20)
+                        }
+                        LazyVGrid(columns: columns, spacing: 12) {
+                            ForEach(sortedPulls) { pull in
+                                Button { selectedPull = pull } label: { PullTile(pull: pull) }
+                                    .buttonStyle(.plain)
+                            }
+                        }
+                    } else if section == .certs {
                         if store.certs.isEmpty {
                             Text("No real certs yet. Tap Mystery cert on the Roll tab.")
                                 .foregroundStyle(Theme.soft)
@@ -85,6 +117,10 @@ struct CollectionView: View {
             .navigationTitle("My collection")
             .sheet(item: $selected) { slab in
                 SlabDetail(slab: slab)
+                    .presentationDetents([.large])
+            }
+            .sheet(item: $selectedPull) { pull in
+                PullDetail(pull: pull)
                     .presentationDetents([.large])
             }
             .sheet(item: $selectedCert) { cert in
@@ -226,6 +262,78 @@ struct CertDetail: View {
                 if let link = cert.psaLink {
                     Link("See it on PSA (#\(cert.cert))", destination: link)
                         .font(.system(size: 15, weight: .semibold))
+                }
+                Spacer()
+            }
+            .padding(20)
+        }
+    }
+}
+
+struct PullTile: View {
+    let pull: PackPull
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            PullSlabView(pull: pull, compact: true)
+                .frame(height: 150)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 6)
+            Text(pull.name)
+                .font(.system(size: 14))
+                .lineLimit(1)
+            Text(money(pull.price))
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(Theme.value)
+                .lineLimit(1)
+            Text(pull.tier)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.soft)
+                .lineLimit(1)
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 14)
+                .fill(LinearGradient(colors: [Color(hex: 0x1a2a24), Color(hex: 0x111b17)], startPoint: .top, endPoint: .bottom))
+        )
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
+    }
+}
+
+struct PullDetail: View {
+    let pull: PackPull
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack {
+            AppBackground()
+            VStack(spacing: 16) {
+                HStack {
+                    Spacer()
+                    Button("Done") { dismiss() }
+                        .font(.system(size: 17, weight: .semibold))
+                }
+                PullSlabView(pull: pull)
+                    .frame(maxWidth: 300)
+                    .shadow(color: .black.opacity(0.6), radius: 18, y: 22)
+                Text(money(pull.price))
+                    .font(.system(size: 40, weight: .bold))
+                Text(pull.name + (pull.grade.map { " · \(gradeWord($0)) \($0)" } ?? ""))
+                    .font(.system(size: 17, weight: .medium))
+                Text("\(String(pull.year)) \(pull.set) #\(pull.number) · from \(pull.tier)")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.soft)
+                    .multilineTextAlignment(.center)
+                Button {
+                    store.sell(pull)
+                    dismiss()
+                } label: {
+                    Text("Sell for \(money(store.sellValue(pull))) play money")
+                        .font(.system(size: 17, weight: .bold))
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .foregroundStyle(.white)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.green))
                 }
                 Spacer()
             }

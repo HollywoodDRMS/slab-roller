@@ -1,0 +1,227 @@
+import SwiftUI
+
+// MARK: - Card pool (thousands of cards with live TCGplayer prices)
+
+struct PoolCard: Identifiable, Hashable {
+    let id: String        // unique id in the pool
+    let imageID: String   // Pokémon TCG API id, used for the picture
+    let name: String
+    let set: String
+    let year: Int
+    let price: Double
+    let grade: Int?       // only for the PriceCharting slab entries
+
+    var number: String { String(imageID.split(separator: "-").last ?? "") }
+    private var setID: String { imageID.split(separator: "-").dropLast().joined(separator: "-") }
+    var smallImage: URL? { URL(string: "https://images.pokemontcg.io/\(setID)/\(number).png") }
+    var largeImage: URL? { URL(string: "https://images.pokemontcg.io/\(setID)/\(number)_hires.png") }
+}
+
+/// Loads the card list: newest download from GitHub, else the copy saved on the phone, else the one inside the app
+@MainActor
+final class PoolStore: ObservableObject {
+    @Published private(set) var cards: [PoolCard] = []   // sorted cheapest first
+    @Published private(set) var updated: String = ""
+
+    private let remote = URL(string: "https://raw.githubusercontent.com/HollywoodDRMS/slab-roller/pool/pool.json")
+    private var cacheFile: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("pool.json")
+    }
+
+    init() {
+        if let data = try? Data(contentsOf: cacheFile), load(data) { return }
+        if let url = Bundle.main.url(forResource: "pool", withExtension: "json"),
+           let data = try? Data(contentsOf: url) {
+            _ = load(data)
+        }
+    }
+
+    func refresh() async {
+        guard let remote else { return }
+        var request = URLRequest(url: remote)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 30
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+        if load(data) {
+            try? data.write(to: cacheFile)
+        }
+    }
+
+    /// Reads pool.json. Returns false if it's broken or too small to use.
+    @discardableResult
+    private func load(_ data: Data) -> Bool {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let rows = json["cards"] as? [[Any]], rows.count > 500 else { return false }
+        var list: [PoolCard] = []
+        list.reserveCapacity(rows.count + 120)
+        for row in rows where row.count >= 5 {
+            guard let id = row[0] as? String, let name = row[1] as? String,
+                  let set = row[2] as? String else { continue }
+            let year = (row[3] as? NSNumber)?.intValue ?? 0
+            let price = (row[4] as? NSNumber)?.doubleValue ?? 0
+            guard price > 0 else { continue }
+            list.append(PoolCard(id: id, imageID: id, name: name, set: set, year: year, price: price, grade: nil))
+        }
+        // Add our 28 PriceCharting slabs at grades 7–10, so big packs have big hits
+        for card in Catalog.cards {
+            for grade in 7...10 {
+                list.append(PoolCard(id: "pc-\(card.id)-\(grade)", imageID: card.id,
+                                     name: card.name, set: card.set, year: card.year,
+                                     price: card.price(grade: grade), grade: grade))
+            }
+        }
+        list.sort { $0.price < $1.price }
+        cards = list
+        updated = json["updated"] as? String ?? ""
+        return true
+    }
+
+    /// First index whose price is >= value
+    private func lowerBound(_ value: Double) -> Int {
+        var lo = 0, hi = cards.count
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if cards[mid].price < value { lo = mid + 1 } else { hi = mid }
+        }
+        return lo
+    }
+
+    func cards(from low: Double, to high: Double) -> ArraySlice<PoolCard> {
+        guard !cards.isEmpty else { return [] }
+        let a = lowerBound(low), b = lowerBound(high)
+        return a < b ? cards[a..<b] : []
+    }
+
+    /// A random card priced inside the band, or the closest card if the band is empty
+    func randomCard(from low: Double, to high: Double) -> PoolCard? {
+        let band = cards(from: low, to: high)
+        if let pick = band.randomElement() { return pick }
+        guard !cards.isEmpty else { return nil }
+        let i = min(lowerBound(low), cards.count - 1)
+        return cards[i]
+    }
+
+    /// The most valuable cards a tier can give
+    func grails(for tier: PackTier, count: Int = 6) -> [PoolCard] {
+        Array(cards(from: tier.minValue, to: tier.maxValue + 0.01).suffix(count).reversed())
+    }
+
+    /// Targets for forging: cards between 1.2× and 20× the value you put in, spread out by price
+    func forgeTargets(above value: Double) -> [PoolCard] {
+        let band = Array(cards(from: value * 1.2, to: value * 20))
+        guard band.count > 40 else { return band }
+        let step = Double(band.count - 1) / 39.0
+        return (0..<40).map { band[Int(Double($0) * step)] }
+    }
+}
+
+// MARK: - Pack tiers (odds from Rips by Triumph's "Normal" pack style)
+
+struct Band {
+    let low: Double
+    let high: Double
+    let percent: Double
+}
+
+struct PackTier: Identifiable {
+    let id: String
+    let name: String
+    let price: Double
+    let minValue: Double
+    let maxValue: Double
+    let bands: [Band]
+    let colors: [Color]
+    /// True when the video didn't show this tier's odds, so they're copied from the tiers around it
+    let oddsEstimated: Bool
+
+    func rollBand() -> Band {
+        pickWeighted(bands) { $0.percent }
+    }
+}
+
+private func bands(_ list: [(Double, Double, Double)]) -> [Band] {
+    list.map { Band(low: $0.0, high: $0.1, percent: $0.2) }
+}
+
+enum Packs {
+    static let tiers: [PackTier] = [
+        PackTier(id: "starter", name: "Starter Pack", price: 1, minValue: 0.10, maxValue: 20,
+                 bands: bands([(0.10, 1, 60), (1, 2, 29.6), (2, 3, 7.9), (3, 4, 1.9), (4, 20, 0.6)]),
+                 colors: [Color(hex: 0x1b1b1d), Color(hex: 0xf26a1b)], oddsEstimated: false),
+        PackTier(id: "select", name: "Select Pack", price: 2.5, minValue: 0.50, maxValue: 50,
+                 bands: bands([(0.5, 1, 27.1), (1, 2.5, 22.9), (2.5, 3, 20), (3, 4, 19.4), (4, 5, 6.9), (5, 50, 3.7)]),
+                 colors: [Color(hex: 0x111214), Color(hex: 0x3a3a3f)], oddsEstimated: false),
+        PackTier(id: "basic", name: "Basic Pack", price: 5, minValue: 1, maxValue: 100,
+                 bands: bands([(1, 2, 29.8), (2, 5, 20.2), (5, 6, 21.8), (6, 7, 11.5), (7, 11, 13.6), (11, 100, 3.1)]),
+                 colors: [Color(hex: 0xf26a1b), Color(hex: 0xffa24a)], oddsEstimated: false),
+        PackTier(id: "signature", name: "Signature Pack", price: 10, minValue: 3, maxValue: 200,
+                 bands: bands([(3, 4, 29.8), (4, 10, 20.2), (10, 12, 21.8), (12, 14, 11.5), (14, 22, 13.6), (22, 200, 3.1)]),
+                 colors: [Color(hex: 0x7a2e0e), Color(hex: 0xd2561c)], oddsEstimated: true),
+        PackTier(id: "bronze", name: "Bronze Pack", price: 25, minValue: 8, maxValue: 500,
+                 bands: bands([(8, 10, 29.8), (10, 25, 20.2), (25, 30, 21.8), (30, 35, 11.5), (35, 55, 13.6), (55, 500, 3.1)]),
+                 colors: [Color(hex: 0x6b3417), Color(hex: 0xc9784a)], oddsEstimated: true),
+        PackTier(id: "silver", name: "Silver Pack", price: 50, minValue: 15, maxValue: 1_000,
+                 bands: bands([(15, 20, 21.3), (20, 50, 28.7), (50, 55, 14), (55, 65, 16.6), (65, 85, 14.7), (85, 1_000, 4.6)]),
+                 colors: [Color(hex: 0x5c6670), Color(hex: 0xdfe5ea)], oddsEstimated: false),
+        PackTier(id: "gold", name: "Gold Pack", price: 100, minValue: 30, maxValue: 2_000,
+                 bands: bands([(30, 50, 34.3), (50, 100, 15.7), (100, 125, 30.2), (125, 150, 10.1), (150, 175, 4.6), (175, 2_000, 5)]),
+                 colors: [Color(hex: 0x8a6510), Color(hex: 0xf3cf5a)], oddsEstimated: false),
+        PackTier(id: "sapphire", name: "Sapphire Pack", price: 250, minValue: 75, maxValue: 5_000,
+                 bands: bands([(75, 100, 21.9), (100, 250, 28.1), (250, 275, 14.8), (275, 325, 17), (325, 437.5, 13.5), (437.5, 5_000, 4.8)]),
+                 colors: [Color(hex: 0x0f2f8a), Color(hex: 0x3f7cf0)], oddsEstimated: true),
+        PackTier(id: "amethyst", name: "Amethyst Pack", price: 500, minValue: 150, maxValue: 10_000,
+                 bands: bands([(150, 200, 22.5), (200, 500, 27.5), (500, 550, 12.7), (550, 700, 23.1), (700, 900, 10.2), (900, 10_000, 4.1)]),
+                 colors: [Color(hex: 0x3d1475), Color(hex: 0x9b4ae6)], oddsEstimated: false),
+        PackTier(id: "ruby", name: "Ruby Pack", price: 1_000, minValue: 300, maxValue: 20_000,
+                 bands: bands([(300, 400, 21.9), (400, 1_000, 28.1), (1_000, 1_100, 14.8), (1_100, 1_300, 17), (1_300, 1_750, 13.5), (1_750, 20_000, 4.8)]),
+                 colors: [Color(hex: 0x6e0a12), Color(hex: 0xe0303c)], oddsEstimated: false),
+        PackTier(id: "diamond", name: "Diamond Pack", price: 2_500, minValue: 850, maxValue: 50_000,
+                 bands: bands([(850, 1_000, 21.9), (1_000, 2_500, 28.1), (2_500, 2_750, 14.8), (2_750, 3_250, 17), (3_250, 4_375, 13.5), (4_375, 50_000, 4.8)]),
+                 colors: [Color(hex: 0x6f8fa8), Color(hex: 0xe6f2fb)], oddsEstimated: true),
+        PackTier(id: "master", name: "Master Pack", price: 5_000, minValue: 1_500, maxValue: 170_000,
+                 bands: bands([(1_500, 2_000, 22.5), (2_000, 5_000, 27.5), (5_000, 5_750, 21.4), (5_750, 6_750, 10.8), (6_750, 8_750, 12.8), (8_750, 170_000, 4.9)]),
+                 colors: [Color(hex: 0x3a1016), Color(hex: 0x9c3b45)], oddsEstimated: false),
+        PackTier(id: "grandmaster", name: "Grandmaster Pack", price: 10_000, minValue: 3_000, maxValue: 198_512,
+                 bands: bands([(3_000, 4_000, 22.9), (4_000, 10_000, 27.1), (10_000, 11_250, 16.5), (11_250, 13_000, 13.9), (13_000, 17_500, 15.1), (17_500, 198_512, 4.5)]),
+                 colors: [Color(hex: 0x063b2a), Color(hex: 0x1fae7a)], oddsEstimated: false),
+    ]
+
+    static let bandColors: [Color] = [
+        Color(hex: 0x8a9098), Color(hex: 0x22b052), Color(hex: 0x2f6fe0),
+        Color(hex: 0x8a4ae0), Color(hex: 0xd83a3a), Color(hex: 0xe6c21c),
+    ]
+}
+
+// MARK: - A card pulled from a pack
+
+struct PackPull: Identifiable, Codable, Hashable {
+    let id: UUID
+    let cardID: String
+    let imageID: String
+    let name: String
+    let set: String
+    let year: Int
+    let price: Double
+    let grade: Int?
+    let tier: String
+    let date: Date
+
+    var number: String { String(imageID.split(separator: "-").last ?? "") }
+    private var setID: String { imageID.split(separator: "-").dropLast().joined(separator: "-") }
+    var largeImage: URL? { URL(string: "https://images.pokemontcg.io/\(setID)/\(number)_hires.png") }
+    var smallImage: URL? { URL(string: "https://images.pokemontcg.io/\(setID)/\(number).png") }
+
+    init(card: PoolCard, tier: String) {
+        id = UUID()
+        cardID = card.id
+        imageID = card.imageID
+        name = card.name
+        set = card.set
+        year = card.year
+        price = card.price
+        grade = card.grade
+        self.tier = tier
+        date = Date()
+    }
+}

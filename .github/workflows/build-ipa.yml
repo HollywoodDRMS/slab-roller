@@ -3,24 +3,58 @@ name: Build IPA
 on:
   push:
   workflow_dispatch:
+  schedule:
+    - cron: "17 9 * * *"   # refresh card prices every day
 
 permissions:
   contents: write
 
 jobs:
+  pool:
+    name: Card prices
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make the card pool
+        run: |
+          mkdir -p out
+          if python3 tools/make_pool.py out/pool.json && python3 -c "import json,sys; sys.exit(0 if len(json.load(open('out/pool.json'))['cards']) > 2000 else 1)"; then
+            echo "Fresh prices"
+          else
+            echo "Card API failed, using the last good pool"
+            curl -sfL -o out/pool.json "https://raw.githubusercontent.com/${{ github.repository }}/pool/pool.json" || echo '{"updated":"","cards":[]}' > out/pool.json
+          fi
+          python3 -c "import json; d=json.load(open('out/pool.json')); print(len(d['cards']), 'cards, updated', d['updated'])"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pool
+          path: out/pool.json
+
+      - name: Publish the pool for the app
+        if: github.ref == 'refs/heads/main'
+        run: |
+          cd out
+          git init -q -b pool
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add pool.json
+          git commit -qm "Card prices $(date +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pool
+
   build:
+    name: iPhone app
+    needs: pool
+    if: github.event_name != 'schedule'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check every card picture can be found
-        continue-on-error: true
-        run: |
-          for id in $(grep -o 'id: "[^"]*"' Sources/Catalog.swift | cut -d'"' -f2); do
-            set_id="${id%-*}"; num="${id##*-}"
-            code=$(curl -s -o /dev/null -I -m 20 -w "%{http_code}" "https://images.pokemontcg.io/$set_id/${num}_hires.png")
-            echo "$id -> picture $code"
-          done
+      - uses: actions/download-artifact@v4
+        with:
+          name: pool
+          path: Resources
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -30,6 +64,7 @@ jobs:
 
       - name: Build the app (unsigned)
         run: |
+          set -o pipefail
           xcodebuild \
             -project SlabRoller.xcodeproj \
             -scheme SlabRoller \
@@ -38,7 +73,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tail -n 60
+            build 2>&1 | grep -E "error:|warning: unre|BUILD" | head -n 80
           test -d build/Build/Products/Release-iphoneos/SlabRoller.app
 
       - name: Pack the IPA
@@ -58,27 +93,25 @@ jobs:
         run: |
           xcodebuild -project SlabRoller.xcodeproj -scheme SlabRoller -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build-sim build | tail -n 5
+            -derivedDataPath build-sim build | tail -n 3
           udid=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7]( Pro)? \(" | head -1 | grep -oE "[0-9A-F-]{36}")
           echo "Using simulator $udid"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" build-sim/Build/Products/Debug-iphonesimulator/SlabRoller.app
           mkdir -p shots
-          xcrun simctl launch "$udid" com.slabroller.app -autoRoll 6
-          sleep 45
-          xcrun simctl io "$udid" screenshot shots/1-roll.png
+          shot() { xcrun simctl io "$udid" screenshot "shots/$1.png"; }
+          xcrun simctl launch "$udid" com.slabroller.app -startTab 0
+          sleep 20; shot 1-packs
           xcrun simctl terminate "$udid" com.slabroller.app
-          xcrun simctl launch "$udid" com.slabroller.app -startTab 1
-          sleep 15
-          xcrun simctl io "$udid" screenshot shots/2-collection.png
-
-      - name: Upload screenshots
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: shots/
+          xcrun simctl launch "$udid" com.slabroller.app -startTab 0 -autoOpen 1
+          sleep 22; shot 2-opened
+          xcrun simctl terminate "$udid" com.slabroller.app
+          xcrun simctl launch "$udid" com.slabroller.app -startTab 2
+          sleep 12; shot 3-forge
+          xcrun simctl terminate "$udid" com.slabroller.app
+          xcrun simctl launch "$udid" com.slabroller.app -startTab 3
+          sleep 12; shot 4-collection
 
       - name: Save screenshots to the screenshots branch
         continue-on-error: true

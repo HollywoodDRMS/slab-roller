@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct SlabRollerApp: App {
     @StateObject private var store = Store()
+    @StateObject private var pool = PoolStore()
     /// Lets the screenshot step open a chosen tab (e.g. launch with "-startTab 1")
     @State private var tab = UserDefaults.standard.integer(forKey: "startTab")
 
@@ -14,19 +15,27 @@ struct SlabRollerApp: App {
     var body: some Scene {
         WindowGroup {
             TabView(selection: $tab) {
-                RollView()
-                    .tabItem { Label("Roll", systemImage: "sparkles") }
+                PacksView()
+                    .tabItem { Label("Packs", systemImage: "rectangle.portrait.on.rectangle.portrait.fill") }
                     .tag(0)
+                RollView()
+                    .tabItem { Label("Free roll", systemImage: "sparkles") }
+                    .tag(1)
+                ForgeView()
+                    .tabItem { Label("Forge", systemImage: "flame.fill") }
+                    .tag(2)
                 CollectionView()
                     .tabItem { Label("Collection", systemImage: "square.grid.2x2.fill") }
-                    .tag(1)
+                    .tag(3)
                 SettingsView()
                     .tabItem { Label("More", systemImage: "gearshape.fill") }
-                    .tag(2)
+                    .tag(4)
             }
             .tint(Theme.value)
             .environmentObject(store)
+            .environmentObject(pool)
             .preferredColorScheme(.dark)
+            .task { await pool.refresh() }
             .task { await ImageResolver.shared.prefetchAll() }
         }
     }

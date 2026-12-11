@@ -19,6 +19,18 @@ final class Store: ObservableObject {
     @Published var rolls: Int = 0 { didSet { save() } }
     @Published var perRoll: Double = 5 { didSet { save() } }
     @Published private(set) var lookupsUsed: Int = 0 { didSet { save() } }
+    @Published var balance: Double = 50 { didSet { save() } }
+    @Published var pulls: [PackPull] = [] { didSet { save() } }
+    /// Real money you would have spent on the packs you opened here
+    @Published var packSpend: Double = 0 { didSet { save() } }
+    @Published var packsOpened: Int = 0 { didSet { save() } }
+    @Published var resets: Int = 0 { didSet { save() } }
+    @Published var forgeWins: Int = 0 { didSet { save() } }
+    @Published var forgeLosses: Int = 0 { didSet { save() } }
+
+    let startBalance: Double = 50
+    /// Selling a pull gives back 90% of its price
+    let sellRate = 0.9
     private var lookupDay: String = ""
 
     /// PSA's free limit is 100 lookups a day
@@ -34,6 +46,13 @@ final class Store: ObservableObject {
         var certs: [CertSlab]?
         var lookupsUsed: Int?
         var lookupDay: String?
+        var balance: Double?
+        var pulls: [PackPull]?
+        var packSpend: Double?
+        var packsOpened: Int?
+        var resets: Int?
+        var forgeWins: Int?
+        var forgeLosses: Int?
     }
 
     init() {
@@ -45,6 +64,13 @@ final class Store: ObservableObject {
             certs = saved.certs ?? []
             lookupsUsed = saved.lookupsUsed ?? 0
             lookupDay = saved.lookupDay ?? ""
+            balance = saved.balance ?? startBalance
+            pulls = saved.pulls ?? []
+            packSpend = saved.packSpend ?? 0
+            packsOpened = saved.packsOpened ?? 0
+            resets = saved.resets ?? 0
+            forgeWins = saved.forgeWins ?? 0
+            forgeLosses = saved.forgeLosses ?? 0
         }
         loading = false
     }
@@ -52,7 +78,9 @@ final class Store: ObservableObject {
     private func save() {
         guard !loading else { return }
         let saved = Saved(slabs: slabs, rolls: rolls, perRoll: perRoll,
-                          certs: certs, lookupsUsed: lookupsUsed, lookupDay: lookupDay)
+                          certs: certs, lookupsUsed: lookupsUsed, lookupDay: lookupDay,
+                          balance: balance, pulls: pulls, packSpend: packSpend, packsOpened: packsOpened,
+                          resets: resets, forgeWins: forgeWins, forgeLosses: forgeLosses)
         if let data = try? JSONEncoder().encode(saved) {
             UserDefaults.standard.set(data, forKey: key)
         }
@@ -151,15 +179,80 @@ final class Store: ObservableObject {
         throw CertError.nothingFound
     }
 
+    // MARK: Packs (play money)
+
+    func canOpen(_ tier: PackTier) -> Bool { balance >= tier.price - 0.0001 }
+
+    /// Spends play money on a pack and returns what came out of it
+    func open(_ tier: PackTier, pool: PoolStore) -> PackPull? {
+        guard canOpen(tier) else { return nil }
+        let band = tier.rollBand()
+        guard let card = pool.randomCard(from: band.low, to: band.high) else { return nil }
+        balance -= tier.price
+        packSpend += tier.price
+        packsOpened += 1
+        let pull = PackPull(card: card, tier: tier.name)
+        pulls.insert(pull, at: 0)
+        if pulls.count > 2000 { pulls.removeLast(pulls.count - 2000) }
+        return pull
+    }
+
+    func sellValue(_ pull: PackPull) -> Double { (pull.price * sellRate * 100).rounded() / 100 }
+
+    func sell(_ pull: PackPull) {
+        guard let i = pulls.firstIndex(of: pull) else { return }
+        pulls.remove(at: i)
+        balance += sellValue(pull)
+    }
+
+    /// The tycoon reset: back to $50 (pulls are kept)
+    func resetBalance() {
+        balance = startBalance
+        resets += 1
+    }
+
+    var pullsValue: Double { pulls.reduce(0) { $0 + $1.price } }
+
+    // MARK: Forge (upgrade gamble)
+
+    /// Chance to win a forge: 90% of (value in ÷ target value), never above 90%
+    static func forgeChance(input: Double, target: Double) -> Double {
+        guard target > 0 else { return 0 }
+        return min(0.9, input / target * 0.9)
+    }
+
+    /// Burns the input pulls; returns the new pull if it hits, or nil if it misses
+    func forge(inputs: [PackPull], target: PoolCard, roll: Double) -> PackPull? {
+        let value = inputs.reduce(0) { $0 + $1.price }
+        let chance = Store.forgeChance(input: value, target: target.price)
+        let ids = Set(inputs.map(\.id))
+        pulls.removeAll { ids.contains($0.id) }
+        if roll < chance {
+            let pull = PackPull(card: target, tier: "Forge")
+            pulls.insert(pull, at: 0)
+            forgeWins += 1
+            return pull
+        }
+        forgeLosses += 1
+        return nil
+    }
+
     // MARK: Totals
 
-    var kept: Double { Double(rolls) * perRoll }
+    /// Real money not spent: free rolls (at your per-roll amount) plus every pack's real price
+    var kept: Double { Double(rolls) * perRoll + packSpend }
     var totalValue: Double { slabs.reduce(0) { $0 + $1.price } + certs.reduce(0) { $0 + ($1.price ?? 0) } }
     var grails: Int { slabs.filter { $0.card?.tier == .grail }.count }
 
     func clear() {
         slabs = []
         certs = []
+        pulls = []
         rolls = 0
+        packSpend = 0
+        packsOpened = 0
+        forgeWins = 0
+        forgeLosses = 0
+        balance = startBalance
     }
 }
