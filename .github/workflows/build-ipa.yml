@@ -1,0 +1,61 @@
+name: Build IPA
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check every card picture can be found
+        continue-on-error: true
+        run: |
+          for id in $(grep -o 'id: "[^"]*"' Sources/Catalog.swift | cut -d'"' -f2); do
+            result=$(curl -s -m 20 "https://api.pokemontcg.io/v2/cards/$id" | python3 -c "import sys,json
+          try:
+              d=json.load(sys.stdin)['data']; print('OK', d['name'], '|', d['set']['name'], '|', d['images']['large'])
+          except Exception as e: print('MISSING')")
+            echo "$id -> $result"
+          done
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Make the Xcode project
+        run: xcodegen generate
+
+      - name: Build the app (unsigned)
+        run: |
+          xcodebuild \
+            -project SlabRoller.xcodeproj \
+            -scheme SlabRoller \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 60
+          test -d build/Build/Products/Release-iphoneos/SlabRoller.app
+
+      - name: Pack the IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/SlabRoller.app Payload/
+          zip -qr SlabRoller.ipa Payload
+
+      - name: Upload the IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlabRoller-ipa
+          path: SlabRoller.ipa
+
+      - name: Publish as a release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest SlabRoller.ipa --title "Slab Roller (latest build)" --notes "Download SlabRoller.ipa and install it with Sideloadly."
