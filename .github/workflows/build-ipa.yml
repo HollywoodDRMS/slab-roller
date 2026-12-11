@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15
@@ -14,11 +17,9 @@ jobs:
         continue-on-error: true
         run: |
           for id in $(grep -o 'id: "[^"]*"' Sources/Catalog.swift | cut -d'"' -f2); do
-            result=$(curl -s -m 20 "https://api.pokemontcg.io/v2/cards/$id" | python3 -c "import sys,json
-          try:
-              d=json.load(sys.stdin)['data']; print('OK', d['name'], '|', d['set']['name'], '|', d['images']['large'])
-          except Exception as e: print('MISSING')")
-            echo "$id -> $result"
+            set_id="${id%-*}"; num="${id##*-}"
+            code=$(curl -s -o /dev/null -I -m 20 -w "%{http_code}" "https://images.pokemontcg.io/$set_id/${num}_hires.png")
+            echo "$id -> picture $code"
           done
 
       - name: Install XcodeGen
@@ -51,6 +52,33 @@ jobs:
         with:
           name: SlabRoller-ipa
           path: SlabRoller.ipa
+
+      - name: Screenshots on a virtual iPhone
+        continue-on-error: true
+        run: |
+          xcodebuild -project SlabRoller.xcodeproj -scheme SlabRoller -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build-sim build | tail -n 5
+          udid=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7]( Pro)? \(" | head -1 | grep -oE "[0-9A-F-]{36}")
+          echo "Using simulator $udid"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" build-sim/Build/Products/Debug-iphonesimulator/SlabRoller.app
+          mkdir -p shots
+          xcrun simctl launch "$udid" com.slabroller.app -autoRoll 6
+          sleep 45
+          xcrun simctl io "$udid" screenshot shots/1-roll.png
+          xcrun simctl terminate "$udid" com.slabroller.app
+          xcrun simctl launch "$udid" com.slabroller.app -startTab 1
+          sleep 15
+          xcrun simctl io "$udid" screenshot shots/2-collection.png
+
+      - name: Upload screenshots
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/
 
       - name: Publish as a release
         if: github.ref == 'refs/heads/main'

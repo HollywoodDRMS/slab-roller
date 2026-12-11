@@ -30,7 +30,8 @@ actor ImageResolver {
 
     func url(for card: Card) async -> URL? {
         if let known = cache[card.id] { return known }
-        var found = await fetchByID(card.id)
+        var found = await direct(card)
+        if found == nil { found = await fetchByID(card.id) }
         if found == nil { found = await search(card) }
         if let found {
             cache[card.id] = found
@@ -47,6 +48,18 @@ actor ImageResolver {
                 _ = try? await URLSession.shared.data(from: url)
             }
         }
+    }
+
+    /// Fast path: card pictures live at images.pokemontcg.io/<set>/<number>_hires.png
+    private func direct(_ card: Card) async -> URL? {
+        let setID = card.id.split(separator: "-").dropLast().joined(separator: "-")
+        guard let url = URL(string: "https://images.pokemontcg.io/\(setID)/\(card.number)_hires.png") else { return nil }
+        var request = URLRequest(url: url)
+        request.httpMethod = "HEAD"
+        request.timeoutInterval = 15
+        guard let (_, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return url
     }
 
     private func fetchByID(_ id: String) async -> URL? {

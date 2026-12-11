@@ -50,6 +50,11 @@ struct RollView: View {
             withAnimation(.easeInOut(duration: 3).repeatForever(autoreverses: true)) {
                 tilt = 10
             }
+            // Used only by the screenshot step: "-autoRoll 6" rolls six times on launch
+            let auto = UserDefaults.standard.integer(forKey: "autoRoll")
+            for i in 0..<auto {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2 + Double(i) * 1.5) { doRoll() }
+            }
         }
     }
 
