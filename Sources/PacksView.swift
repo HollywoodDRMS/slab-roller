@@ -116,7 +116,7 @@ struct PullSlabView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("\(String(pull.year)) POKÉMON \(pull.set.uppercased())")
                             .lineLimit(1).minimumScaleFactor(0.6)
-                        Text("\(pull.name.uppercased()) #\(pull.number)")
+                        Text(pull.number.isEmpty ? pull.name.uppercased() : "\(pull.name.uppercased()) #\(pull.number)")
                             .font(.system(size: 13, weight: .heavy))
                             .lineLimit(1).minimumScaleFactor(0.6)
                         Text(pull.tier.uppercased())

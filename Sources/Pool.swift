@@ -10,11 +10,22 @@ struct PoolCard: Identifiable, Hashable {
     let year: Int
     let price: Double
     let grade: Int?       // only for the PriceCharting slab entries
+    var imageURL: String? = nil   // TCGplayer picture, when the card came from the TCGplayer list
 
-    var number: String { String(imageID.split(separator: "-").last ?? "") }
-    private var setID: String { imageID.split(separator: "-").dropLast().joined(separator: "-") }
-    var smallImage: URL? { URL(string: "https://images.pokemontcg.io/\(setID)/\(number).png") }
-    var largeImage: URL? { URL(string: "https://images.pokemontcg.io/\(setID)/\(number)_hires.png") }
+    var number: String { imageURL == nil ? String(imageID.split(separator: "-").last ?? "") : "" }
+    var smallImage: URL? { cardImage(imageID: imageID, imageURL: imageURL, large: false) }
+    var largeImage: URL? { cardImage(imageID: imageID, imageURL: imageURL, large: true) }
+}
+
+/// TCGplayer pictures come as ..._200w.jpg; the big one is ..._in_1000x1000.jpg.
+/// Our 28 classic cards use the Pokémon TCG image site instead.
+func cardImage(imageID: String, imageURL: String?, large: Bool) -> URL? {
+    if let imageURL, !imageURL.isEmpty {
+        return URL(string: large ? imageURL.replacingOccurrences(of: "_200w", with: "_in_1000x1000") : imageURL)
+    }
+    let number = String(imageID.split(separator: "-").last ?? "")
+    let setID = imageID.split(separator: "-").dropLast().joined(separator: "-")
+    return URL(string: "https://images.pokemontcg.io/\(setID)/\(number)\(large ? "_hires" : "").png")
 }
 
 /// Loads the card list: newest download from GitHub, else the copy saved on the phone, else the one inside the app
@@ -61,7 +72,9 @@ final class PoolStore: ObservableObject {
             let year = (row[3] as? NSNumber)?.intValue ?? 0
             let price = (row[4] as? NSNumber)?.doubleValue ?? 0
             guard price > 0 else { continue }
-            list.append(PoolCard(id: id, imageID: id, name: name, set: set, year: year, price: price, grade: nil))
+            let image = row.count > 5 ? row[5] as? String : nil
+            list.append(PoolCard(id: id, imageID: id, name: name, set: set, year: year, price: price,
+                                 grade: nil, imageURL: image))
         }
         // Add our 28 PriceCharting slabs at grades 7–10, so big packs have big hits
         for card in Catalog.cards {
@@ -206,11 +219,11 @@ struct PackPull: Identifiable, Codable, Hashable {
     let grade: Int?
     let tier: String
     let date: Date
+    var imageURL: String? = nil
 
-    var number: String { String(imageID.split(separator: "-").last ?? "") }
-    private var setID: String { imageID.split(separator: "-").dropLast().joined(separator: "-") }
-    var largeImage: URL? { URL(string: "https://images.pokemontcg.io/\(setID)/\(number)_hires.png") }
-    var smallImage: URL? { URL(string: "https://images.pokemontcg.io/\(setID)/\(number).png") }
+    var number: String { imageURL == nil ? String(imageID.split(separator: "-").last ?? "") : "" }
+    var largeImage: URL? { cardImage(imageID: imageID, imageURL: imageURL, large: true) }
+    var smallImage: URL? { cardImage(imageID: imageID, imageURL: imageURL, large: false) }
 
     init(card: PoolCard, tier: String) {
         id = UUID()
@@ -223,5 +236,6 @@ struct PackPull: Identifiable, Codable, Hashable {
         grade = card.grade
         self.tier = tier
         date = Date()
+        imageURL = card.imageURL
     }
 }

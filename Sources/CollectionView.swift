@@ -321,7 +321,7 @@ struct PullDetail: View {
                     .font(.system(size: 40, weight: .bold))
                 Text(pull.name + (pull.grade.map { " · \(gradeWord($0)) \($0)" } ?? ""))
                     .font(.system(size: 17, weight: .medium))
-                Text("\(String(pull.year)) \(pull.set) #\(pull.number) · from \(pull.tier)")
+                Text("\(String(pull.year)) \(pull.set)\(pull.number.isEmpty ? "" : " #" + pull.number) · from \(pull.tier)")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.soft)
                     .multilineTextAlignment(.center)
