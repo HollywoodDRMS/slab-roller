@@ -11,7 +11,7 @@ BASE = "https://api.pokemontcg.io/v2/cards"
 
 
 def get(url):
-    for attempt in range(6):
+    for attempt in range(4):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "slab-roller-pool"})
             with urllib.request.urlopen(req, timeout=90) as r:
@@ -22,34 +22,44 @@ def get(url):
     raise RuntimeError("API kept failing: " + url)
 
 
+def priced(c, s):
+    prices = (c.get("tcgplayer") or {}).get("prices") or {}
+    best = 0.0
+    for variant in prices.values():
+        p = variant.get("market") or variant.get("mid") or 0
+        best = max(best, float(p or 0))
+    if best < 0.10:
+        return None
+    year = (s.get("releaseDate") or "0")[:4]
+    return [c["id"], c["name"], s.get("name", ""), int(year) if year.isdigit() else 0, round(best, 2)]
+
+
 def main(out_path):
-    cards = []
-    page = 1
-    while True:
-        query = urllib.parse.urlencode({
-            "page": page,
-            "pageSize": 250,
-            "select": "id,name,set,tcgplayer",
-            "orderBy": "id",
-        })
-        data = get(f"{BASE}?{query}")
-        for c in data.get("data", []):
-            prices = (c.get("tcgplayer") or {}).get("prices") or {}
-            best = 0.0
-            for variant in prices.values():
-                p = variant.get("market") or variant.get("mid") or 0
-                best = max(best, float(p or 0))
-            if best < 0.10:
-                continue
-            s = c.get("set") or {}
-            year = (s.get("releaseDate") or "0")[:4]
-            cards.append([c["id"], c["name"], s.get("name", ""), int(year) if year.isdigit() else 0, round(best, 2)])
-        total = data.get("totalCount", 0)
-        print(f"page {page}: {len(cards)} priced cards so far (of {total} total)")
-        if not data.get("data") or page * 250 >= total:
-            break
-        page += 1
-        time.sleep(2)
+    # One set at a time: big mixed pages make the API error out
+    sets = get(f"{BASE.rsplit('/', 1)[0]}/sets?pageSize=250&select=id,name,releaseDate")["data"]
+    print(f"{len(sets)} sets")
+    cards, failed = [], []
+    for s in sets:
+        page = 1
+        while True:
+            query = urllib.parse.urlencode({"q": f"set.id:{s['id']}", "page": page, "pageSize": 100})
+            try:
+                data = get(f"{BASE}?{query}")
+            except RuntimeError:
+                failed.append(s["id"])
+                break
+            for c in data.get("data", []):
+                row = priced(c, s)
+                if row:
+                    cards.append(row)
+            if page * 100 >= data.get("totalCount", 0) or not data.get("data"):
+                break
+            page += 1
+            time.sleep(1)
+        print(f"{s['id']}: {len(cards)} priced cards so far")
+        time.sleep(1)
+    if failed:
+        print(f"skipped {len(failed)} sets that kept failing: {', '.join(failed)}")
 
     out = {
         "updated": time.strftime("%Y-%m-%d"),
