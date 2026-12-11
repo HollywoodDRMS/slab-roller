@@ -80,10 +80,24 @@ jobs:
           name: screenshots
           path: shots/
 
+      - name: Save screenshots to the screenshots branch
+        continue-on-error: true
+        if: github.ref == 'refs/heads/main'
+        run: |
+          cp -R shots /tmp/shots
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan screenshots
+          git rm -rf --quiet . || true
+          cp /tmp/shots/*.png .
+          git add *.png
+          git commit -m "Screenshots from build ${{ github.run_number }}"
+          git push -f origin screenshots
+
       - name: Publish as a release
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest SlabRoller.ipa --title "Slab Roller (latest build)" --notes "Download SlabRoller.ipa and install it with Sideloadly."
+          gh release create latest SlabRoller.ipa --target main --title "Slab Roller (latest build)" --notes "Download SlabRoller.ipa and install it with Sideloadly."
