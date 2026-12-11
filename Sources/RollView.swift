@@ -7,13 +7,21 @@ struct RollView: View {
     @State private var rolling = false
     @State private var shake: CGFloat = 0
     @State private var tilt: Double = -12
+    @State private var currentCert: CertSlab?
+    @State private var certError: String?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
                 header
 
-                SlabView(slab: current, showFront: showFront)
+                Group {
+                    if let cert = currentCert, showFront {
+                        CertSlabView(cert: cert)
+                    } else {
+                        SlabView(slab: currentCert == nil ? current : nil, showFront: showFront)
+                    }
+                }
                     .frame(maxWidth: 270)
                     .rotation3DEffect(.degrees(tilt), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
                     .modifier(Shake(amount: shake))
@@ -35,6 +43,29 @@ struct RollView: View {
                 }
                 .disabled(rolling)
                 .opacity(rolling ? 0.7 : 1)
+
+                Button(action: doMystery) {
+                    VStack(spacing: 2) {
+                        Text("Mystery cert · real PSA slab")
+                            .font(.system(size: 17, weight: .bold))
+                        Text("\(store.lookupsLeft) PSA lookups left today")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.soft)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .foregroundStyle(.white)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panel))
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.value.opacity(0.6), lineWidth: 1.5))
+                }
+                .disabled(rolling)
+                .opacity(rolling ? 0.7 : 1)
+
+                if let certError {
+                    Text(certError)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Color(hex: 0xff9a9c))
+                        .multilineTextAlignment(.center)
+                }
 
                 stats
             }
@@ -80,7 +111,26 @@ struct RollView: View {
 
     @ViewBuilder private var reveal: some View {
         VStack(spacing: 4) {
-            if let slab = current, let card = slab.card, showFront, !rolling {
+            if let cert = currentCert, showFront, !rolling {
+                Text(cert.price.map { money($0) } ?? "No price")
+                    .font(.system(size: 44, weight: .bold))
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                Text("\(cert.title) · \(cert.gradeText)")
+                    .font(.system(size: 17, weight: .medium))
+                    .multilineTextAlignment(.center)
+                Text("\(cert.year) \(cert.brand.capitalized) #\(cert.cardNumber) · Real PSA cert")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.soft)
+                    .multilineTextAlignment(.center)
+                HStack(spacing: 6) {
+                    if cert.price != nil { SourceTag(text: Catalog.priceSource) }
+                    if let link = cert.psaLink {
+                        Link(destination: link) { SourceTag(text: "PSA #\(cert.cert) ↗") }
+                    }
+                }
+                .padding(.top, 4)
+            } else if let slab = current, let card = slab.card, showFront, !rolling {
                 Text(money(slab.price))
                     .font(.system(size: 44, weight: .bold))
                     .foregroundStyle(card.tier == .grail ? Theme.gold : .white)
@@ -113,10 +163,35 @@ struct RollView: View {
         }
     }
 
+    private func doMystery() {
+        guard !rolling else { return }
+        rolling = true
+        certError = nil
+        showFront = false
+        currentCert = nil
+        current = nil
+        withAnimation(.easeInOut(duration: 0.45)) { shake += 1 }
+        Task {
+            do {
+                let cert = try await store.mysteryRoll()
+                currentCert = cert
+                withAnimation(.spring(response: 0.6, dampingFraction: 0.72)) { showFront = true }
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            } catch {
+                certError = (error as? CertError)?.errorDescription ?? "Something went wrong. Try again."
+                current = store.slabs.first
+                showFront = current != nil
+            }
+            rolling = false
+        }
+    }
+
     private func doRoll() {
         guard !rolling else { return }
         rolling = true
         showFront = false
+        currentCert = nil
+        certError = nil
         let slab = store.roll()
         current = slab
         withAnimation(.easeInOut(duration: 0.45)) { shake += 1 }
