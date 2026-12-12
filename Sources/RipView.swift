@@ -1,0 +1,1040 @@
+import SwiftUI
+
+// The pack rip, step by step:
+// choose a pack from the row -> a light cuts the top off -> a covered card rises ->
+// it spins and changes colour -> the cover dissolves -> tap -> value counts up.
+
+enum RipPhase { case choose, cut, rise, spin, reveal, result }
+
+// MARK: - Rarity colours (same order as the odds bars: grey, green, blue, purple, red, gold)
+
+enum Rarity {
+    static let colors: [Color] = [
+        Color(hex: 0xc4c9d2), Color(hex: 0x35d07f), Color(hex: 0x3d8bff),
+        Color(hex: 0xa55bff), Color(hex: 0xff4d4d), Color(hex: 0xffd21f),
+    ]
+
+    static func color(_ index: Int) -> Color {
+        colors[min(max(index, 0), colors.count - 1)]
+    }
+
+    /// Which odds band a price falls in. The top band is always gold.
+    static func index(for price: Double, in tier: PackTier) -> Int {
+        let bands = tier.bands
+        var found = bands.count - 1
+        for (i, band) in bands.enumerated() where price < band.high {
+            found = i
+            break
+        }
+        if found == bands.count - 1 { return colors.count - 1 }
+        return min(found, colors.count - 2)
+    }
+
+    /// Colours the cover shows on each half turn: starts grey, flickers, ends on the real one
+    static func teaseSequence(ending: Int, faces: Int) -> [Int] {
+        var seq: [Int] = [0]
+        while seq.count < faces - 1 {
+            var next = Int.random(in: 0..<colors.count)
+            if next == seq[seq.count - 1] { next = (next + 1) % colors.count }
+            seq.append(next)
+        }
+        seq.append(ending)
+        return seq
+    }
+}
+
+/// Small repeatable random number (0...1) so particles stay put between frames
+func ripUnit(_ i: Int, _ salt: Int) -> Double {
+    let x = sin(Double(i * 127 + salt * 311) * 12.9898) * 43758.5453
+    return x - floor(x)
+}
+
+// MARK: - Background dust
+
+struct DustField: View {
+    var color: Color = Color(hex: 0xffc75a)
+    var count: Int = 70
+    var seed: Int = 0
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { context in
+            let t: Double = context.date.timeIntervalSinceReferenceDate
+            Canvas { ctx, size in
+                let w = Double(size.width)
+                let h = Double(size.height)
+                for n in 0..<count {
+                    let i = n + seed
+                    let speed: Double = 6 + ripUnit(i, 3) * 16
+                    let r: Double = 0.6 + ripUnit(i, 4) * 1.6
+                    let phase: Double = ripUnit(i, 5) * 6.283
+                    let x: Double = ripUnit(i, 1) * w + sin(t * 0.3 + phase) * 14
+                    var y: Double = ripUnit(i, 2) * h - (t * speed).truncatingRemainder(dividingBy: h)
+                    if y < 0 { y += h }
+                    let twinkle: Double = 0.35 + 0.65 * abs(sin(t * (0.6 + ripUnit(i, 6)) + phase))
+                    let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+                    ctx.fill(Path(ellipseIn: rect), with: .color(color.opacity(twinkle * 0.8)))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .ignoresSafeArea()
+    }
+}
+
+// MARK: - Row of packs to choose from
+
+struct PackRow: View {
+    let tier: PackTier
+    let start: Date
+    let paused: Bool
+    let hidden: Int?
+    let onPick: (Int) -> Void
+
+    static let count = 5
+    static let packWidth: CGFloat = 150
+    static let packHeight: CGFloat = 150 / 0.64
+    static let spacing: CGFloat = 22
+    static let reflection: CGFloat = 110
+
+    /// How far the row has drifted sideways at a moment in time
+    static func drift(at date: Date, since start: Date) -> CGFloat {
+        let t: Double = date.timeIntervalSince(start)
+        return CGFloat(sin(t * 0.55) * 46)
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: paused)) { context in
+            PackRowContent(tier: tier, hidden: hidden, onPick: onPick)
+                .offset(x: PackRow.drift(at: context.date, since: start))
+        }
+    }
+}
+
+private struct PackRowContent: View {
+    let tier: PackTier
+    let hidden: Int?
+    let onPick: (Int) -> Void
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: PackRow.spacing) {
+                ForEach(0..<PackRow.count, id: \.self) { i in
+                    PackArt(tier: tier, shine: false)
+                        .frame(width: PackRow.packWidth, height: PackRow.packHeight)
+                        .opacity(hidden == i ? 0 : 1)
+                        .onTapGesture { onPick(i) }
+                }
+            }
+            mirror
+        }
+        .fixedSize()
+    }
+
+    /// Faint upside-down copy under the packs, like a glossy floor
+    private var mirror: some View {
+        HStack(spacing: PackRow.spacing) {
+            ForEach(0..<PackRow.count, id: \.self) { i in
+                PackArt(tier: tier, shine: false)
+                    .frame(width: PackRow.packWidth, height: PackRow.packHeight)
+                    .opacity(hidden == i ? 0 : 1)
+            }
+        }
+        .scaleEffect(x: 1, y: -1)
+        .mask {
+            LinearGradient(colors: [Color.white.opacity(0.4), Color.clear], startPoint: .top, endPoint: .center)
+        }
+        .frame(height: PackRow.reflection, alignment: .top)
+        .clipped()
+        .allowsHitTesting(false)
+    }
+}
+
+// MARK: - The chosen pack getting cut open
+
+struct HeroPack: View {
+    let tier: PackTier
+    let cutProgress: CGFloat
+    let topOff: Bool
+
+    static let width: CGFloat = 230
+    static let height: CGFloat = 230 / 0.64
+    /// Where the cut happens, measured from the top (just under the crimp)
+    static let cutY: CGFloat = (230 / 0.64) * 0.085
+
+    var body: some View {
+        ZStack {
+            bottomPart
+            topPart
+            CutLine(progress: cutProgress, width: HeroPack.width)
+                .offset(y: -HeroPack.height / 2 + HeroPack.cutY)
+                .opacity(topOff ? 0 : 1)
+        }
+        .frame(width: HeroPack.width, height: HeroPack.height)
+    }
+
+    private var bottomPart: some View {
+        PackArt(tier: tier, shine: false)
+            .frame(width: HeroPack.width, height: HeroPack.height)
+            .mask(alignment: .bottom) {
+                Rectangle().frame(height: HeroPack.height - HeroPack.cutY)
+            }
+            .brightness(topOff ? -0.22 : 0)
+    }
+
+    private var topPart: some View {
+        PackArt(tier: tier, shine: false)
+            .frame(width: HeroPack.width, height: HeroPack.height)
+            .mask(alignment: .top) {
+                Rectangle().frame(height: HeroPack.cutY)
+            }
+            .rotationEffect(.degrees(topOff ? -16 : 0), anchor: .bottomLeading)
+            .offset(x: topOff ? 46 : 0, y: topOff ? -170 : 0)
+            .opacity(topOff ? 0 : 1)
+    }
+}
+
+/// The white light that slices across the top of the pack, right to left
+private struct CutLine: View {
+    let progress: CGFloat
+    let width: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            Rectangle()
+                .fill(Color.white)
+                .frame(width: max(0, width * progress), height: 2)
+                .shadow(color: Color.white, radius: 4)
+            Capsule()
+                .fill(Color.white)
+                .frame(width: 44, height: 5)
+                .blur(radius: 2)
+                .shadow(color: Color.white, radius: 8)
+                .offset(x: 22 - width * progress)
+                .opacity(progress < 1 ? 1 : 0)
+        }
+        .frame(width: width, alignment: .trailing)
+        .opacity(progress > 0 ? 1 : 0)
+    }
+}
+
+/// Sparks that fan upward from the cut
+struct SparkBurst: View {
+    let start: Date
+    let color: Color
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let t: Double = context.date.timeIntervalSince(start)
+            Canvas { ctx, size in
+                guard t >= 0, t < 1.2 else { return }
+                let ox = Double(size.width) / 2
+                let oy = Double(size.height) / 2
+                for i in 0..<46 {
+                    let life: Double = 0.5 + ripUnit(i, 4) * 0.6
+                    let p: Double = t / life
+                    if p >= 1 { continue }
+                    let a: Double = ripUnit(i, 1) * Double.pi
+                    let speed: Double = 120 + ripUnit(i, 2) * 300
+                    let side: Double = (ripUnit(i, 3) - 0.5) * 200
+                    let head = SparkBurst.point(ox + side, oy, a, speed, t)
+                    let tail = SparkBurst.point(ox + side, oy, a, speed, max(0, t - 0.035))
+                    var path = Path()
+                    path.move(to: tail)
+                    path.addLine(to: head)
+                    let ink: Color = i % 3 == 0 ? Color.white : color
+                    ctx.stroke(path, with: .color(ink.opacity(1 - p)), lineWidth: 1.6)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private static func point(_ x: Double, _ y: Double, _ angle: Double, _ speed: Double, _ t: Double) -> CGPoint {
+        let px: Double = x + cos(angle) * speed * t
+        let py: Double = y - sin(angle) * speed * t + 260 * t * t
+        return CGPoint(x: px, y: py)
+    }
+}
+
+// MARK: - The mystery cover
+
+/// Zig-zag lines printed on the cover
+struct ChevronPattern: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let step = rect.width * 0.13
+        let dip = rect.width * 0.18
+        var y = rect.minY - dip
+        while y < rect.maxY + dip {
+            p.move(to: CGPoint(x: rect.minX, y: y + dip))
+            p.addLine(to: CGPoint(x: rect.minX + rect.width * 0.25, y: y))
+            p.addLine(to: CGPoint(x: rect.midX, y: y + dip))
+            p.addLine(to: CGPoint(x: rect.minX + rect.width * 0.75, y: y))
+            p.addLine(to: CGPoint(x: rect.maxX, y: y + dip))
+            y += step
+        }
+        return p
+    }
+}
+
+/// The coloured cover that hides the card until the reveal
+struct CoverCard: View {
+    let color: Color
+    let corner: CGFloat
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: corner, style: .continuous).fill(color)
+            GeometryReader { geo in
+                ChevronPattern()
+                    .stroke(Color.white.opacity(0.3), lineWidth: geo.size.width * 0.045)
+            }
+            LinearGradient(colors: [Color.white.opacity(0.35), Color.clear, Color.black.opacity(0.18)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            GeometryReader { geo in
+                Spark()
+                    .fill(Color.white.opacity(0.65))
+                    .frame(width: geo.size.width * 0.3, height: geo.size.width * 0.3)
+                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
+            }
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                .stroke(Color.white.opacity(0.55), lineWidth: 1.5)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+    }
+}
+
+/// The cover spinning around, changing colour each time it turns edge-on
+struct SpinningCover: View {
+    let start: Date
+    let speedAt: Date?
+    let sequence: [Int]
+    let width: CGFloat
+    let aspect: CGFloat
+
+    static let halfTurns = 8
+    static let duration: Double = 4.2
+
+    /// Time used by the spin. After a "speed up" tap it runs three times faster.
+    static func spinTime(now: Date, start: Date, speedAt: Date?) -> Double {
+        let elapsed: Double = now.timeIntervalSince(start)
+        guard let speedAt else { return elapsed }
+        let tap: Double = speedAt.timeIntervalSince(start)
+        if elapsed <= tap { return elapsed }
+        return tap + (elapsed - tap) * 3
+    }
+
+    /// Fast at first, slowing to a stop facing the front
+    static func angle(at time: Double) -> Double {
+        let p: Double = min(max(time / duration, 0), 1)
+        let eased: Double = 1 - pow(1 - p, 2.4)
+        return eased * 180 * Double(halfTurns)
+    }
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let time = SpinningCover.spinTime(now: context.date, start: start, speedAt: speedAt)
+            let angle = SpinningCover.angle(at: time)
+            let face = min(Int((angle + 90) / 180), sequence.count - 1)
+            CoverFace(color: Rarity.color(sequence[face]), angle: angle, width: width, aspect: aspect)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+private struct CoverFace: View {
+    let color: Color
+    let angle: Double
+    let width: CGFloat
+    let aspect: CGFloat
+
+    var body: some View {
+        let facing: Double = abs(cos(angle * Double.pi / 180))
+        ZStack {
+            CoverCard(color: color, corner: width * 0.06)
+                .frame(width: width, height: width / aspect)
+                .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+            // the thin bright edge you see when the card is side-on
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Color.white)
+                .frame(width: 7, height: width / aspect)
+                .opacity(facing < 0.12 ? 1 : 0)
+        }
+        .shadow(color: color.opacity(0.8), radius: 30)
+    }
+}
+
+// MARK: - Reveal
+
+/// Square blocks used for the dissolve. `glow` draws the bright blocks at the dissolving edge.
+private struct PixelBlocks: View {
+    let progress: Double
+    let glow: Bool
+
+    var body: some View {
+        Canvas { ctx, size in
+            let cols = 12
+            let cell: Double = Double(size.width) / Double(cols)
+            let rows = Int((Double(size.height) / cell).rounded(.up))
+            for r in 0..<rows {
+                for c in 0..<cols {
+                    let across: Double = Double(c) / Double(cols)
+                    let up: Double = Double(rows - 1 - r) / Double(rows)
+                    let noise: Double = ripUnit(r * 31 + c, 7)
+                    // bottom-left goes first, top-right last
+                    let threshold: Double = (across + up) / 2 * 0.78 + noise * 0.22
+                    let rect = CGRect(x: Double(c) * cell, y: Double(r) * cell, width: cell + 0.5, height: cell + 0.5)
+                    if glow {
+                        let d: Double = progress - threshold
+                        if d > -0.02 && d < 0.1 {
+                            let tint: Color = noise > 0.5 ? Color.white : Color(hex: 0x5aa8ff)
+                            ctx.fill(Path(rect), with: .color(tint.opacity(min(1, 1 - d * 8))))
+                        }
+                    } else if progress < threshold {
+                        ctx.fill(Path(rect), with: .color(Color.white))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The cover breaking apart into blocks to show what's underneath
+struct DissolvingCover: View {
+    let start: Date
+    let color: Color
+    let width: CGFloat
+    let aspect: CGFloat
+
+    static let duration: Double = 0.85
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let raw: Double = context.date.timeIntervalSince(start) / DissolvingCover.duration
+            let p: Double = min(max(raw, 0), 1.2)
+            ZStack {
+                CoverCard(color: color, corner: width * 0.06)
+                    .mask { PixelBlocks(progress: p, glow: false) }
+                PixelBlocks(progress: p, glow: true)
+            }
+            .frame(width: width, height: width / aspect)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Soft coloured glow, plus a white light that runs around the edge on bigger hits
+private struct RevealGlow: View {
+    let color: Color
+    let width: CGFloat
+    let height: CGFloat
+    let pulse: Bool
+    let tracePhase: CGFloat
+    let showTrace: Bool
+
+    var body: some View {
+        let corner: CGFloat = width * 0.06
+        let lap: CGFloat = 2 * (width + height)
+        ZStack {
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                .stroke(color, lineWidth: 6)
+                .blur(radius: 10)
+                .opacity(pulse ? 1 : 0.4)
+            if showTrace {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .stroke(Color.white,
+                            style: StrokeStyle(lineWidth: 2.5, lineCap: .round,
+                                               dash: [lap * 0.22, lap * 0.78], dashPhase: tracePhase))
+                    .shadow(color: Color.white, radius: 4)
+            }
+        }
+        .frame(width: width + 8, height: height + 8)
+        .allowsHitTesting(false)
+    }
+}
+
+/// A wide flash of light across the card (0 hidden, 1 bright, 2 faded out)
+private struct Flare: View {
+    let stage: Int
+
+    private var wide: CGFloat {
+        if stage == 0 { return 0.05 }
+        return stage == 1 ? 1 : 1.3
+    }
+    private var tall: CGFloat { stage == 1 ? 1 : 0.4 }
+    private var alpha: Double { stage == 1 ? 0.95 : 0 }
+
+    var body: some View {
+        Ellipse()
+            .fill(Color.white)
+            .frame(width: 520, height: 10)
+            .blur(radius: 6)
+            .scaleEffect(x: wide, y: tall)
+            .opacity(alpha)
+            .allowsHitTesting(false)
+    }
+}
+
+/// Little four-point sparkles that pop around the card
+private struct Twinkles: View {
+    let start: Date
+    let color: Color
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let t: Double = context.date.timeIntervalSince(start)
+            Canvas { ctx, size in
+                guard t < 2.6 else { return }
+                for i in 0..<22 {
+                    let local: Double = (t - 0.3 - ripUnit(i, 11) * 1.3) / 0.8
+                    if local <= 0 || local >= 1 { continue }
+                    let x: Double = ripUnit(i, 12) * Double(size.width)
+                    let y: Double = ripUnit(i, 13) * Double(size.height)
+                    let s: Double = sin(local * Double.pi) * (5 + ripUnit(i, 14) * 9)
+                    let ink: Color = i % 3 == 0 ? color : Color.white
+                    ctx.fill(Twinkles.star(x, y, s), with: .color(ink))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private static func star(_ x: Double, _ y: Double, _ s: Double) -> Path {
+        let k: Double = s * 0.15
+        var path = Path()
+        path.move(to: CGPoint(x: x, y: y - s))
+        path.addQuadCurve(to: CGPoint(x: x + s, y: y), control: CGPoint(x: x + k, y: y - k))
+        path.addQuadCurve(to: CGPoint(x: x, y: y + s), control: CGPoint(x: x + k, y: y + k))
+        path.addQuadCurve(to: CGPoint(x: x - s, y: y), control: CGPoint(x: x - k, y: y + k))
+        path.addQuadCurve(to: CGPoint(x: x, y: y - s), control: CGPoint(x: x - k, y: y - k))
+        return path
+    }
+}
+
+/// "12x PULL" label: how many times the pack price the pull is worth
+private struct PullBadge: View {
+    let multiple: Double
+
+    var body: some View {
+        Text(PullBadge.label(multiple))
+            .font(.system(size: 22, weight: .heavy))
+            .foregroundColor(Color.black)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 7).fill(Color.white))
+            .shadow(color: Color.white.opacity(0.6), radius: 8)
+    }
+
+    static func label(_ m: Double) -> String {
+        if m >= 10 { return "\(Int(m.rounded()))x PULL" }
+        return String(format: "%.1fx PULL", m)
+    }
+}
+
+/// Everything on screen during the reveal
+private struct RevealStack: View {
+    let pull: PackPull
+    let color: Color
+    let start: Date
+    let revealed: Bool
+    let badgeIn: Bool
+    let flare: Int
+    let pulse: Bool
+    let tracePhase: CGFloat
+    let multiple: Double
+    let width: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        ZStack {
+            RevealGlow(color: color, width: width, height: height, pulse: pulse,
+                       tracePhase: tracePhase, showTrace: multiple >= 2)
+                .opacity(revealed ? 1 : 0)
+            PullSlabView(pull: pull)
+                .frame(width: width, height: height)
+                .shadow(color: color.opacity(0.55), radius: 30)
+            if !revealed {
+                DissolvingCover(start: start, color: color, width: width, aspect: width / height)
+            }
+            Flare(stage: flare)
+            Twinkles(start: start, color: color)
+                .frame(width: width + 90, height: height + 90)
+            if multiple >= 2 {
+                PullBadge(multiple: multiple)
+                    .scaleEffect(badgeIn ? 1 : 0.3)
+                    .opacity(badgeIn ? 1 : 0)
+                    .offset(y: -height / 2 - 30)
+            }
+        }
+    }
+}
+
+// MARK: - Result
+
+/// The value ticking up from $0
+private struct CountUp: View {
+    let target: Double
+    let start: Date
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { context in
+            let raw: Double = context.date.timeIntervalSince(start) / 1.1
+            let p: Double = min(max(raw, 0), 1)
+            let eased: Double = 1 - pow(1 - p, 3)
+            Text(money(target * eased))
+                .font(.system(size: 42, weight: .bold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+        }
+    }
+}
+
+private struct RipResult: View {
+    let pull: PackPull
+    let tier: PackTier
+    let start: Date
+    let sold: Bool
+    let sellValue: Double
+    let balance: Double
+    let canOpenAgain: Bool
+    let onSell: () -> Void
+    let onKeep: () -> Void
+    let onAgain: () -> Void
+
+    private var hit: Bool { pull.price >= tier.price }
+    private var title: String {
+        pull.name + (pull.grade.map { " · \(gradeWord($0)) \($0)" } ?? "")
+    }
+    private var verdict: String {
+        hit ? "Hit! \(money(pull.price - tier.price)) over the pack price"
+            : "\(money(tier.price - pull.price)) under the pack price"
+    }
+    private var packPrice: String { money(tier.price, cents: tier.price < 10) }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Spacer(minLength: 0)
+            PullSlabView(pull: pull)
+                .frame(maxWidth: 240, maxHeight: 390)
+                .shadow(color: Color.black.opacity(0.6), radius: 18, x: 0, y: 20)
+            CountUp(target: pull.price, start: start)
+                .foregroundColor(hit ? Theme.value : Color.white)
+                .padding(.top, 6)
+            Text(title)
+                .font(.system(size: 17, weight: .medium))
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+            Text(verdict)
+                .font(.system(size: 13))
+                .foregroundColor(Theme.soft)
+            buttons
+            if canOpenAgain {
+                Button("Open another · \(packPrice)", action: onAgain)
+                    .font(.system(size: 15, weight: .semibold))
+            }
+            Spacer(minLength: 0)
+            footer
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 10) {
+            Button(action: onSell) {
+                Text(sold ? "Sold ✓" : "Sell for \(money(sellValue))")
+                    .font(.system(size: 17, weight: .bold))
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Theme.green))
+            }
+            .disabled(sold)
+            Button(action: onKeep) {
+                Text(sold ? "Done" : "Keep")
+                    .font(.system(size: 17, weight: .bold))
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
+            }
+        }
+        .foregroundColor(Color.white)
+        .padding(.top, 4)
+    }
+
+    private var footer: some View {
+        HStack {
+            Text("Play money: \(money(balance))").monospacedDigit()
+            Spacer()
+            Text("Sell gives back 90%")
+        }
+        .font(.system(size: 12))
+        .foregroundColor(Theme.soft)
+        .padding(.horizontal, 4)
+    }
+}
+
+// MARK: - The whole opening
+
+struct OpeningView: View {
+    let tier: PackTier
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var pool: PoolStore
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var phase: RipPhase = .choose
+    @State private var pull: PackPull?
+    /// Timers check this number, so old ones stop when a new rip starts
+    @State private var token = 0
+
+    // choosing
+    @State private var chooseStart = Date()
+    @State private var rowOpacity: Double = 1
+    @State private var pickedIndex: Int?
+
+    // the chosen pack
+    @State private var showHero = false
+    @State private var heroX: CGFloat = 0
+    @State private var heroY: CGFloat = 0
+    @State private var heroScale: CGFloat = 1
+    @State private var heroOpacity: Double = 1
+    @State private var cutProgress: CGFloat = 0
+    @State private var topOff = false
+    @State private var sparkStart: Date?
+
+    // the cover
+    @State private var coverY: CGFloat = 0
+    @State private var coverScale: CGFloat = 0.62
+    @State private var spinStart: Date?
+    @State private var speedAt: Date?
+    @State private var sequence: [Int] = [0, 0]
+
+    // the reveal
+    @State private var revealStart: Date?
+    @State private var revealed = false
+    @State private var badgeIn = false
+    @State private var flare = 0
+    @State private var glowPulse = false
+    @State private var tracePhase: CGFloat = 0
+
+    // the result
+    @State private var resultStart = Date()
+    @State private var sold = false
+
+    // Layout (measured from the middle of the screen)
+    private let cardWidth: CGFloat = 250
+    private let cardY: CGFloat = -20
+    private let rowY: CGFloat = 30
+    private let heroRestY: CGFloat = 70
+
+    private var cardAspect: CGFloat { pull?.grade == nil ? 63.0 / 88.0 : 0.62 }
+    private var cardHeight: CGFloat { cardWidth / cardAspect }
+    private var finalColor: Color { Rarity.color(sequence[sequence.count - 1]) }
+    private var multiple: Double { (pull?.price ?? 0) / max(tier.price, 0.01) }
+    private var stageScale: CGFloat { UIScreen.main.bounds.height < 740 ? 0.86 : 1 }
+    /// Used only by the screenshot step: plays the whole rip by itself
+    private var autoRun: Bool { UserDefaults.standard.integer(forKey: "autoOpen") > 0 }
+    private var glowColor: Color {
+        (phase == .reveal || phase == .result) ? finalColor : PackStyle.of(tier).accent
+    }
+
+    var body: some View {
+        ZStack {
+            backdrop
+            if phase != .result {
+                stage.scaleEffect(stageScale)
+            }
+            if phase == .result, let pull {
+                RipResult(pull: pull, tier: tier, start: resultStart, sold: sold,
+                          sellValue: store.sellValue(pull), balance: store.balance,
+                          canOpenAgain: store.canOpen(tier),
+                          onSell: { sellNow(pull) }, onKeep: { dismiss() }, onAgain: { begin() })
+                    .transition(.opacity)
+            }
+            hints
+            if phase == .choose { topBar }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { stageTapped() }
+        .onAppear { begin() }
+    }
+
+    // MARK: Pieces
+
+    @ViewBuilder private var backdrop: some View {
+        Color.black.ignoresSafeArea()
+        RadialGradient(colors: [glowColor.opacity(0.26), Color.clear],
+                       center: .center, startRadius: 0, endRadius: 380)
+            .ignoresSafeArea()
+            .animation(.easeInOut(duration: 0.4), value: phase)
+        if phase == .result {
+            LinearGradient(colors: [Color(hex: 0x1c2630), Color(hex: 0x0a0d10)], startPoint: .top, endPoint: .bottom)
+                .opacity(0.85)
+                .ignoresSafeArea()
+        }
+        DustField(count: 70, seed: 0)
+        if phase == .spin || phase == .reveal {
+            DustField(count: 90, seed: 40)
+        }
+    }
+
+    @ViewBuilder private var stage: some View {
+        ZStack {
+            if phase == .choose || phase == .cut {
+                PackRow(tier: tier, start: chooseStart, paused: phase != .choose,
+                        hidden: pickedIndex, onPick: { i in pick(i) })
+                    .offset(y: rowY)
+                    .opacity(rowOpacity)
+            }
+            if phase == .rise {
+                risingCover
+            }
+            if showHero {
+                HeroPack(tier: tier, cutProgress: cutProgress, topOff: topOff)
+                    .scaleEffect(heroScale)
+                    .offset(x: heroX, y: heroY)
+                    .opacity(heroOpacity)
+            }
+            if let sparkStart, phase == .cut || phase == .rise {
+                SparkBurst(start: sparkStart, color: Color(hex: 0xffd27a))
+                    .frame(width: 420, height: 420)
+                    .offset(y: heroRestY - HeroPack.height / 2 + HeroPack.cutY)
+            }
+            if phase == .spin, let spinStart {
+                SpinningCover(start: spinStart, speedAt: speedAt, sequence: sequence,
+                              width: cardWidth, aspect: cardAspect)
+                    .offset(y: cardY)
+            }
+            if phase == .reveal, let pull, let revealStart {
+                RevealStack(pull: pull, color: finalColor, start: revealStart, revealed: revealed,
+                            badgeIn: badgeIn, flare: flare, pulse: glowPulse, tracePhase: tracePhase,
+                            multiple: multiple, width: cardWidth, height: cardHeight)
+                    .offset(y: cardY)
+            }
+        }
+    }
+
+    private var risingCover: some View {
+        CoverCard(color: Rarity.color(sequence[0]), corner: cardWidth * 0.06)
+            .frame(width: cardWidth, height: cardHeight)
+            .scaleEffect(coverScale)
+            .offset(y: coverY)
+            .shadow(color: Rarity.color(sequence[0]).opacity(0.8), radius: 30)
+    }
+
+    private var hints: some View {
+        VStack {
+            if phase == .choose {
+                Text("Tap a pack to open it").padding(.top, 78)
+            }
+            Spacer()
+            if phase == .spin {
+                Text("Tap to speed up")
+            }
+            if phase == .reveal && revealed {
+                Text("Tap to continue")
+            }
+        }
+        .font(.system(size: 15, weight: .medium))
+        .foregroundColor(Color.white.opacity(0.55))
+        .padding(.bottom, 44)
+        .allowsHitTesting(false)
+    }
+
+    private var topBar: some View {
+        VStack {
+            HStack {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(Color.white)
+                        .frame(width: 40, height: 40)
+                        .background(Circle().fill(Color.white.opacity(0.12)))
+                }
+                Spacer()
+                Text(money(store.balance))
+                    .font(.system(size: 14, weight: .semibold))
+                    .monospacedDigit()
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Capsule().fill(Color.white.opacity(0.1)))
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+
+    // MARK: Steps
+
+    private func after(_ delay: Double, _ run: Int, _ work: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            if run == token { work() }
+        }
+    }
+
+    /// Back to the row of packs, ready to choose
+    private func begin() {
+        token += 1
+        let run = token
+        phase = .choose
+        pull = nil
+        sold = false
+        chooseStart = Date()
+        rowOpacity = 1
+        pickedIndex = nil
+        showHero = false
+        heroOpacity = 1
+        cutProgress = 0
+        topOff = false
+        sparkStart = nil
+        spinStart = nil
+        speedAt = nil
+        revealStart = nil
+        revealed = false
+        badgeIn = false
+        flare = 0
+        glowPulse = false
+        tracePhase = 0
+        if autoRun {
+            after(6, run) { pick(2) }
+        }
+    }
+
+    /// A pack was tapped: pay for it, decide the pull, start the cut
+    private func pick(_ i: Int) {
+        guard phase == .choose, pull == nil else { return }
+        guard let p = store.open(tier, pool: pool) else {
+            dismiss()
+            return
+        }
+        pull = p
+        PictureCache.prefetch(p.largeImages)
+        let landing = Rarity.index(for: p.price, in: tier)
+        sequence = Rarity.teaseSequence(ending: landing, faces: SpinningCover.halfTurns + 1)
+
+        if reduceMotion {
+            // no spinning or flashing: go straight to the card
+            phase = .reveal
+            revealStart = Date.distantPast
+            revealed = true
+            badgeIn = true
+            return
+        }
+
+        let run = token
+        let drift = PackRow.drift(at: Date(), since: chooseStart)
+        heroX = (CGFloat(i) - 2) * (PackRow.packWidth + PackRow.spacing) + drift
+        heroY = rowY - (PackRow.reflection + 4) / 2
+        heroScale = PackRow.packWidth / HeroPack.width
+        heroOpacity = 1
+        pickedIndex = i
+        showHero = true
+        phase = .cut
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+
+        DispatchQueue.main.async {
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.86)) {
+                heroX = 0
+                heroY = heroRestY
+                heroScale = 1
+                rowOpacity = 0
+            }
+        }
+        after(0.65, run) {
+            withAnimation(.linear(duration: 0.42)) { cutProgress = 1 }
+            sparkStart = Date()
+            UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        }
+        after(1.12, run) {
+            withAnimation(.easeOut(duration: 0.4)) { topOff = true }
+            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        }
+        after(1.45, run) { rise() }
+    }
+
+    /// The covered card comes up out of the pack while the pack drops away
+    private func rise() {
+        let run = token
+        coverY = heroRestY
+        coverScale = 0.62
+        phase = .rise
+        DispatchQueue.main.async {
+            withAnimation(.easeOut(duration: 0.75)) {
+                coverY = cardY
+                coverScale = 1
+                heroY = 560
+                heroOpacity = 0
+            }
+        }
+        after(0.8, run) { spin() }
+    }
+
+    private func spin() {
+        let run = token
+        showHero = false
+        speedAt = nil
+        spinStart = Date()
+        phase = .spin
+        after(SpinningCover.duration + 0.05, run) { reveal() }
+    }
+
+    /// Tapping during the spin makes the rest of it run three times faster
+    private func speedUp() {
+        guard phase == .spin, speedAt == nil, let started = spinStart else { return }
+        let now = Date()
+        speedAt = now
+        let done: Double = now.timeIntervalSince(started)
+        let left: Double = max(0, SpinningCover.duration - done) / 3
+        token += 1
+        let run = token
+        after(left + 0.05, run) { reveal() }
+    }
+
+    private func reveal() {
+        guard phase == .spin else { return }
+        let run = token
+        let lap: CGFloat = 2 * (cardWidth + cardHeight)
+        let bigHit = (pull?.price ?? 0) >= tier.price
+        revealStart = Date()
+        phase = .reveal
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        after(0.15, run) {
+            withAnimation(.easeOut(duration: 0.18)) { flare = 1 }
+        }
+        after(0.36, run) {
+            withAnimation(.easeOut(duration: 0.7)) { flare = 2 }
+        }
+        after(DissolvingCover.duration, run) {
+            revealed = true
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) { badgeIn = true }
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { glowPulse = true }
+            withAnimation(.linear(duration: 2.4).repeatForever(autoreverses: false)) { tracePhase = -lap }
+            if bigHit { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+        }
+        if autoRun {
+            after(7, run) { showResult() }
+        }
+    }
+
+    private func showResult() {
+        guard phase == .reveal else { return }
+        token += 1
+        resultStart = Date()
+        withAnimation(.easeInOut(duration: 0.35)) { phase = .result }
+    }
+
+    private func stageTapped() {
+        if phase == .spin {
+            speedUp()
+        } else if phase == .reveal && revealed {
+            showResult()
+        }
+    }
+
+    private func sellNow(_ pull: PackPull) {
+        guard !sold else { return }
+        store.sell(pull)
+        sold = true
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+}

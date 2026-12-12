@@ -8,6 +8,23 @@ enum PictureCache {
         cache.countLimit = 400
         return cache
     }()
+
+    /// Downloads a picture ahead of time (first link that works) so it's ready when needed
+    static func prefetch(_ urls: [URL]) {
+        Task {
+            for url in urls {
+                if memory.object(forKey: url as NSURL) != nil { return }
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 20
+                if let (data, response) = try? await URLSession.shared.data(for: request),
+                   (response as? HTTPURLResponse)?.statusCode == 200,
+                   let picture = UIImage(data: data) {
+                    memory.setObject(picture, forKey: url as NSURL)
+                    return
+                }
+            }
+        }
+    }
 }
 
 /// Loads a card picture, trying each link in order, with a retry for each.

@@ -243,7 +243,7 @@ struct PacksView: View {
             // Used only by the screenshot step: "-autoOpen 1" opens a pack on launch
             if !autoOpened, UserDefaults.standard.integer(forKey: "autoOpen") > 0 {
                 autoOpened = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 8) { opening = tier }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) { opening = tier }
             }
         }
     }
@@ -310,140 +310,6 @@ struct OddsSheet: View {
             .navigationTitle(tier.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
-    }
-}
-
-// MARK: - Opening a pack
-
-struct OpeningView: View {
-    let tier: PackTier
-    @EnvironmentObject var store: Store
-    @EnvironmentObject var pool: PoolStore
-    @Environment(\.dismiss) private var dismiss
-
-    @State private var pull: PackPull?
-    @State private var stage = 0         // 0 pack shaking, 1 pack bursting, 2 slab revealed
-    @State private var shake: CGFloat = 0
-    @State private var flip = 90.0
-    @State private var sold = false
-
-    var body: some View {
-        ZStack {
-            StreakBackground(accent: PackStyle.of(tier).accent)
-
-            VStack(spacing: 18) {
-                Spacer()
-                ZStack {
-                    if stage < 2 {
-                        // the pack tears: the top strip rips off, the rest bursts open
-                        let w: CGFloat = 230, h: CGFloat = 230 / 0.64, top: CGFloat = h * 0.15
-                        ZStack {
-                            PackArt(tier: tier)
-                                .frame(width: w, height: h)
-                                .mask(alignment: .bottom) { Rectangle().frame(height: h - top) }
-                                .scaleEffect(stage == 1 ? 1.2 : 1)
-                                .opacity(stage == 1 ? 0 : 1)
-                            PackArt(tier: tier, shine: false)
-                                .frame(width: w, height: h)
-                                .mask(alignment: .top) { Rectangle().frame(height: top) }
-                                .rotationEffect(.degrees(stage == 1 ? -14 : 0), anchor: .leading)
-                                .offset(x: stage == 1 ? 60 : 0, y: stage == 1 ? -140 : 0)
-                                .opacity(stage == 1 ? 0 : 1)
-                        }
-                        .modifier(Shake(amount: shake))
-                        .shadow(color: PackStyle.of(tier).accent.opacity(0.5), radius: 26, y: 12)
-                    }
-                    if let pull, stage == 2 {
-                        PullSlabView(pull: pull)
-                            .frame(maxWidth: 280)
-                            .rotation3DEffect(.degrees(flip), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
-                            .shadow(color: .black.opacity(0.6), radius: 18, y: 22)
-                    }
-                }
-                .frame(height: 430)
-
-                if let pull, stage == 2 {
-                    VStack(spacing: 4) {
-                        Text(money(pull.price))
-                            .font(.system(size: 42, weight: .bold))
-                            .foregroundStyle(pull.price >= tier.price ? Theme.value : .white)
-                        Text(pull.name + (pull.grade.map { " · \(gradeWord($0)) \($0)" } ?? ""))
-                            .font(.system(size: 17, weight: .medium))
-                        Text(pull.price >= tier.price
-                             ? "Hit! \(money(pull.price - tier.price)) over the pack price"
-                             : "\(money(tier.price - pull.price)) under the pack price")
-                            .font(.system(size: 13))
-                            .foregroundStyle(Theme.soft)
-                    }
-                    .transition(.opacity)
-
-                    HStack(spacing: 10) {
-                        Button {
-                            dismiss()
-                        } label: {
-                            Text(sold ? "Done" : "Keep")
-                                .font(.system(size: 17, weight: .bold))
-                                .frame(maxWidth: .infinity, minHeight: 54)
-                                .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
-                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
-                        }
-                        Button {
-                            store.sell(pull)
-                            sold = true
-                            UINotificationFeedbackGenerator().notificationOccurred(.success)
-                        } label: {
-                            Text(sold ? "Sold ✓" : "Sell for \(money(store.sellValue(pull)))")
-                                .font(.system(size: 17, weight: .bold))
-                                .frame(maxWidth: .infinity, minHeight: 54)
-                                .background(RoundedRectangle(cornerRadius: 14).fill(Theme.green))
-                        }
-                        .disabled(sold)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-
-                    if store.canOpen(tier) {
-                        Button("Open another · \(money(tier.price, cents: tier.price < 10))") { start() }
-                            .font(.system(size: 15, weight: .semibold))
-                    }
-                } else {
-                    Text("Opening \(tier.name)…")
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(Theme.soft)
-                }
-                Spacer()
-                HStack {
-                    Text("Play money: \(money(store.balance))").monospacedDigit()
-                    Spacer()
-                    Text("Sell gives back 90%")
-                }
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.soft)
-                .padding(.horizontal, 20)
-            }
-        }
-        .onAppear { start() }
-    }
-
-    private func start() {
-        sold = false
-        stage = 0
-        flip = 90
-        guard let p = store.open(tier, pool: pool) else { dismiss(); return }
-        pull = p
-        withAnimation(.easeInOut(duration: 0.9)) { shake += 2 }
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) {
-            withAnimation(.easeOut(duration: 0.35)) { stage = 1 }
-            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                stage = 2
-                withAnimation(.spring(response: 0.7, dampingFraction: 0.72)) { flip = 0 }
-                if p.price >= tier.price {
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                }
-            }
         }
     }
 }
