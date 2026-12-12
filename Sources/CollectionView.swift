@@ -1,5 +1,16 @@
 import SwiftUI
 
+/// The cards waiting on the "Confirm Forge" sheet
+struct ForgePlan: Identifiable {
+    let id = UUID()
+    let pulls: [PackPull]
+
+    var range: (low: Double, high: Double) {
+        let total: Double = pulls.reduce(0) { $0 + $1.price }
+        return Store.forgeRange(total: total)
+    }
+}
+
 /// One forge in progress: the cards that went in and the card that came out
 struct ForgeJob: Identifiable {
     let id = UUID()
@@ -22,8 +33,8 @@ struct CollectionView: View {
     @State private var picked: [UUID] = []
     @State private var computing = false
     @State private var computeToken = 0
-    @State private var confirming = false
-    @State private var confirmPulls: [PackPull] = []
+    /// Set while the "Confirm Forge" sheet is open
+    @State private var plan: ForgePlan?
     @State private var pending: ForgeJob?
     @State private var job: ForgeJob?
     @State private var failed = false
@@ -78,11 +89,6 @@ struct CollectionView: View {
         return Store.forgeRange(total: total)
     }
 
-    private var confirmRange: (low: Double, high: Double) {
-        let total: Double = confirmPulls.reduce(0) { $0 + $1.price }
-        return Store.forgeRange(total: total)
-    }
-
     private var showFab: Bool { section == .pulls && !forging && !store.pulls.isEmpty }
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
@@ -102,9 +108,9 @@ struct CollectionView: View {
                     CertDetail(cert: cert)
                         .presentationDetents([.large])
                 }
-                .sheet(isPresented: $confirming, onDismiss: afterConfirm) {
-                    ConfirmForgeSheet(pulls: confirmPulls, low: confirmRange.low, high: confirmRange.high,
-                                      onAccept: accept)
+                .sheet(item: $plan, onDismiss: afterConfirm) { plan in
+                    ConfirmForgeSheet(pulls: plan.pulls, low: plan.range.low, high: plan.range.high,
+                                      onAccept: { accept(plan.pulls) })
                         .presentationDetents([.large])
                         .presentationDragIndicator(.visible)
                 }
@@ -275,13 +281,11 @@ struct CollectionView: View {
     private func next() {
         let chosen: [PackPull] = pickedPulls
         guard chosen.count >= 2 else { return }
-        confirmPulls = chosen
-        confirming = true
+        plan = ForgePlan(pulls: chosen)
     }
 
     /// "Accept" was tapped: do the swap, close the sheet, then play the animation
-    private func accept() {
-        let inputs: [PackPull] = confirmPulls
+    private func accept(_ inputs: [PackPull]) {
         if let forged = store.forge(inputs, pool: pool) {
             pending = ForgeJob(inputs: inputs, result: forged)
             picked = []
@@ -289,7 +293,7 @@ struct CollectionView: View {
         } else {
             failed = true
         }
-        confirming = false
+        plan = nil
     }
 
     /// Runs once the confirm sheet has fully closed
@@ -324,7 +328,9 @@ struct CollectionView: View {
         let showSheet: Double = 4.5 + 0.5 * Double(count) + 1.2
         let pressAccept: Double = showSheet + 2.5
         DispatchQueue.main.asyncAfter(deadline: .now() + showSheet) { next() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + pressAccept) { accept() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + pressAccept) {
+            if let waiting = plan { accept(waiting.pulls) }
+        }
     }
 }
 

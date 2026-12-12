@@ -222,7 +222,7 @@ struct ConfirmForgeSheet: View {
         VStack(spacing: 0) {
             header
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: 20) {
                     ForEach(pulls) { pull in
                         ConfirmRow(pull: pull)
                     }
@@ -334,14 +334,14 @@ private struct ConfirmRow: View {
     var body: some View {
         HStack(spacing: 14) {
             RemoteImage(urls: pull.smallImages)
-                .frame(width: 44, height: 62)
-                .clipShape(RoundedRectangle(cornerRadius: 4))
+                .frame(width: 56, height: 78)
+                .clipShape(RoundedRectangle(cornerRadius: 5))
             VStack(alignment: .leading, spacing: 3) {
                 Text(pull.name + (pull.grade.map { " · \(gradeWord($0)) \($0)" } ?? ""))
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 17, weight: .semibold))
                     .lineLimit(1)
                 Text(pull.set)
-                    .font(.system(size: 13))
+                    .font(.system(size: 14))
                     .foregroundColor(Color.white.opacity(0.55))
                     .lineLimit(1)
             }
@@ -356,11 +356,62 @@ private struct ConfirmRow: View {
 // MARK: - Timing and layout of the animation
 
 enum ForgeTiming {
-    static let vortex: Double = 2.0
-    static let spin: Double = 1.25
+    static let vortex: Double = 2.1
+    static let spin: Double = 1.2
     static let hold: Double = 0.5
-    static let dissolve: Double = 0.85
-    static let aura: Double = 2.4
+    static let dissolve: Double = 0.8
+    static let aura: Double = 2.3
+}
+
+/// Reads a value off a line drawn through a list of (time, value) points
+func forgeCurve(_ p: Double, _ knots: [(Double, Double)]) -> Double {
+    guard let first = knots.first, let last = knots.last else { return 0 }
+    if p <= first.0 { return first.1 }
+    if p >= last.0 { return last.1 }
+    for k in 1..<knots.count where p <= knots[k].0 {
+        let a = knots[k - 1]
+        let b = knots[k]
+        let u: Double = (p - a.0) / max(b.0 - a.0, 0.0001)
+        return a.1 + (b.1 - a.1) * u
+    }
+    return last.1
+}
+
+/// A colour as plain numbers, so two colours can be blended smoothly
+struct ForgeTone {
+    let r: Double
+    let g: Double
+    let b: Double
+
+    init(_ hex: UInt32) {
+        r = Double((hex >> 16) & 0xff) / 255
+        g = Double((hex >> 8) & 0xff) / 255
+        b = Double(hex & 0xff) / 255
+    }
+
+    /// The colour at point p along a list of (time, colour) stops
+    static func mix(_ stops: [(Double, ForgeTone)], at p: Double) -> Color {
+        guard let first = stops.first, let last = stops.last else { return Color.white }
+        var from = first
+        var to = last
+        if p <= first.0 {
+            to = first
+        } else if p >= last.0 {
+            from = last
+        } else {
+            for k in 1..<stops.count where p <= stops[k].0 {
+                from = stops[k - 1]
+                to = stops[k]
+                break
+            }
+        }
+        let gap: Double = max(to.0 - from.0, 0.0001)
+        let u: Double = min(max((p - from.0) / gap, 0), 1)
+        let red: Double = from.1.r + (to.1.r - from.1.r) * u
+        let green: Double = from.1.g + (to.1.g - from.1.g) * u
+        let blue: Double = from.1.b + (to.1.b - from.1.b) * u
+        return Color(red: red, green: green, blue: blue)
+    }
 }
 
 enum ForgeLayout {
@@ -381,24 +432,25 @@ enum ForgeLayout {
     static func slots(count: Int, in size: CGSize) -> (card: CGSize, points: [CGPoint]) {
         let plan: [Int] = rows(for: count)
         let widest: Int = plan.max() ?? 1
-        let gap: CGFloat = 10
+        let gapX: CGFloat = size.width * 0.057
+        let gapY: CGFloat = plan.count > 1 ? size.height * 0.052 : 0
         let ratio: CGFloat = 63.0 / 88.0
-        let fit: CGFloat = (size.width - gap * CGFloat(widest + 1)) / CGFloat(widest)
-        var w: CGFloat = min(fit, size.width * 0.43)
+        let fit: CGFloat = (size.width - 16 - gapX * CGFloat(widest - 1)) / CGFloat(widest)
+        var w: CGFloat = min(fit, size.width * 0.42)
         var h: CGFloat = w / ratio
-        let room: CGFloat = size.height * 0.62 - gap * CGFloat(plan.count - 1)
+        let room: CGFloat = size.height * 0.68 - gapY * CGFloat(plan.count - 1)
         let tallest: CGFloat = room / CGFloat(plan.count)
         if h > tallest {
             h = tallest
             w = h * ratio
         }
-        let total: CGFloat = h * CGFloat(plan.count) + gap * CGFloat(plan.count - 1)
+        let total: CGFloat = h * CGFloat(plan.count) + gapY * CGFloat(plan.count - 1)
         var points: [CGPoint] = []
         for (r, n) in plan.enumerated() {
-            let y: CGFloat = -total / 2 + h / 2 + CGFloat(r) * (h + gap) - size.height * 0.04
-            let rowWidth: CGFloat = w * CGFloat(n) + gap * CGFloat(n - 1)
+            let y: CGFloat = -total / 2 + h / 2 + CGFloat(r) * (h + gapY) - size.height * 0.03
+            let rowWidth: CGFloat = w * CGFloat(n) + gapX * CGFloat(n - 1)
             for c in 0..<n {
-                let x: CGFloat = -rowWidth / 2 + w / 2 + CGFloat(c) * (w + gap)
+                let x: CGFloat = -rowWidth / 2 + w / 2 + CGFloat(c) * (w + gapX)
                 points.append(CGPoint(x: x, y: y))
             }
         }
@@ -415,7 +467,7 @@ struct ForgePose {
     var spin: Double = 0
     var showFace: Bool = true
 
-    static func at(index i: Int, slot: CGPoint, t: Double) -> ForgePose {
+    static func at(index i: Int, slot: CGPoint, t: Double, reach: Double) -> ForgePose {
         var pose = ForgePose()
         let sx = Double(slot.x)
         let sy = Double(slot.y)
@@ -423,35 +475,32 @@ struct ForgePose {
         pose.y = sy
         if t < 0 { return pose }
 
-        // each card turns over into a neon chip, one after another
-        let delay: Double = 0.05 * Double(i)
-        let turn: Double = min(max((t - delay) / 0.32, 0), 1)
+        // 1) each card turns over on the spot into a neon chip, one after another, and keeps turning
+        let delay: Double = 0.055 * Double(i)
+        let since: Double = max(t - delay, 0)
+        let turn: Double = min(since / 0.3, 1)
         pose.showFace = turn < 0.5
+        pose.flip = turn * 180 + max(since - 0.3, 0) * 500
 
-        // then it swings out onto an orbit and spirals into the middle
-        let span: Double = max(ForgeTiming.vortex - 0.3 - delay, 0.2)
-        let p: Double = min(max((t - 0.3 - delay) / span, 0), 1)
+        // 2) then it lifts off onto a wide orbit, shrinking fast, and spirals into the middle
+        let lift: Double = 0.5 + 0.02 * Double(i)
+        let span: Double = max(ForgeTiming.vortex - lift, 0.2)
+        let p: Double = min(max((t - lift) / span, 0), 1)
+        if p <= 0 {
+            pose.scale = 1 - 0.14 * turn
+            return pose
+        }
         let r0: Double = sqrt(sx * sx + sy * sy)
         let a0: Double = atan2(sy, sx)
-        let orbit: Double = 125 + 45 * ripUnit(i, 21)
-        var r: Double = r0
-        var scale: Double = 1
-        if p < 0.35 {
-            let u: Double = p / 0.35
-            let out: Double = u * u * (3 - 2 * u)
-            r = r0 + (orbit - r0) * out
-            scale = 1 - 0.58 * out
-        } else {
-            let q: Double = (p - 0.35) / 0.65
-            r = orbit * pow(1 - q, 1.3)
-            scale = 0.42 - 0.32 * q
-        }
-        let angle: Double = a0 + 2 * Double.pi * 2.2 * pow(p, 1.5)
+        let orbit: Double = reach * (0.24 + 0.3 * ripUnit(i, 21))
+        let out: Double = forgeCurve(p, [(0, 0), (0.23, 1)])
+        let closing: Double = forgeCurve(p, [(0.23, 1), (0.48, 0.92), (0.61, 0.75), (0.74, 0.5), (0.87, 0.2), (1, 0)])
+        let r: Double = (r0 + (orbit - r0) * out) * closing
+        let angle: Double = a0 + 2 * Double.pi * 1.9 * pow(p, 1.35)
         pose.x = cos(angle) * r
         pose.y = sin(angle) * r
-        pose.scale = scale
-        pose.flip = turn * 180 + p * 720
-        pose.spin = p * 540 + Double(i) * 37 * min(p * 4, 1)
+        pose.scale = forgeCurve(p, [(0, 0.86), (0.1, 0.46), (0.23, 0.38), (0.35, 0.16), (0.48, 0.1), (0.61, 0.08), (1, 0.05)])
+        pose.spin = p * 620 + Double(i) * 37 * min(p * 4, 1)
         return pose
     }
 }
@@ -503,24 +552,29 @@ private struct ForgeCard: View {
     let size: CGSize
     let landed: Bool
     let t: Double
+    let reach: Double
 
     var body: some View {
-        let pose = ForgePose.at(index: index, slot: slot, t: t)
+        let pose = ForgePose.at(index: index, slot: slot, t: t, reach: reach)
         let tint: Color = NeonChip.palette[index % NeonChip.palette.count]
+        // before it lands, the card waits up and to the right, slightly tilted
+        let offX: Double = landed ? 0 : 46
+        let offY: Double = landed ? 0 : -64
+        let lean: Double = landed ? 0 : 9
         ZStack {
             PullSlabView(pull: pull, compact: size.width < 150)
                 .frame(width: size.width, height: size.height)
                 .opacity(pose.showFace ? 1 : 0)
             NeonChip(color: tint)
-                .frame(width: size.width * 0.86, height: size.height * 0.92)
+                .frame(width: size.width * 0.9, height: size.height * 0.94)
                 .opacity(pose.showFace ? 0 : 1)
         }
-        .rotation3DEffect(.degrees(pose.flip), axis: (x: 0.12, y: 1, z: 0), perspective: 0.5)
-        .rotationEffect(.degrees(pose.spin))
+        .rotation3DEffect(.degrees(pose.flip), axis: (x: 0.1, y: 1, z: 0), perspective: 0.5)
+        .rotationEffect(.degrees(pose.spin + lean))
         .scaleEffect(pose.scale)
-        .offset(x: pose.x, y: pose.y + (landed ? 0 : -70))
+        .offset(x: pose.x + offX, y: pose.y + offY)
         .opacity(landed ? 1 : 0)
-        .animation(.spring(response: 0.42, dampingFraction: 0.74), value: landed)
+        .animation(.spring(response: 0.38, dampingFraction: 0.78), value: landed)
     }
 }
 
@@ -531,6 +585,7 @@ struct ForgeCards: View {
     let points: [CGPoint]
     let landed: Int
     let vortexStart: Date?
+    let reach: CGFloat
 
     var body: some View {
         TimelineView(.animation(minimumInterval: nil, paused: vortexStart == nil)) { context in
@@ -540,90 +595,158 @@ struct ForgeCards: View {
                     VortexGlow(t: t)
                 }
                 ForEach(Array(inputs.enumerated()), id: \.element.id) { i, pull in
-                    ForgeCard(pull: pull, index: i, slot: points[i], size: card, landed: i < landed, t: t)
+                    ForgeCard(pull: pull, index: i, slot: points[i], size: card,
+                              landed: i < landed, t: t, reach: Double(reach))
                 }
                 if t > ForgeTiming.vortex - 0.3 {
                     Circle()
                         .fill(Color.white)
-                        .frame(width: 14, height: 14)
+                        .frame(width: 13, height: 13)
                         .blur(radius: 3)
-                        .shadow(color: Color.white, radius: 14)
+                        .shadow(color: Color(hex: 0xc9a2ff), radius: 12)
                 }
             }
         }
     }
 }
 
-/// Coloured haze, neon rings and gold sparks swirling behind the chips
-struct VortexGlow: View {
-    let t: Double
+/// The colour wash behind the first half of the vortex: blue, then magenta, orange and olive
+struct VortexHaze: View {
+    let start: Date
 
-    static let neon: [Color] = [
-        Color(hex: 0xff3fbf), Color(hex: 0x9b4dff), Color(hex: 0xff4d5e),
-        Color(hex: 0xff9a2e), Color(hex: 0x4d7dff), Color(hex: 0xc8f03a),
+    static let tones: [(Double, ForgeTone)] = [
+        (0.25, ForgeTone(0x1c2cff)), (0.5, ForgeTone(0xc21fc4)),
+        (0.72, ForgeTone(0xc8701c)), (0.95, ForgeTone(0x8c9c1c)),
     ]
 
     var body: some View {
+        TimelineView(.animation) { context in
+            let t: Double = context.date.timeIntervalSince(start)
+            let strength: Double = forgeCurve(t, [(0, 0), (0.22, 0.55), (0.8, 0.5), (1.15, 0)])
+            let tone: Color = ForgeTone.mix(VortexHaze.tones, at: t)
+            Rectangle()
+                .fill(RadialGradient(colors: [tone.opacity(strength), tone.opacity(strength * 0.3)],
+                                     center: .center, startRadius: 0, endRadius: 520))
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Gold sparks, thick neon rings that thin out, and confetti swirling behind the chips
+struct VortexGlow: View {
+    let t: Double
+
+    static let early: [ForgeTone] = [ForgeTone(0xff3fbf), ForgeTone(0x9b4dff), ForgeTone(0xff2fd6)]
+    static let middle: [ForgeTone] = [ForgeTone(0xff4d5e), ForgeTone(0xff8a2e)]
+    static let late: [ForgeTone] = [ForgeTone(0xc8f03a), ForgeTone(0xff4d5e)]
+
+    var body: some View {
         Canvas { ctx, size in
-            let p: Double = min(max(t / ForgeTiming.vortex, 0), 1)
             let cx: Double = Double(size.width) / 2
             let cy: Double = Double(size.height) / 2
-            VortexGlow.haze(&ctx, p: p, cx: cx, cy: cy, size: size)
-            VortexGlow.rings(&ctx, p: p, t: t, cx: cx, cy: cy)
-            VortexGlow.sparks(&ctx, p: p, t: t, cx: cx, cy: cy)
+            let w: Double = Double(size.width)
+            let h: Double = Double(size.height)
+            VortexGlow.sparks(&ctx, t: t, cx: cx, cy: cy, w: w, h: h)
+            VortexGlow.rings(&ctx, t: t, cx: cx, cy: cy, w: w)
+            VortexGlow.confetti(&ctx, t: t, cx: cx, cy: cy, w: w)
         }
         .allowsHitTesting(false)
     }
 
-    private static func haze(_ ctx: inout GraphicsContext, p: Double, cx: Double, cy: Double, size: CGSize) {
-        let alpha: Double = sin(p * Double.pi) * 0.5
-        let index: Int = min(Int(p * 4), 3)
-        let tones: [Color] = [Color(hex: 0x2a3cff), Color(hex: 0xc02ad0), Color(hex: 0xd0802a), Color(hex: 0x8aa02a)]
-        let shade = Gradient(colors: [tones[index].opacity(alpha), Color.clear])
-        let reach: Double = Double(size.height) * 0.55
-        ctx.fill(Path(CGRect(origin: .zero, size: size)),
-                 with: .radialGradient(shade, center: CGPoint(x: cx, y: cy), startRadius: 0, endRadius: reach))
+    /// A curved streak that is thick at its head and thin at its tail
+    private static func swoosh(cx: Double, cy: Double, radius: Double, head: Double, sweep: Double, width: Double) -> Path {
+        let steps = 48
+        var outer: [CGPoint] = []
+        var inner: [CGPoint] = []
+        for s in 0...steps {
+            let f: Double = Double(s) / Double(steps)
+            let a: Double = head - sweep * f
+            let half: Double = max(width * pow(1 - f, 0.8), 0.7) / 2
+            outer.append(CGPoint(x: cx + cos(a) * (radius + half), y: cy + sin(a) * (radius + half)))
+            inner.append(CGPoint(x: cx + cos(a) * (radius - half), y: cy + sin(a) * (radius - half)))
+        }
+        var path = Path()
+        path.move(to: outer[0])
+        for point in outer.dropFirst() { path.addLine(to: point) }
+        for point in inner.reversed() { path.addLine(to: point) }
+        path.closeSubpath()
+        return path
     }
 
-    private static func rings(_ ctx: inout GraphicsContext, p: Double, t: Double, cx: Double, cy: Double) {
+    private static func rings(_ ctx: inout GraphicsContext, t: Double, cx: Double, cy: Double, w: Double) {
+        let p: Double = min(max(t / ForgeTiming.vortex, 0), 1)
         var soft = ctx
-        soft.addFilter(.blur(radius: 6))
-        for k in 0..<8 {
-            let begin: Double = 0.1 + 0.06 * Double(k)
-            let local: Double = min(max((p - begin) / (1 - begin), 0), 1)
-            if local <= 0 { continue }
+        soft.addFilter(.blur(radius: 9))
+        // big rings that reach past the edges of the screen
+        for k in 0..<7 {
+            let begin: Double = 0.3 + 0.035 * Double(k)
+            let local: Double = (p - begin) / (0.93 - begin)
+            if local <= 0 || local >= 1 { continue }
             let alpha: Double = pow(sin(local * Double.pi), 0.6)
-            let radius: Double = (330 - 30 * Double(k)) * pow(1 - local, 1.1) + 34
-            let squash: Double = 0.74 + 0.06 * Double(k % 3)
-            let head: Double = Double(k) * 0.9 + t * (2.6 + 0.3 * Double(k))
-            let sweep: Double = (0.9 + 1.1 * local) * Double.pi
-            let width: Double = 6 - 4 * local
-            var path = Path()
-            for s in 0...40 {
-                let a: Double = head - sweep * Double(s) / 40
-                let point = CGPoint(x: cx + cos(a) * radius, y: cy + sin(a) * radius * squash)
-                if s == 0 { path.move(to: point) } else { path.addLine(to: point) }
-            }
-            let ink: Color = neon[k % neon.count]
-            soft.stroke(path, with: .color(ink.opacity(0.6 * alpha)),
-                        style: StrokeStyle(lineWidth: width * 2.4, lineCap: .round, lineJoin: .round))
-            ctx.stroke(path, with: .color(ink.opacity(alpha)),
-                       style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+            let radius: Double = w * (0.46 + 0.075 * Double(k))
+            let width: Double = 1.4 + 13 * pow(1 - local, 1.6)
+            let sweep: Double = min(2 * Double.pi, Double.pi * (0.7 + 2.4 * local))
+            let head: Double = Double(k) * 1.9 + t * (3.2 + 0.35 * Double(k))
+            let stops: [(Double, ForgeTone)] = [
+                (0.35, early[k % early.count]), (0.65, middle[k % middle.count]), (0.9, late[k % late.count]),
+            ]
+            let ink: Color = ForgeTone.mix(stops, at: local)
+            let shape: Path = swoosh(cx: cx, cy: cy, radius: radius, head: head, sweep: sweep, width: width)
+            soft.fill(shape, with: .color(ink.opacity(0.7 * alpha)))
+            ctx.fill(shape, with: .color(ink.opacity(alpha)))
+        }
+        // the small ring in the middle
+        let local: Double = (p - 0.42) / 0.46
+        if local > 0 && local < 1 {
+            let alpha: Double = pow(sin(local * Double.pi), 0.6)
+            let radius: Double = w * (0.23 - 0.04 * local)
+            let width: Double = 1.6 + 12 * pow(1 - local, 1.4)
+            let sweep: Double = min(2 * Double.pi, Double.pi * (1 + 3 * local))
+            let stops: [(Double, ForgeTone)] = [
+                (0.2, ForgeTone(0xff3fbf)), (0.55, ForgeTone(0xff7a2e)), (0.85, ForgeTone(0xf0d83a)),
+            ]
+            let ink: Color = ForgeTone.mix(stops, at: local)
+            let shape: Path = swoosh(cx: cx, cy: cy, radius: radius, head: t * 5, sweep: sweep, width: width)
+            soft.fill(shape, with: .color(ink.opacity(0.7 * alpha)))
+            ctx.fill(shape, with: .color(ink.opacity(alpha)))
         }
     }
 
-    private static func sparks(_ ctx: inout GraphicsContext, p: Double, t: Double, cx: Double, cy: Double) {
-        let envelope: Double = sin(p * Double.pi)
+    private static func sparks(_ ctx: inout GraphicsContext, t: Double, cx: Double, cy: Double, w: Double, h: Double) {
+        let level: Double = forgeCurve(t, [(0.05, 0), (0.3, 1), (0.9, 1), (1.4, 0)])
+        if level <= 0 { return }
         let gold = Color(hex: 0xffb62e)
-        for i in 0..<70 {
-            let orbit: Double = (30 + ripUnit(i, 81) * 340) * (1 - 0.6 * p)
-            let a: Double = ripUnit(i, 82) * 2 * Double.pi + t * (1.2 + ripUnit(i, 83) * 2)
-            let x: Double = cx + cos(a) * orbit
-            let y: Double = cy + sin(a) * orbit * 0.85
-            let r: Double = 1 + ripUnit(i, 84) * 2
-            let twinkle: Double = 0.4 + 0.6 * abs(sin(t * 6 + Double(i)))
+        for i in 0..<110 {
+            let x: Double = cx + (ripUnit(i, 81) - 0.5) * w * 1.05 + sin(t * 2 + Double(i)) * 6
+            let y: Double = cy + (ripUnit(i, 82) - 0.5) * h * 0.95 - t * (12 + ripUnit(i, 83) * 40)
+            let r: Double = 0.8 + ripUnit(i, 84) * 2.2
+            let twinkle: Double = 0.35 + 0.65 * abs(sin(t * 7 + Double(i) * 1.7))
+            let alpha: Double = level * twinkle
+            if i % 4 == 0 {
+                let halo = CGRect(x: x - r * 3.5, y: y - r * 3.5, width: r * 7, height: r * 7)
+                ctx.fill(Path(ellipseIn: halo), with: .color(gold.opacity(0.22 * alpha)))
+            }
             let dot = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
-            ctx.fill(Path(ellipseIn: dot), with: .color(gold.opacity(envelope * twinkle)))
+            ctx.fill(Path(ellipseIn: dot), with: .color(gold.opacity(alpha)))
+        }
+    }
+
+    private static func confetti(_ ctx: inout GraphicsContext, t: Double, cx: Double, cy: Double, w: Double) {
+        let p: Double = min(max(t / ForgeTiming.vortex, 0), 1)
+        let level: Double = forgeCurve(p, [(0.28, 0), (0.42, 1), (0.8, 1), (0.95, 0)])
+        if level <= 0 { return }
+        for i in 0..<46 {
+            let orbit: Double = w * (0.18 + ripUnit(i, 111) * 0.62)
+            let a: Double = ripUnit(i, 112) * 2 * Double.pi + t * (2.2 + ripUnit(i, 113) * 2.4)
+            let x: Double = cx + cos(a) * orbit
+            let y: Double = cy + sin(a) * orbit
+            let len: Double = 3 + ripUnit(i, 114) * 7
+            var path = Path()
+            path.move(to: CGPoint(x: x, y: y))
+            path.addLine(to: CGPoint(x: x - sin(a) * len, y: y + cos(a) * len))
+            let ink: Color = NeonChip.palette[i % NeonChip.palette.count]
+            let alpha: Double = level * (0.5 + 0.5 * ripUnit(i, 115))
+            ctx.stroke(path, with: .color(ink.opacity(alpha)), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
         }
     }
 }
@@ -669,20 +792,26 @@ private struct LightRing: View {
 
     var body: some View {
         let from: CGFloat = front ? 0 : 0.5
-        let sweep = AngularGradient(colors: [Color.white, Color(hex: 0xff5fd8), Color(hex: 0x9b6bff), Color.white],
+        let sweep = AngularGradient(colors: [Color.white, Color(hex: 0xff8fe6), Color(hex: 0xb48bff), Color.white],
                                     center: .center, angle: .degrees(t * 320))
-        Ellipse()
-            .trim(from: from, to: from + 0.5)
-            .stroke(sweep, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-            .frame(width: width, height: width * 0.3)
-            .blur(radius: 1.5)
-            .shadow(color: Color(hex: 0xff4fd8), radius: 12)
-            .hueRotation(.degrees(t * 110))
-            .offset(y: width * 0.1)
+        ZStack {
+            Ellipse()
+                .trim(from: from, to: from + 0.5)
+                .stroke(Color(hex: 0xff4fd8), style: StrokeStyle(lineWidth: 18, lineCap: .round))
+                .blur(radius: 9)
+                .opacity(0.8)
+            Ellipse()
+                .trim(from: from, to: from + 0.5)
+                .stroke(sweep, style: StrokeStyle(lineWidth: front ? 9 : 6, lineCap: .round))
+                .blur(radius: 1.2)
+        }
+        .frame(width: width, height: width * 0.3)
+        .hueRotation(.degrees(t * 110))
+        .offset(y: width * 0.16)
     }
 }
 
-/// Short bright dashes circling the cover
+/// Bright dashes circling the cover
 private struct ForgeStreaks: View {
     let t: Double
 
@@ -692,24 +821,28 @@ private struct ForgeStreaks: View {
         Canvas { ctx, size in
             let cx: Double = Double(size.width) / 2
             let cy: Double = Double(size.height) / 2
-            for i in 0..<30 {
-                let a: Double = ripUnit(i, 31) * 2 * Double.pi + t * (0.8 + ripUnit(i, 32) * 1.4)
-                let rx: Double = 110 + ripUnit(i, 33) * 150
+            var soft = ctx
+            soft.addFilter(.blur(radius: 4))
+            for i in 0..<34 {
+                let a: Double = ripUnit(i, 31) * 2 * Double.pi + t * (0.9 + ripUnit(i, 32) * 1.6)
+                let rx: Double = 120 + ripUnit(i, 33) * 170
                 let ry: Double = rx * (0.5 + ripUnit(i, 34) * 0.6)
                 let x: Double = cx + cos(a) * rx
                 let y: Double = cy + sin(a) * ry
                 let dx: Double = -sin(a) * rx
                 let dy: Double = cos(a) * ry
                 let norm: Double = max(sqrt(dx * dx + dy * dy), 0.001)
-                let len: Double = 8 + ripUnit(i, 35) * 16
+                let len: Double = 10 + ripUnit(i, 35) * 26
+                let thick: Double = 3 + ripUnit(i, 36) * 3.5
                 var path = Path()
                 path.move(to: CGPoint(x: x, y: y))
                 path.addLine(to: CGPoint(x: x + dx / norm * len, y: y + dy / norm * len))
                 let ink: Color = ForgeStreaks.inks[i % ForgeStreaks.inks.count]
-                ctx.stroke(path, with: .color(ink.opacity(0.9)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                soft.stroke(path, with: .color(ink.opacity(0.7)), style: StrokeStyle(lineWidth: thick * 2, lineCap: .round))
+                ctx.stroke(path, with: .color(ink.opacity(0.95)), style: StrokeStyle(lineWidth: thick, lineCap: .round))
             }
         }
-        .frame(width: 440, height: 580)
+        .frame(width: 520, height: 660)
         .allowsHitTesting(false)
     }
 }
@@ -738,32 +871,62 @@ private struct EmergingCoverFrame: View {
     /// Starts edge-on and makes one and a quarter turns, slowing down, to end facing you
     private var angle: Double { -450 * pow(1 - progress, 2.2) }
     private var grow: Double {
-        let g: Double = min(max(t / 0.22, 0), 1)
+        let g: Double = min(max(t / 0.2, 0), 1)
         return 0.08 + 0.92 * (1 - pow(1 - g, 3))
     }
-    private var effects: Double {
-        if t < 0.1 { return max(t, 0) / 0.1 }
-        return max(0, 1 - max(t - 0.9, 0) / 0.4)
-    }
+    /// The big colour glow: strong at first, gone a little before the spin ends
+    private var halo: Double { forgeCurve(t, [(0, 0), (0.1, 1), (0.6, 1), (0.9, 0)]) }
+    /// The ring and dashes last until the cover has stopped
+    private var effects: Double { forgeCurve(t, [(0, 0), (0.1, 1), (0.95, 1), (1.25, 0)]) }
     private var wobble: Double { 4 * sin(t * 5) * (1 - progress) }
 
     var body: some View {
+        let glow = Color(hex: 0x3d5cff)
         ZStack {
             Circle()
-                .fill(RadialGradient(colors: [Color(hex: 0x4d6bff).opacity(0.75), Color.clear],
-                                     center: .center, startRadius: 0, endRadius: 260))
-                .frame(width: 520, height: 520)
-                .hueRotation(.degrees(t * 260))
-                .opacity(effects)
-            LightRing(t: t, width: width * 1.75, front: false).opacity(effects)
+                .fill(RadialGradient(colors: [glow.opacity(0.9), glow.opacity(0.4), Color.clear],
+                                     center: .center, startRadius: 0, endRadius: width * 1.4))
+                .frame(width: width * 2.8, height: width * 2.8)
+                .hueRotation(.degrees(t * 300))
+                .opacity(halo)
+            LightRing(t: t, width: width * 1.55, front: false).opacity(effects)
             RainbowCover(time: t, corner: width * 0.06)
                 .frame(width: width, height: width / aspect)
                 .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
                 .rotationEffect(.degrees(wobble))
-            LightRing(t: t, width: width * 1.75, front: true).opacity(effects)
+            LightRing(t: t, width: width * 1.55, front: true).opacity(effects)
             ForgeStreaks(t: t).opacity(effects)
         }
         .scaleEffect(grow)
+    }
+}
+
+/// Little bright squares that fly off as the cover breaks apart
+private struct DissolveSparks: View {
+    let progress: Double
+
+    static let inks: [Color] = [Color(hex: 0x6fe6ff), Color.white, Color(hex: 0xfff07a), Color(hex: 0x9fb8ff)]
+
+    var body: some View {
+        Canvas { ctx, size in
+            let w: Double = Double(size.width)
+            let h: Double = Double(size.height)
+            for i in 0..<44 {
+                let along: Double = ripUnit(i, 121)
+                let local: Double = (progress - along * 0.85) / 0.4
+                if local <= 0 || local >= 1 { continue }
+                let side: Double = (ripUnit(i, 122) - 0.5) * 0.9
+                let fx: Double = min(max(along + side, 0), 1)
+                let fy: Double = min(max(along - side, 0), 1)
+                let x: Double = w * (0.19 + 0.62 * fx) + (10 + 60 * ripUnit(i, 123)) * local
+                let y: Double = h * (0.81 - 0.62 * fy) - (20 + 70 * ripUnit(i, 124)) * local
+                let s: Double = (2.5 + ripUnit(i, 125) * 4) * (1 - 0.5 * local)
+                let ink: Color = DissolveSparks.inks[i % DissolveSparks.inks.count]
+                let rect = CGRect(x: x - s / 2, y: y - s / 2, width: s, height: s)
+                ctx.fill(Path(rect), with: .color(ink.opacity(1 - local)))
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -782,9 +945,12 @@ struct ForgeDissolve: View {
             ZStack {
                 RainbowCover(time: age, corner: width * 0.06)
                     .mask { PixelBlocks(progress: p, glow: false) }
+                    .frame(width: width, height: width / aspect)
                 PixelBlocks(progress: p, glow: true)
+                    .frame(width: width, height: width / aspect)
+                DissolveSparks(progress: p)
+                    .frame(width: width * 1.6, height: width / aspect * 1.6)
             }
-            .frame(width: width, height: width / aspect)
         }
         .allowsHitTesting(false)
     }
@@ -861,6 +1027,7 @@ struct AuraFront: View {
                 AuraFront.ribbons(&ctx, t: t, cx: cx, cy: cy, w: w, h: h, color: color)
                 switch element.style {
                 case .bubbles:
+                    AuraFront.droplets(&ctx, t: t, cx: cx, cy: cy, w: w, h: h, color: color)
                     AuraFront.bubbles(&ctx, t: t, cx: cx, cy: cy, w: w, h: h, color: color)
                 case .embers:
                     AuraFront.embers(&ctx, t: t, cx: cx, cy: cy, w: w, h: h, color: color)
@@ -903,6 +1070,28 @@ struct AuraFront: View {
                        style: StrokeStyle(lineWidth: 22, lineCap: .round, lineJoin: .round))
             ctx.stroke(path, with: .color(Color.white.opacity(0.55 * envelope)),
                        style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
+        }
+    }
+
+    /// Drops of water thrown outward, like a splash
+    private static func droplets(_ ctx: inout GraphicsContext, t: Double, cx: Double, cy: Double, w: Double, h: Double, color: Color) {
+        let local: Double = t / 0.85
+        if local <= 0 || local >= 1 { return }
+        let out: Double = 1 - pow(1 - local, 2)
+        let fade: Double = 1 - local
+        for i in 0..<32 {
+            let a: Double = ripUnit(i, 131) * 2 * Double.pi
+            let far: Double = h * (0.22 + 0.45 * ripUnit(i, 132))
+            let r: Double = w * 0.48 + far * out
+            let x: Double = cx + cos(a) * r
+            let y: Double = cy + sin(a) * r * 1.1 + 46 * local * local
+            let len: Double = (12 + 24 * ripUnit(i, 133)) * (1 - 0.4 * local)
+            let wide: Double = len * 0.42
+            let place = CGAffineTransform(translationX: CGFloat(x), y: CGFloat(y)).rotated(by: CGFloat(a))
+            let drop = Path(ellipseIn: CGRect(x: -len / 2, y: -wide / 2, width: len, height: wide))
+            ctx.fill(drop.applying(place), with: .color(color.opacity(0.8 * fade)))
+            let shine = Path(ellipseIn: CGRect(x: -len * 0.1, y: -wide * 0.3, width: len * 0.45, height: wide * 0.3))
+            ctx.fill(shine.applying(place), with: .color(Color.white.opacity(0.65 * fade)))
         }
     }
 
@@ -1032,6 +1221,7 @@ private struct ForgedResult: View {
     let start: Date
     let sold: Bool
     let sellValue: Double
+    let cardWidth: CGFloat
     let onSell: () -> Void
     let onKeep: () -> Void
 
@@ -1044,7 +1234,7 @@ private struct ForgedResult: View {
             topBar
             Spacer(minLength: 10)
             PullSlabView(pull: pull)
-                .frame(maxWidth: 250, maxHeight: 400)
+                .frame(maxWidth: cardWidth, maxHeight: 440)
             Ellipse()
                 .fill(Color.black.opacity(0.55))
                 .frame(width: 210, height: 16)
@@ -1071,7 +1261,7 @@ private struct ForgedResult: View {
     }
 
     private var topBar: some View {
-        ZStack {
+        VStack(spacing: 2) {
             HStack {
                 Button(action: onKeep) {
                     Image(systemName: "arrow.left")
@@ -1079,6 +1269,7 @@ private struct ForgedResult: View {
                         .foregroundColor(Color.white)
                         .frame(width: 38, height: 38)
                         .background(Circle().fill(Color.white.opacity(0.08)))
+                        .overlay(Circle().stroke(Color.white.opacity(0.15), lineWidth: 1))
                 }
                 .accessibilityLabel("Back")
                 Spacer()
@@ -1088,10 +1279,10 @@ private struct ForgedResult: View {
                 .foregroundColor(Theme.value)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
-                .background(Capsule().fill(Theme.value.opacity(0.14)))
-                .overlay(Capsule().stroke(Theme.value.opacity(0.35), lineWidth: 1))
+                .background(Capsule().fill(Color.white.opacity(0.12)))
+                .overlay(Capsule().stroke(Color.white.opacity(0.2), lineWidth: 1))
         }
-        .padding(.top, 8)
+        .padding(.top, 6)
     }
 
     private var sellKeep: some View {
@@ -1139,7 +1330,8 @@ struct ForgeRitual: View {
     @State private var resultStart = Date()
     @State private var sold = false
 
-    private let cardWidth: CGFloat = 250
+    /// The cover and forged card fill about two thirds of the screen's width, like the real thing
+    private var cardWidth: CGFloat { min(UIScreen.main.bounds.width * 0.69, 300) }
     private var cardAspect: CGFloat { result.grade == nil ? 63.0 / 88.0 : 0.62 }
     private var cardHeight: CGFloat { cardWidth / cardAspect }
     private var element: CardElement { CardElement(result.element) }
@@ -1163,7 +1355,7 @@ struct ForgeRitual: View {
                 }
                 if phase == .result {
                     ForgedResult(pull: result, start: resultStart, sold: sold,
-                                 sellValue: store.sellValue(result),
+                                 sellValue: store.sellValue(result), cardWidth: cardWidth,
                                  onSell: { sellNow() }, onKeep: { dismiss() })
                         .transition(.opacity)
                 }
@@ -1181,11 +1373,16 @@ struct ForgeRitual: View {
     @ViewBuilder private var backdrop: some View {
         LinearGradient(colors: [Color(hex: 0x0b0f16), Color(hex: 0x050608)], startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea()
-        if phase == .result {
-            LinearGradient(colors: [Color(hex: 0x1c2630), Color(hex: 0x0a0d10)], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
+        if phase == .vortex, let vortexStart {
+            VortexHaze(start: vortexStart).ignoresSafeArea()
         }
-        DustField(color: Color(hex: 0x9fb4ff), count: 36, seed: 70)
+        if phase == .result {
+            LinearGradient(colors: [Color(hex: 0x2b2e33), Color(hex: 0x131518), Color(hex: 0x0b0c0e)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        } else {
+            DustField(color: Color(hex: 0x9fb4ff), count: 36, seed: 70)
+        }
     }
 
     private func grid(in size: CGSize) -> some View {
@@ -1200,7 +1397,7 @@ struct ForgeRitual: View {
                 .offset(y: floor)
                 .opacity(phase == .layout ? 1 : 0)
             ForgeCards(inputs: inputs, card: plan.card, points: plan.points,
-                       landed: landed, vortexStart: vortexStart)
+                       landed: landed, vortexStart: vortexStart, reach: size.width)
         }
     }
 
@@ -1248,9 +1445,9 @@ struct ForgeRitual: View {
         let run = token
         PictureCache.prefetch(result.largeImages)
         for i in 0..<inputs.count {
-            after(0.25 + 0.09 * Double(i), run) { landed = i + 1 }
+            after(0.2 + 0.08 * Double(i), run) { landed = i + 1 }
         }
-        let ready: Double = 0.25 + 0.09 * Double(inputs.count) + 0.45
+        let ready: Double = 0.2 + 0.08 * Double(inputs.count) + 0.5
         after(ready, run) {
             withAnimation(.easeIn(duration: 0.3)) { showHint = true }
         }
@@ -1273,10 +1470,10 @@ struct ForgeRitual: View {
         phase = .vortex
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
-        let emergeAt: Double = ForgeTiming.vortex + 0.12
+        let emergeAt: Double = ForgeTiming.vortex + 0.15
         let holdAt: Double = emergeAt + ForgeTiming.spin
         let dissolveAt: Double = holdAt + ForgeTiming.hold
-        let auraAt: Double = dissolveAt + ForgeTiming.dissolve + 0.15
+        let auraAt: Double = dissolveAt + ForgeTiming.dissolve + 0.2
 
         after(ForgeTiming.vortex * 0.5, run) {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
