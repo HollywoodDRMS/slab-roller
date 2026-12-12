@@ -89,23 +89,12 @@ actor ImageResolver {
 /// The real card picture, with a coloured stand-in underneath while it loads (or if it can't)
 struct CardImage: View {
     let card: Card
-    @State private var url: URL?
 
     var body: some View {
-        ZStack {
+        RemoteImage(urls: cardImages(imageID: card.id, imageURL: nil, large: true)) {
             StandInCard(card: card)
-            if let url {
-                AsyncImage(url: url, transaction: Transaction(animation: .easeIn(duration: 0.2))) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFit()
-                    }
-                }
-            }
         }
         .aspectRatio(63.0 / 88.0, contentMode: .fit)
-        .task(id: card.id) {
-            url = await ImageResolver.shared.url(for: card)
-        }
     }
 }
 

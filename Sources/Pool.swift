@@ -13,19 +13,32 @@ struct PoolCard: Identifiable, Hashable {
     var imageURL: String? = nil   // TCGplayer picture, when the card came from the TCGplayer list
 
     var number: String { imageURL == nil ? String(imageID.split(separator: "-").last ?? "") : "" }
-    var smallImage: URL? { cardImage(imageID: imageID, imageURL: imageURL, large: false) }
-    var largeImage: URL? { cardImage(imageID: imageID, imageURL: imageURL, large: true) }
+    var smallImages: [URL] { cardImages(imageID: imageID, imageURL: imageURL, large: false) }
+    var largeImages: [URL] { cardImages(imageID: imageID, imageURL: imageURL, large: true) }
 }
 
+/// Backup TCGplayer pictures for our 28 classic cards (filled from pool.json)
+enum CatalogImages {
+    static var backup: [String: String] = [:]
+}
+
+/// Every picture link to try for a card, best first.
 /// TCGplayer pictures come as ..._200w.jpg; the big one is ..._in_1000x1000.jpg.
-/// Our 28 classic cards use the Pokémon TCG image site instead.
-func cardImage(imageID: String, imageURL: String?, large: Bool) -> URL? {
-    if let imageURL, !imageURL.isEmpty {
-        return URL(string: large ? imageURL.replacingOccurrences(of: "_200w", with: "_in_1000x1000") : imageURL)
+/// Our 28 classic cards use the Pokémon TCG image site first, then a TCGplayer backup.
+func cardImages(imageID: String, imageURL: String?, large: Bool) -> [URL] {
+    func tcg(_ base: String) -> [URL] {
+        let big = URL(string: base.replacingOccurrences(of: "_200w", with: "_in_1000x1000"))
+        let small = URL(string: base)
+        return (large ? [big, small] : [small, big]).compactMap { $0 }
     }
+    if let imageURL, !imageURL.isEmpty { return tcg(imageURL) }
     let number = String(imageID.split(separator: "-").last ?? "")
     let setID = imageID.split(separator: "-").dropLast().joined(separator: "-")
-    return URL(string: "https://images.pokemontcg.io/\(setID)/\(number)\(large ? "_hires" : "").png")
+    let hires = URL(string: "https://images.pokemontcg.io/\(setID)/\(number)_hires.png")
+    let small = URL(string: "https://images.pokemontcg.io/\(setID)/\(number).png")
+    var list = (large ? [hires, small] : [small, hires]).compactMap { $0 }
+    if let backup = CatalogImages.backup[imageID] { list += tcg(backup) }
+    return list
 }
 
 /// Loads the card list: newest download from GitHub, else the copy saved on the phone, else the one inside the app
@@ -83,6 +96,9 @@ final class PoolStore: ObservableObject {
                                      name: card.name, set: card.set, year: card.year,
                                      price: card.price(grade: grade), grade: grade))
             }
+        }
+        if let backup = json["catalogImages"] as? [String: String] {
+            CatalogImages.backup = backup
         }
         list.sort { $0.price < $1.price }
         cards = list
@@ -222,8 +238,8 @@ struct PackPull: Identifiable, Codable, Hashable {
     var imageURL: String? = nil
 
     var number: String { imageURL == nil ? String(imageID.split(separator: "-").last ?? "") : "" }
-    var largeImage: URL? { cardImage(imageID: imageID, imageURL: imageURL, large: true) }
-    var smallImage: URL? { cardImage(imageID: imageID, imageURL: imageURL, large: false) }
+    var largeImages: [URL] { cardImages(imageID: imageID, imageURL: imageURL, large: true) }
+    var smallImages: [URL] { cardImages(imageID: imageID, imageURL: imageURL, large: false) }
 
     init(card: PoolCard, tier: String) {
         id = UUID()

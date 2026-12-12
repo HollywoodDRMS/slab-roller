@@ -33,10 +33,44 @@ def number_of(product):
     return ""
 
 
+# Our 28 classic cards: (app id, name to match, TCGplayer set name, card number).
+# Their usual pictures come from images.pokemontcg.io; these TCGplayer pictures are the backup.
+CATALOG = [
+    ("base1-44", "Bulbasaur", "Base Set", 44), ("base1-46", "Charmander", "Base Set", 46),
+    ("base1-63", "Squirtle", "Base Set", 63), ("base1-58", "Pikachu", "Base Set", 58),
+    ("base1-35", "Magikarp", "Base Set", 35), ("base2-51", "Eevee", "Jungle", 51),
+    ("base3-53", "Psyduck", "Fossil", 53), ("base3-33", "Gastly", "Fossil", 33),
+    ("sv3pt5-151", "Mew ex", "151", 151), ("sv8-57", "Pikachu ex", "Surging Sparks", 57),
+    ("sv8pt5-34", "Espeon ex", "Prismatic Evolutions", 34), ("sv3-223", "Charizard ex", "Obsidian Flames", 223),
+    ("base1-10", "Mewtwo", "Base Set", 10), ("base1-6", "Gyarados", "Base Set", 6),
+    ("base1-1", "Alakazam", "Base Set", 1), ("base2-11", "Snorlax", "Jungle", 11),
+    ("base1-15", "Venusaur", "Base Set", 15), ("base3-4", "Dragonite", "Fossil", 4),
+    ("base1-2", "Blastoise", "Base Set", 2), ("base3-5", "Gengar", "Fossil", 5),
+    ("swsh11-186", "Giratina V", "Lost Origin", 186), ("swsh7-218", "Rayquaza VMAX", "Evolving Skies", 218),
+    ("swsh7-215", "Umbreon VMAX", "Evolving Skies", 215), ("base1-4", "Charizard", "Base Set", 4),
+    ("neo1-9", "Lugia", "Neo Genesis", 9), ("neo4-107", "Shining Charizard", "Neo Destiny", 107),
+    ("ex13-104", "Pikachu", "Holon Phantoms", 104), ("ex8-107", "Rayquaza", "Deoxys", 107),
+]
+
+
+def card_number(text):
+    head = (text or "").split("/")[0].strip().lstrip("0")
+    return int(head) if head.isdigit() else -1
+
+
+def set_matches(group_name, wanted):
+    g = group_name.lower()
+    if wanted == "Base Set":
+        return g == "base set"
+    return wanted.lower() in g and "japanese" not in g
+
+
 def main(out_path):
     groups = get(f"{BASE}/groups")["results"]
     print(f"{len(groups)} sets")
     cards, failed = [], []
+    no_picture = 0
+    catalog_images = {}
     for g in groups:
         gid = g["groupId"]
         try:
@@ -59,6 +93,14 @@ def main(out_path):
         for prod in products:
             if not number_of(prod):          # sealed boxes, packs etc. have no card number
                 continue
+            for app_id, name, set_name, num in CATALOG:
+                if app_id not in catalog_images and set_matches(g.get("name", ""), set_name) \
+                        and card_number(number_of(prod)) == num \
+                        and prod.get("name", "").lower().startswith(name.lower()) and prod.get("imageUrl"):
+                    catalog_images[app_id] = prod["imageUrl"]
+            if prod.get("imageCount", 1) == 0 or not prod.get("imageUrl"):   # TCGplayer has no photo
+                no_picture += 1
+                continue
             price = best.get(prod["productId"], 0)
             if price < 0.10:
                 continue
@@ -73,10 +115,15 @@ def main(out_path):
     if failed:
         print(f"skipped {len(failed)} sets: {', '.join(failed[:20])}")
 
+    print(f"skipped {no_picture} cards with no photo on TCGplayer")
+    missing = [c[0] for c in CATALOG if c[0] not in catalog_images]
+    print(f"backup pictures for {len(catalog_images)} of {len(CATALOG)} classics; no match for: {missing}")
+
     out = {
         "updated": time.strftime("%Y-%m-%d"),
         "source": "TCGplayer market prices via TCGCSV",
         "cards": cards,
+        "catalogImages": catalog_images,
     }
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))

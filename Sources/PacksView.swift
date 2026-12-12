@@ -140,13 +140,7 @@ struct PullSlabView: View {
             }
             ZStack {
                 RoundedRectangle(cornerRadius: compact ? 3 : 6).fill(Color(hex: 0x0e1012))
-                AsyncImage(url: compact ? pull.smallImage : pull.largeImage) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFit()
-                    } else {
-                        CardBack()
-                    }
-                }
+                RemoteImage(urls: compact ? pull.smallImages : pull.largeImages)
                 .padding(compact ? 4 : 8)
             }
         }
@@ -314,9 +308,7 @@ struct OddsSheet: View {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         ForEach(pool.grails(for: tier)) { card in
                             VStack(alignment: .leading, spacing: 4) {
-                                AsyncImage(url: card.smallImage) { phase in
-                                    if let image = phase.image { image.resizable().scaledToFit() } else { CardBack() }
-                                }
+                                RemoteImage(urls: card.smallImages)
                                 .frame(height: 170)
                                 .frame(maxWidth: .infinity)
                                 Text(card.name + (card.grade.map { " · \(gradeWord($0)) \($0)" } ?? ""))

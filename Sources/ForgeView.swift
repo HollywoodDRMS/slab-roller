@@ -113,9 +113,7 @@ struct ForgeView: View {
         Button { choosingTarget = true } label: {
             HStack(spacing: 12) {
                 if let target {
-                    AsyncImage(url: target.smallImage) { phase in
-                        if let image = phase.image { image.resizable().scaledToFit() } else { CardBack() }
-                    }
+                    RemoteImage(urls: target.smallImages)
                     .frame(width: 54, height: 75)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(target.name + (target.grade.map { " · \(gradeWord($0)) \($0)" } ?? ""))
@@ -217,9 +215,7 @@ struct TargetPicker: View {
                     dismiss()
                 } label: {
                     HStack(spacing: 12) {
-                        AsyncImage(url: card.smallImage) { phase in
-                            if let image = phase.image { image.resizable().scaledToFit() } else { CardBack() }
-                        }
+                        RemoteImage(urls: card.smallImages)
                         .frame(width: 44, height: 61)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(card.name + (card.grade.map { " · \(gradeWord($0)) \($0)" } ?? ""))

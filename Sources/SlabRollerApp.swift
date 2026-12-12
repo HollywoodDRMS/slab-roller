@@ -36,7 +36,6 @@ struct SlabRollerApp: App {
             .environmentObject(pool)
             .preferredColorScheme(.dark)
             .task { await pool.refresh() }
-            .task { await ImageResolver.shared.prefetchAll() }
         }
     }
 }

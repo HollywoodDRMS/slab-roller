@@ -137,14 +137,8 @@ struct CertSlabView: View {
     var body: some View {
         Group {
             if let s = cert.imageURL, let url = URL(string: s) {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFit()
-                            .clipShape(RoundedRectangle(cornerRadius: compact ? 6 : 12))
-                    } else {
-                        drawn
-                    }
-                }
+                RemoteImage(urls: [url]) { drawn }
+                    .clipShape(RoundedRectangle(cornerRadius: compact ? 6 : 12))
             } else {
                 drawn
             }
