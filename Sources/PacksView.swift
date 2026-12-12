@@ -35,7 +35,38 @@ struct BalancePill: View {
 }
 
 /// A pack pull shown in a slab, with the real card picture
+/// A pack pull: graded cards sit in a slab, raw cards are shown as the bare card
 struct PullSlabView: View {
+    let pull: PackPull
+    var compact = false
+
+    var body: some View {
+        if pull.grade == nil {
+            RawCardView(pull: pull, compact: compact)
+        } else {
+            GradedSlabView(pull: pull, compact: compact)
+        }
+    }
+}
+
+/// A raw (ungraded) card: just the card, no case
+struct RawCardView: View {
+    let pull: PackPull
+    var compact = false
+
+    var body: some View {
+        RemoteImage(urls: compact ? pull.smallImages : pull.largeImages)
+            .clipShape(RoundedRectangle(cornerRadius: compact ? 5 : 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: compact ? 5 : 14, style: .continuous)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+            )
+            .aspectRatio(63.0 / 88.0, contentMode: .fit)
+    }
+}
+
+/// A graded card in its slab, with the grading label on top
+private struct GradedSlabView: View {
     let pull: PackPull
     var compact = false
 
