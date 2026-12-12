@@ -11,6 +11,7 @@ struct PoolCard: Identifiable, Hashable {
     let price: Double
     let grade: Int?       // only for the PriceCharting slab entries
     var imageURL: String? = nil   // TCGplayer picture, when the card came from the TCGplayer list
+    var element: String? = nil    // card type (Water, Fire...), used for the forge reveal effect
 
     var number: String { imageURL == nil ? String(imageID.split(separator: "-").last ?? "") : "" }
     var smallImages: [URL] { cardImages(imageID: imageID, imageURL: imageURL, large: false) }
@@ -86,15 +87,17 @@ final class PoolStore: ObservableObject {
             let price = (row[4] as? NSNumber)?.doubleValue ?? 0
             guard price > 0 else { continue }
             let image = row.count > 5 ? row[5] as? String : nil
+            let element = row.count > 6 ? row[6] as? String : nil
             list.append(PoolCard(id: id, imageID: id, name: name, set: set, year: year, price: price,
-                                 grade: nil, imageURL: image))
+                                 grade: nil, imageURL: image, element: element))
         }
         // Add our 28 PriceCharting slabs at grades 7–10, so big packs have big hits
         for card in Catalog.cards {
             for grade in 7...10 {
                 list.append(PoolCard(id: "pc-\(card.id)-\(grade)", imageID: card.id,
                                      name: card.name, set: card.set, year: card.year,
-                                     price: card.price(grade: grade), grade: grade))
+                                     price: card.price(grade: grade), grade: grade,
+                                     element: card.type.rawValue))
             }
         }
         if let backup = json["catalogImages"] as? [String: String] {
@@ -134,14 +137,6 @@ final class PoolStore: ObservableObject {
     /// The most valuable cards a tier can give
     func grails(for tier: PackTier, count: Int = 6) -> [PoolCard] {
         Array(cards(from: tier.minValue, to: tier.maxValue + 0.01).suffix(count).reversed())
-    }
-
-    /// Targets for forging: cards between 1.2× and 20× the value you put in, spread out by price
-    func forgeTargets(above value: Double) -> [PoolCard] {
-        let band = Array(cards(from: value * 1.2, to: value * 20))
-        guard band.count > 40 else { return band }
-        let step = Double(band.count - 1) / 39.0
-        return (0..<40).map { band[Int(Double($0) * step)] }
     }
 }
 
@@ -236,6 +231,7 @@ struct PackPull: Identifiable, Codable, Hashable {
     let tier: String
     let date: Date
     var imageURL: String? = nil
+    var element: String? = nil
 
     var number: String { imageURL == nil ? String(imageID.split(separator: "-").last ?? "") : "" }
     var largeImages: [URL] { cardImages(imageID: imageID, imageURL: imageURL, large: true) }
@@ -253,5 +249,6 @@ struct PackPull: Identifiable, Codable, Hashable {
         self.tier = tier
         date = Date()
         imageURL = card.imageURL
+        element = card.element
     }
 }

@@ -21,15 +21,13 @@ struct SlabRollerApp: App {
                 RollView()
                     .tabItem { Label("Free roll", systemImage: "sparkles") }
                     .tag(1)
-                ForgeView()
-                    .tabItem { Label("Forge", systemImage: "flame.fill") }
-                    .tag(2)
+                // Forge lives inside Collection now (the hammer button)
                 CollectionView()
                     .tabItem { Label("Collection", systemImage: "square.grid.2x2.fill") }
-                    .tag(3)
+                    .tag(2)
                 SettingsView()
                     .tabItem { Label("More", systemImage: "gearshape.fill") }
-                    .tag(4)
+                    .tag(3)
             }
             .tint(Theme.value)
             .environmentObject(store)

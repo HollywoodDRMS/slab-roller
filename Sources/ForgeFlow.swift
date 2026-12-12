@@ -1,0 +1,1324 @@
+import SwiftUI
+
+// Forge: pick 2 to 8 pack pulls in your collection and swap them for one random card
+// worth about the same (the total, give or take 10%). It is a guaranteed swap.
+
+// MARK: - Card type, used for the effect that plays after the reveal
+
+enum AuraStyle { case bubbles, embers, leaves, bolts, sparkles }
+
+enum CardElement {
+    case water, fire, grass, lightning, psychic, fighting, darkness, metal, fairy, dragon, colorless
+
+    init(_ raw: String?) {
+        let s = (raw ?? "").lowercased()
+        if s.contains("water") {
+            self = .water
+        } else if s.contains("fire") {
+            self = .fire
+        } else if s.contains("grass") {
+            self = .grass
+        } else if s.contains("lightning") || s.contains("electric") {
+            self = .lightning
+        } else if s.contains("psychic") {
+            self = .psychic
+        } else if s.contains("fighting") {
+            self = .fighting
+        } else if s.contains("dark") {
+            self = .darkness
+        } else if s.contains("metal") || s.contains("steel") {
+            self = .metal
+        } else if s.contains("fairy") {
+            self = .fairy
+        } else if s.contains("dragon") {
+            self = .dragon
+        } else {
+            self = .colorless
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .water: return Color(hex: 0x2f9bff)
+        case .fire: return Color(hex: 0xff6a2a)
+        case .grass: return Color(hex: 0x3fd46a)
+        case .lightning: return Color(hex: 0xffd92e)
+        case .psychic: return Color(hex: 0xb04dff)
+        case .fighting: return Color(hex: 0xe0782e)
+        case .darkness: return Color(hex: 0x7a3fd6)
+        case .metal: return Color(hex: 0xb9c6d4)
+        case .fairy: return Color(hex: 0xff7fc8)
+        case .dragon: return Color(hex: 0xf0b63a)
+        case .colorless: return Color(hex: 0xe8eef5)
+        }
+    }
+
+    var style: AuraStyle {
+        switch self {
+        case .water: return .bubbles
+        case .fire, .fighting, .dragon: return .embers
+        case .grass: return .leaves
+        case .lightning, .psychic, .darkness: return .bolts
+        case .metal, .fairy, .colorless: return .sparkles
+        }
+    }
+}
+
+// MARK: - Pieces shown in the collection
+
+/// Round hammer button that turns forge mode on
+struct ForgeFab: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "hammer.fill")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundColor(Color.white)
+                .rotationEffect(.degrees(-12))
+                .frame(width: 54, height: 54)
+                .background(Circle().fill(Color(hex: 0x2c2c38)))
+                .overlay(Circle().stroke(Color.white.opacity(0.28), lineWidth: 1.5))
+                .shadow(color: Color.black.opacity(0.5), radius: 10, x: 0, y: 6)
+        }
+        .accessibilityLabel("Forge")
+    }
+}
+
+/// The little circle on each card while choosing what to forge
+struct ForgeMark: View {
+    let on: Bool
+
+    var body: some View {
+        ZStack {
+            Circle().fill(on ? Color(hex: 0x5a5a72) : Color.white.opacity(0.06))
+            Circle().stroke(Color.white.opacity(on ? 0.5 : 0.22), lineWidth: 1)
+            if on {
+                Image(systemName: "hammer.fill")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(Color.white)
+                    .rotationEffect(.degrees(-12))
+            }
+        }
+        .frame(width: 26, height: 26)
+    }
+}
+
+private struct ShimmerBar: View {
+    @State private var bright = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 4)
+            .fill(Color.white.opacity(bright ? 0.3 : 0.12))
+            .frame(width: 96, height: 14)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { bright = true }
+            }
+    }
+}
+
+/// The bar docked at the bottom while choosing cards
+struct ForgeBar: View {
+    let count: Int
+    let low: Double
+    let high: Double
+    let computing: Bool
+    let onNext: () -> Void
+    let onClose: () -> Void
+
+    private let soft = Color.white.opacity(0.62)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Forge").font(.system(size: 17, weight: .semibold))
+                Spacer()
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(Color.white)
+                        .frame(width: 32, height: 28)
+                }
+                .accessibilityLabel("Close forge")
+            }
+            if count == 0 {
+                Text("Select at least 2 cards to forge into a single, higher-value card.")
+                    .font(.system(size: 14))
+                    .foregroundColor(soft)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(alignment: .bottom, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        countLine
+                        valueLine
+                    }
+                    Spacer(minLength: 4)
+                    nextButton
+                }
+            }
+        }
+        .foregroundColor(Color.white)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(hex: 0x22222c)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.2), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 4)
+        .padding(.horizontal, 10)
+    }
+
+    private var countLine: some View {
+        let number = Text("\(count)").foregroundColor(Color.white).fontWeight(.semibold)
+        let rest = Text("/\(Store.forgeMax) cards selected").foregroundColor(soft)
+        return (number + rest).font(.system(size: 15))
+    }
+
+    @ViewBuilder private var valueLine: some View {
+        if count < 2 {
+            Text("Select at least 2 to continue.")
+                .font(.system(size: 13))
+                .foregroundColor(soft)
+        } else if computing {
+            HStack(spacing: 6) {
+                Text("New card value:").font(.system(size: 13)).foregroundColor(soft)
+                ShimmerBar()
+            }
+        } else {
+            HStack(spacing: 5) {
+                Text("New card value:").font(.system(size: 13)).foregroundColor(soft)
+                Text("\(money(low)) - \(money(high))")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(Theme.value)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
+    }
+
+    private var nextButton: some View {
+        Button(action: onNext) {
+            Text("Next")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundColor(Color.white.opacity(count < 2 || computing ? 0.4 : 1))
+                .padding(.horizontal, 26)
+                .frame(height: 38)
+                .background(Capsule().fill(Color(hex: 0x4a4960)))
+        }
+        .disabled(count < 2 || computing)
+    }
+}
+
+/// "Confirm Forge": the cards going in, and what is guaranteed to come out
+struct ConfirmForgeSheet: View {
+    let pulls: [PackPull]
+    let low: Double
+    let high: Double
+    let onAccept: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var working = false
+
+    private let soft = Color.white.opacity(0.6)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                VStack(spacing: 14) {
+                    ForEach(pulls) { pull in
+                        ConfirmRow(pull: pull)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 6)
+                .padding(.bottom, 30)
+            }
+            footer
+        }
+        .background(Color(hex: 0x17171b).ignoresSafeArea())
+        .foregroundColor(Color.white)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Confirm Forge").font(.system(size: 22, weight: .semibold))
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(Color.white)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(Color.white.opacity(0.08)))
+                }
+                .accessibilityLabel("Close")
+            }
+            Text("Your selected cards will be exchanged for a random card that has at least the value shown below.")
+                .font(.system(size: 14))
+                .foregroundColor(soft)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("\(pulls.count) Cards Selected")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(soft)
+                .padding(.top, 6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.top, 26)
+        .padding(.bottom, 12)
+    }
+
+    private var footer: some View {
+        VStack(spacing: 18) {
+            HStack(spacing: 16) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 6).fill(Color(hex: 0x1d1d2b))
+                    RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(0.25), lineWidth: 1)
+                    Text("?").font(.system(size: 30, weight: .heavy)).foregroundColor(Color.white.opacity(0.85))
+                }
+                .frame(width: 58, height: 80)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Forged Card").font(.system(size: 16, weight: .semibold))
+                    HStack {
+                        Text("Guaranteed:").font(.system(size: 14)).foregroundColor(soft)
+                        Spacer(minLength: 6)
+                        Text("\(money(low)) - \(money(high))")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(Theme.value)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                }
+            }
+            Button(action: accept) {
+                HStack(spacing: 8) {
+                    if working {
+                        ProgressView().tint(Color.white)
+                    } else {
+                        Image(systemName: "hammer.fill").rotationEffect(.degrees(-12))
+                        Text("Accept")
+                    }
+                }
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(Color.white)
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .background(Capsule().fill(Color(hex: 0x2a2a38)))
+                .overlay(Capsule().stroke(Color.white.opacity(0.4), lineWidth: 1.2))
+            }
+            .disabled(working)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 30)
+        .padding(.bottom, 16)
+        .background(Color(hex: 0x262633).ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) {
+            Image(systemName: "arrow.down")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(Color.white)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Color(hex: 0x262633)))
+                .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
+                .offset(y: -17)
+        }
+    }
+
+    private func accept() {
+        guard !working else { return }
+        working = true
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { onAccept() }
+    }
+}
+
+private struct ConfirmRow: View {
+    let pull: PackPull
+
+    var body: some View {
+        HStack(spacing: 14) {
+            RemoteImage(urls: pull.smallImages)
+                .frame(width: 44, height: 62)
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(pull.name + (pull.grade.map { " · \(gradeWord($0)) \($0)" } ?? ""))
+                    .font(.system(size: 16, weight: .semibold))
+                    .lineLimit(1)
+                Text(pull.set)
+                    .font(.system(size: 13))
+                    .foregroundColor(Color.white.opacity(0.55))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            Text(money(pull.price))
+                .font(.system(size: 15, weight: .bold))
+                .foregroundColor(Theme.value)
+        }
+    }
+}
+
+// MARK: - Timing and layout of the animation
+
+enum ForgeTiming {
+    static let vortex: Double = 2.0
+    static let spin: Double = 1.25
+    static let hold: Double = 0.5
+    static let dissolve: Double = 0.85
+    static let aura: Double = 2.4
+}
+
+enum ForgeLayout {
+    /// How many cards sit in each row of the grid
+    static func rows(for count: Int) -> [Int] {
+        switch count {
+        case 0, 1, 2: return [max(count, 1)]
+        case 3: return [3]
+        case 4: return [2, 2]
+        case 5: return [3, 2]
+        case 6: return [3, 3]
+        case 7: return [2, 3, 2]
+        default: return [3, 2, 3]
+        }
+    }
+
+    /// Card size and each card's centre, measured from the middle of the screen
+    static func slots(count: Int, in size: CGSize) -> (card: CGSize, points: [CGPoint]) {
+        let plan: [Int] = rows(for: count)
+        let widest: Int = plan.max() ?? 1
+        let gap: CGFloat = 10
+        let ratio: CGFloat = 63.0 / 88.0
+        let fit: CGFloat = (size.width - gap * CGFloat(widest + 1)) / CGFloat(widest)
+        var w: CGFloat = min(fit, size.width * 0.43)
+        var h: CGFloat = w / ratio
+        let room: CGFloat = size.height * 0.62 - gap * CGFloat(plan.count - 1)
+        let tallest: CGFloat = room / CGFloat(plan.count)
+        if h > tallest {
+            h = tallest
+            w = h * ratio
+        }
+        let total: CGFloat = h * CGFloat(plan.count) + gap * CGFloat(plan.count - 1)
+        var points: [CGPoint] = []
+        for (r, n) in plan.enumerated() {
+            let y: CGFloat = -total / 2 + h / 2 + CGFloat(r) * (h + gap) - size.height * 0.04
+            let rowWidth: CGFloat = w * CGFloat(n) + gap * CGFloat(n - 1)
+            for c in 0..<n {
+                let x: CGFloat = -rowWidth / 2 + w / 2 + CGFloat(c) * (w + gap)
+                points.append(CGPoint(x: x, y: y))
+            }
+        }
+        return (CGSize(width: w, height: h), points)
+    }
+}
+
+/// Where one card is, how big, and how far it has turned, at a moment of the vortex
+struct ForgePose {
+    var x: Double = 0
+    var y: Double = 0
+    var scale: Double = 1
+    var flip: Double = 0
+    var spin: Double = 0
+    var showFace: Bool = true
+
+    static func at(index i: Int, slot: CGPoint, t: Double) -> ForgePose {
+        var pose = ForgePose()
+        let sx = Double(slot.x)
+        let sy = Double(slot.y)
+        pose.x = sx
+        pose.y = sy
+        if t < 0 { return pose }
+
+        // each card turns over into a neon chip, one after another
+        let delay: Double = 0.05 * Double(i)
+        let turn: Double = min(max((t - delay) / 0.32, 0), 1)
+        pose.showFace = turn < 0.5
+
+        // then it swings out onto an orbit and spirals into the middle
+        let span: Double = max(ForgeTiming.vortex - 0.3 - delay, 0.2)
+        let p: Double = min(max((t - 0.3 - delay) / span, 0), 1)
+        let r0: Double = sqrt(sx * sx + sy * sy)
+        let a0: Double = atan2(sy, sx)
+        let orbit: Double = 125 + 45 * ripUnit(i, 21)
+        var r: Double = r0
+        var scale: Double = 1
+        if p < 0.35 {
+            let u: Double = p / 0.35
+            let out: Double = u * u * (3 - 2 * u)
+            r = r0 + (orbit - r0) * out
+            scale = 1 - 0.58 * out
+        } else {
+            let q: Double = (p - 0.35) / 0.65
+            r = orbit * pow(1 - q, 1.3)
+            scale = 0.42 - 0.32 * q
+        }
+        let angle: Double = a0 + 2 * Double.pi * 2.2 * pow(p, 1.5)
+        pose.x = cos(angle) * r
+        pose.y = sin(angle) * r
+        pose.scale = scale
+        pose.flip = turn * 180 + p * 720
+        pose.spin = p * 540 + Double(i) * 37 * min(p * 4, 1)
+        return pose
+    }
+}
+
+// MARK: - Cards in the grid, then in the vortex
+
+/// The bright card back each card turns into
+struct NeonChip: View {
+    let color: Color
+
+    static let palette: [Color] = [
+        Color(hex: 0xff3fc8), Color(hex: 0x8f5bff), Color(hex: 0x2fe07a),
+        Color(hex: 0x3da8ff), Color(hex: 0xf5e13a), Color(hex: 0xff8a3a),
+    ]
+
+    var body: some View {
+        GeometryReader { geo in
+            NeonChipFace(color: color, w: geo.size.width)
+                .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .shadow(color: color.opacity(0.9), radius: 10)
+    }
+}
+
+private struct NeonChipFace: View {
+    let color: Color
+    let w: CGFloat
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: w * 0.1, style: .continuous).fill(color)
+            RoundedRectangle(cornerRadius: w * 0.07, style: .continuous)
+                .stroke(Color.white.opacity(0.75), lineWidth: max(1, w * 0.02))
+                .padding(w * 0.07)
+            Circle()
+                .stroke(Color.white.opacity(0.9), lineWidth: max(1, w * 0.035))
+                .frame(width: w * 0.4, height: w * 0.4)
+            Spark()
+                .fill(Color.white.opacity(0.95))
+                .frame(width: w * 0.2, height: w * 0.2)
+        }
+    }
+}
+
+private struct ForgeCard: View {
+    let pull: PackPull
+    let index: Int
+    let slot: CGPoint
+    let size: CGSize
+    let landed: Bool
+    let t: Double
+
+    var body: some View {
+        let pose = ForgePose.at(index: index, slot: slot, t: t)
+        let tint: Color = NeonChip.palette[index % NeonChip.palette.count]
+        ZStack {
+            PullSlabView(pull: pull, compact: size.width < 150)
+                .frame(width: size.width, height: size.height)
+                .opacity(pose.showFace ? 1 : 0)
+            NeonChip(color: tint)
+                .frame(width: size.width * 0.86, height: size.height * 0.92)
+                .opacity(pose.showFace ? 0 : 1)
+        }
+        .rotation3DEffect(.degrees(pose.flip), axis: (x: 0.12, y: 1, z: 0), perspective: 0.5)
+        .rotationEffect(.degrees(pose.spin))
+        .scaleEffect(pose.scale)
+        .offset(x: pose.x, y: pose.y + (landed ? 0 : -70))
+        .opacity(landed ? 1 : 0)
+        .animation(.spring(response: 0.42, dampingFraction: 0.74), value: landed)
+    }
+}
+
+/// The grid of cards. Once the vortex starts, the same cards fly into it.
+struct ForgeCards: View {
+    let inputs: [PackPull]
+    let card: CGSize
+    let points: [CGPoint]
+    let landed: Int
+    let vortexStart: Date?
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: vortexStart == nil)) { context in
+            let t: Double = vortexStart.map { context.date.timeIntervalSince($0) } ?? -1
+            ZStack {
+                if t >= 0 {
+                    VortexGlow(t: t)
+                }
+                ForEach(Array(inputs.enumerated()), id: \.element.id) { i, pull in
+                    ForgeCard(pull: pull, index: i, slot: points[i], size: card, landed: i < landed, t: t)
+                }
+                if t > ForgeTiming.vortex - 0.3 {
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 14, height: 14)
+                        .blur(radius: 3)
+                        .shadow(color: Color.white, radius: 14)
+                }
+            }
+        }
+    }
+}
+
+/// Coloured haze, neon rings and gold sparks swirling behind the chips
+struct VortexGlow: View {
+    let t: Double
+
+    static let neon: [Color] = [
+        Color(hex: 0xff3fbf), Color(hex: 0x9b4dff), Color(hex: 0xff4d5e),
+        Color(hex: 0xff9a2e), Color(hex: 0x4d7dff), Color(hex: 0xc8f03a),
+    ]
+
+    var body: some View {
+        Canvas { ctx, size in
+            let p: Double = min(max(t / ForgeTiming.vortex, 0), 1)
+            let cx: Double = Double(size.width) / 2
+            let cy: Double = Double(size.height) / 2
+            VortexGlow.haze(&ctx, p: p, cx: cx, cy: cy, size: size)
+            VortexGlow.rings(&ctx, p: p, t: t, cx: cx, cy: cy)
+            VortexGlow.sparks(&ctx, p: p, t: t, cx: cx, cy: cy)
+        }
+        .allowsHitTesting(false)
+    }
+
+    private static func haze(_ ctx: inout GraphicsContext, p: Double, cx: Double, cy: Double, size: CGSize) {
+        let alpha: Double = sin(p * Double.pi) * 0.5
+        let index: Int = min(Int(p * 4), 3)
+        let tones: [Color] = [Color(hex: 0x2a3cff), Color(hex: 0xc02ad0), Color(hex: 0xd0802a), Color(hex: 0x8aa02a)]
+        let shade = Gradient(colors: [tones[index].opacity(alpha), Color.clear])
+        let reach: Double = Double(size.height) * 0.55
+        ctx.fill(Path(CGRect(origin: .zero, size: size)),
+                 with: .radialGradient(shade, center: CGPoint(x: cx, y: cy), startRadius: 0, endRadius: reach))
+    }
+
+    private static func rings(_ ctx: inout GraphicsContext, p: Double, t: Double, cx: Double, cy: Double) {
+        var soft = ctx
+        soft.addFilter(.blur(radius: 6))
+        for k in 0..<8 {
+            let begin: Double = 0.1 + 0.06 * Double(k)
+            let local: Double = min(max((p - begin) / (1 - begin), 0), 1)
+            if local <= 0 { continue }
+            let alpha: Double = pow(sin(local * Double.pi), 0.6)
+            let radius: Double = (330 - 30 * Double(k)) * pow(1 - local, 1.1) + 34
+            let squash: Double = 0.74 + 0.06 * Double(k % 3)
+            let head: Double = Double(k) * 0.9 + t * (2.6 + 0.3 * Double(k))
+            let sweep: Double = (0.9 + 1.1 * local) * Double.pi
+            let width: Double = 6 - 4 * local
+            var path = Path()
+            for s in 0...40 {
+                let a: Double = head - sweep * Double(s) / 40
+                let point = CGPoint(x: cx + cos(a) * radius, y: cy + sin(a) * radius * squash)
+                if s == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            let ink: Color = neon[k % neon.count]
+            soft.stroke(path, with: .color(ink.opacity(0.6 * alpha)),
+                        style: StrokeStyle(lineWidth: width * 2.4, lineCap: .round, lineJoin: .round))
+            ctx.stroke(path, with: .color(ink.opacity(alpha)),
+                       style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+        }
+    }
+
+    private static func sparks(_ ctx: inout GraphicsContext, p: Double, t: Double, cx: Double, cy: Double) {
+        let envelope: Double = sin(p * Double.pi)
+        let gold = Color(hex: 0xffb62e)
+        for i in 0..<70 {
+            let orbit: Double = (30 + ripUnit(i, 81) * 340) * (1 - 0.6 * p)
+            let a: Double = ripUnit(i, 82) * 2 * Double.pi + t * (1.2 + ripUnit(i, 83) * 2)
+            let x: Double = cx + cos(a) * orbit
+            let y: Double = cy + sin(a) * orbit * 0.85
+            let r: Double = 1 + ripUnit(i, 84) * 2
+            let twinkle: Double = 0.4 + 0.6 * abs(sin(t * 6 + Double(i)))
+            let dot = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+            ctx.fill(Path(ellipseIn: dot), with: .color(gold.opacity(envelope * twinkle)))
+        }
+    }
+}
+
+// MARK: - The cover that comes out of the vortex
+
+/// Colour-shifting cover that hides the forged card
+struct RainbowCover: View {
+    let time: Double
+    let corner: CGFloat
+
+    static let colors: [Color] = [
+        Color(hex: 0x3d6bff), Color(hex: 0x9b4dff), Color(hex: 0xff4fa8),
+        Color(hex: 0xffb13d), Color(hex: 0x5fe07a), Color(hex: 0x35c8ff),
+    ]
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: RainbowCover.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                .hueRotation(.degrees(time * 150))
+            GeometryReader { geo in
+                ChevronPattern()
+                    .stroke(Color.white.opacity(0.32), lineWidth: geo.size.width * 0.045)
+            }
+            GeometryReader { geo in
+                Spark()
+                    .fill(Color.white.opacity(0.7))
+                    .frame(width: geo.size.width * 0.3, height: geo.size.width * 0.3)
+                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
+            }
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                .stroke(Color.white.opacity(0.5), lineWidth: 1.5)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+    }
+}
+
+/// Half of a tilted ring of light around the cover (the back half goes behind it)
+private struct LightRing: View {
+    let t: Double
+    let width: CGFloat
+    let front: Bool
+
+    var body: some View {
+        let from: CGFloat = front ? 0 : 0.5
+        let sweep = AngularGradient(colors: [Color.white, Color(hex: 0xff5fd8), Color(hex: 0x9b6bff), Color.white],
+                                    center: .center, angle: .degrees(t * 320))
+        Ellipse()
+            .trim(from: from, to: from + 0.5)
+            .stroke(sweep, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+            .frame(width: width, height: width * 0.3)
+            .blur(radius: 1.5)
+            .shadow(color: Color(hex: 0xff4fd8), radius: 12)
+            .hueRotation(.degrees(t * 110))
+            .offset(y: width * 0.1)
+    }
+}
+
+/// Short bright dashes circling the cover
+private struct ForgeStreaks: View {
+    let t: Double
+
+    static let inks: [Color] = [Color(hex: 0xff5fd8), Color(hex: 0x5fa8ff), Color(hex: 0xffe45f), Color.white]
+
+    var body: some View {
+        Canvas { ctx, size in
+            let cx: Double = Double(size.width) / 2
+            let cy: Double = Double(size.height) / 2
+            for i in 0..<30 {
+                let a: Double = ripUnit(i, 31) * 2 * Double.pi + t * (0.8 + ripUnit(i, 32) * 1.4)
+                let rx: Double = 110 + ripUnit(i, 33) * 150
+                let ry: Double = rx * (0.5 + ripUnit(i, 34) * 0.6)
+                let x: Double = cx + cos(a) * rx
+                let y: Double = cy + sin(a) * ry
+                let dx: Double = -sin(a) * rx
+                let dy: Double = cos(a) * ry
+                let norm: Double = max(sqrt(dx * dx + dy * dy), 0.001)
+                let len: Double = 8 + ripUnit(i, 35) * 16
+                var path = Path()
+                path.move(to: CGPoint(x: x, y: y))
+                path.addLine(to: CGPoint(x: x + dx / norm * len, y: y + dy / norm * len))
+                let ink: Color = ForgeStreaks.inks[i % ForgeStreaks.inks.count]
+                ctx.stroke(path, with: .color(ink.opacity(0.9)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            }
+        }
+        .frame(width: 440, height: 580)
+        .allowsHitTesting(false)
+    }
+}
+
+/// The cover bursting out of the middle, spinning, then stopping to face you
+struct EmergingCover: View {
+    let start: Date
+    let width: CGFloat
+    let aspect: CGFloat
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let t: Double = context.date.timeIntervalSince(start)
+            EmergingCoverFrame(t: t, width: width, aspect: aspect)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+private struct EmergingCoverFrame: View {
+    let t: Double
+    let width: CGFloat
+    let aspect: CGFloat
+
+    private var progress: Double { min(max(t / ForgeTiming.spin, 0), 1) }
+    /// Starts edge-on and makes one and a quarter turns, slowing down, to end facing you
+    private var angle: Double { -450 * pow(1 - progress, 2.2) }
+    private var grow: Double {
+        let g: Double = min(max(t / 0.22, 0), 1)
+        return 0.08 + 0.92 * (1 - pow(1 - g, 3))
+    }
+    private var effects: Double {
+        if t < 0.1 { return max(t, 0) / 0.1 }
+        return max(0, 1 - max(t - 0.9, 0) / 0.4)
+    }
+    private var wobble: Double { 4 * sin(t * 5) * (1 - progress) }
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [Color(hex: 0x4d6bff).opacity(0.75), Color.clear],
+                                     center: .center, startRadius: 0, endRadius: 260))
+                .frame(width: 520, height: 520)
+                .hueRotation(.degrees(t * 260))
+                .opacity(effects)
+            LightRing(t: t, width: width * 1.75, front: false).opacity(effects)
+            RainbowCover(time: t, corner: width * 0.06)
+                .frame(width: width, height: width / aspect)
+                .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+                .rotationEffect(.degrees(wobble))
+            LightRing(t: t, width: width * 1.75, front: true).opacity(effects)
+            ForgeStreaks(t: t).opacity(effects)
+        }
+        .scaleEffect(grow)
+    }
+}
+
+/// The cover breaking apart into blocks to show the forged card
+struct ForgeDissolve: View {
+    let start: Date
+    let coverEpoch: Date
+    let width: CGFloat
+    let aspect: CGFloat
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let raw: Double = context.date.timeIntervalSince(start) / ForgeTiming.dissolve
+            let p: Double = min(max(raw, 0), 1.2)
+            let age: Double = context.date.timeIntervalSince(coverEpoch)
+            ZStack {
+                RainbowCover(time: age, corner: width * 0.06)
+                    .mask { PixelBlocks(progress: p, glow: false) }
+                PixelBlocks(progress: p, glow: true)
+            }
+            .frame(width: width, height: width / aspect)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+// MARK: - The effect that matches the card's type
+
+/// Glow and a burst behind the card
+struct AuraBack: View {
+    let start: Date
+    let element: CardElement
+    let width: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let t: Double = context.date.timeIntervalSince(start)
+            Canvas { ctx, size in
+                guard t >= 0, t < ForgeTiming.aura else { return }
+                let cx: Double = Double(size.width) / 2
+                let cy: Double = Double(size.height) / 2
+                AuraBack.glow(&ctx, t: t, cx: cx, cy: cy, h: Double(height), color: element.color)
+                AuraBack.burst(&ctx, t: t, cx: cx, cy: cy, w: Double(width), h: Double(height), color: element.color)
+            }
+        }
+        .frame(width: width * 2.4, height: height * 1.9)
+        .allowsHitTesting(false)
+    }
+
+    private static func glow(_ ctx: inout GraphicsContext, t: Double, cx: Double, cy: Double, h: Double, color: Color) {
+        let rise: Double = min(t / 0.18, 1)
+        let fall: Double = min(max((1.7 - t) / 0.7, 0), 1)
+        let strength: Double = rise * fall
+        let reach: Double = h * (0.55 + 0.25 * rise)
+        let rect = CGRect(x: cx - reach, y: cy - reach, width: reach * 2, height: reach * 2)
+        let shade = Gradient(colors: [color.opacity(0.75 * strength), color.opacity(0.25 * strength), Color.clear])
+        ctx.fill(Path(ellipseIn: rect),
+                 with: .radialGradient(shade, center: CGPoint(x: cx, y: cy), startRadius: 0, endRadius: reach))
+    }
+
+    private static func burst(_ ctx: inout GraphicsContext, t: Double, cx: Double, cy: Double, w: Double, h: Double, color: Color) {
+        if t >= 0.7 { return }
+        let out: Double = t / 0.7
+        for i in 0..<34 {
+            let a: Double = ripUnit(i, 41) * 2 * Double.pi
+            let far: Double = h * (0.45 + 0.5 * ripUnit(i, 42))
+            let r1: Double = w * 0.42 + far * out
+            let len: Double = (16 + 26 * ripUnit(i, 43)) * (1 - out)
+            var path = Path()
+            path.move(to: CGPoint(x: cx + cos(a) * r1, y: cy + sin(a) * r1))
+            path.addLine(to: CGPoint(x: cx + cos(a) * (r1 + len), y: cy + sin(a) * (r1 + len)))
+            ctx.stroke(path, with: .color(color.opacity(1 - out)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+        }
+    }
+}
+
+/// Ribbons of light and floating bits in front of the card
+struct AuraFront: View {
+    let start: Date
+    let element: CardElement
+    let width: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let t: Double = context.date.timeIntervalSince(start)
+            Canvas { ctx, size in
+                guard t >= 0, t < ForgeTiming.aura else { return }
+                let cx: Double = Double(size.width) / 2
+                let cy: Double = Double(size.height) / 2
+                let w: Double = Double(width)
+                let h: Double = Double(height)
+                let color: Color = element.color
+                AuraFront.ribbons(&ctx, t: t, cx: cx, cy: cy, w: w, h: h, color: color)
+                switch element.style {
+                case .bubbles:
+                    AuraFront.bubbles(&ctx, t: t, cx: cx, cy: cy, w: w, h: h, color: color)
+                case .embers:
+                    AuraFront.embers(&ctx, t: t, cx: cx, cy: cy, w: w, h: h, color: color)
+                case .leaves:
+                    AuraFront.leaves(&ctx, t: t, cx: cx, cy: cy, w: w, h: h, color: color)
+                case .bolts:
+                    AuraFront.bolts(&ctx, t: t, cx: cx, cy: cy, w: w, h: h, color: color)
+                    AuraFront.sparkles(&ctx, t: t, cx: cx, cy: cy, w: w, h: h, color: color)
+                case .sparkles:
+                    AuraFront.sparkles(&ctx, t: t, cx: cx, cy: cy, w: w, h: h, color: color)
+                }
+            }
+        }
+        .frame(width: width * 2.4, height: height * 1.9)
+        .allowsHitTesting(false)
+    }
+
+    /// Two see-through ribbons that sweep around the card
+    private static func ribbons(_ ctx: inout GraphicsContext, t: Double, cx: Double, cy: Double, w: Double, h: Double, color: Color) {
+        let local: Double = (t - 0.15) / 1.0
+        if local <= 0 || local >= 1 { return }
+        let envelope: Double = sin(local * Double.pi)
+        for k in 0..<2 {
+            let tilt: Double = k == 0 ? -0.22 : 0.18
+            let lift: Double = k == 0 ? -h * 0.16 : h * 0.12
+            let rx: Double = w * 0.68
+            let ry: Double = h * 0.13
+            let head: Double = local * 2 * Double.pi * 1.4 + Double(k) * 2.4
+            let sweep: Double = Double.pi * 1.25
+            var path = Path()
+            for s in 0...36 {
+                let a: Double = head - sweep * Double(s) / 36
+                let x0: Double = cos(a) * rx
+                let y0: Double = sin(a) * ry
+                let x: Double = cx + x0 * cos(tilt) - y0 * sin(tilt)
+                let y: Double = cy + lift + x0 * sin(tilt) + y0 * cos(tilt)
+                if s == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
+            }
+            ctx.stroke(path, with: .color(color.opacity(0.35 * envelope)),
+                       style: StrokeStyle(lineWidth: 22, lineCap: .round, lineJoin: .round))
+            ctx.stroke(path, with: .color(Color.white.opacity(0.55 * envelope)),
+                       style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
+        }
+    }
+
+    private static func bubbles(_ ctx: inout GraphicsContext, t: Double, cx: Double, cy: Double, w: Double, h: Double, color: Color) {
+        for i in 0..<28 {
+            let born: Double = 0.3 + ripUnit(i, 51) * 0.9
+            let life: Double = 0.9 + ripUnit(i, 52) * 0.6
+            let local: Double = (t - born) / life
+            if local <= 0 || local >= 1 { continue }
+            let a: Double = ripUnit(i, 53) * 2 * Double.pi
+            let f: Double = 0.95 + ripUnit(i, 54) * 0.4
+            let x: Double = cx + cos(a) * w * 0.6 * f + sin(t * 3 + Double(i)) * 4
+            let y: Double = cy + sin(a) * h * 0.55 * f - local * (30 + ripUnit(i, 55) * 40)
+            let r: Double = 3 + ripUnit(i, 56) * 9
+            let alpha: Double = sin(local * Double.pi)
+            let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+            ctx.fill(Path(ellipseIn: rect), with: .color(color.opacity(0.22 * alpha)))
+            ctx.stroke(Path(ellipseIn: rect), with: .color(Color.white.opacity(0.8 * alpha)), lineWidth: 1.2)
+            let shine = CGRect(x: x - r * 0.45, y: y - r * 0.55, width: r * 0.45, height: r * 0.3)
+            ctx.fill(Path(ellipseIn: shine), with: .color(Color.white.opacity(0.7 * alpha)))
+        }
+    }
+
+    private static func embers(_ ctx: inout GraphicsContext, t: Double, cx: Double, cy: Double, w: Double, h: Double, color: Color) {
+        for i in 0..<44 {
+            let born: Double = 0.2 + ripUnit(i, 61) * 1.1
+            let life: Double = 0.8 + ripUnit(i, 62) * 0.7
+            let local: Double = (t - born) / life
+            if local <= 0 || local >= 1 { continue }
+            let x: Double = cx + (ripUnit(i, 63) - 0.5) * w * 1.5 + sin(t * 4 + Double(i)) * 6
+            let climb: Double = h * 0.9 + ripUnit(i, 64) * 80
+            let y: Double = cy + h * 0.5 - local * climb + (ripUnit(i, 65) - 0.5) * 40
+            let r: Double = 1.5 + ripUnit(i, 66) * 2.5
+            let alpha: Double = sin(local * Double.pi)
+            let halo = CGRect(x: x - r * 3, y: y - r * 3, width: r * 6, height: r * 6)
+            ctx.fill(Path(ellipseIn: halo), with: .color(color.opacity(0.3 * alpha)))
+            let core = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+            ctx.fill(Path(ellipseIn: core), with: .color(Color.white.opacity(0.9 * alpha)))
+        }
+    }
+
+    private static func leaves(_ ctx: inout GraphicsContext, t: Double, cx: Double, cy: Double, w: Double, h: Double, color: Color) {
+        for i in 0..<22 {
+            let born: Double = 0.25 + ripUnit(i, 91) * 1.0
+            let life: Double = 1.0 + ripUnit(i, 92) * 0.6
+            let local: Double = (t - born) / life
+            if local <= 0 || local >= 1 { continue }
+            let a: Double = ripUnit(i, 93) * 2 * Double.pi
+            let f: Double = 1.0 + local * 0.45
+            let x: Double = cx + cos(a) * w * 0.62 * f
+            let y: Double = cy + sin(a) * h * 0.56 * f + local * 24
+            let turn: Double = t * (2 + ripUnit(i, 94) * 3) + Double(i)
+            let alpha: Double = sin(local * Double.pi)
+            let leaf = Path(ellipseIn: CGRect(x: -7, y: -3.5, width: 14, height: 7))
+            let place = CGAffineTransform(translationX: CGFloat(x), y: CGFloat(y)).rotated(by: CGFloat(turn))
+            ctx.fill(leaf.applying(place), with: .color(color.opacity(0.9 * alpha)))
+        }
+    }
+
+    /// Jagged crackles of energy leaping off the card's edge
+    private static func bolts(_ ctx: inout GraphicsContext, t: Double, cx: Double, cy: Double, w: Double, h: Double, color: Color) {
+        let local: Double = (t - 0.1) / 1.5
+        if local <= 0 || local >= 1 { return }
+        let envelope: Double = sin(local * Double.pi)
+        let frame: Int = Int(t / 0.09)
+        for i in 0..<7 {
+            let seed: Int = frame * 13 + i * 7
+            let a: Double = ripUnit(seed, 71) * 2 * Double.pi
+            var x: Double = cx + cos(a) * w * 0.5
+            var y: Double = cy + sin(a) * h * 0.5
+            var path = Path()
+            path.move(to: CGPoint(x: x, y: y))
+            for s in 0..<6 {
+                let bend: Double = (ripUnit(seed + s, 72) - 0.5) * 1.3
+                let step: Double = 14 + ripUnit(seed + s, 73) * 16
+                x += cos(a + bend) * step
+                y += sin(a + bend) * step
+                path.addLine(to: CGPoint(x: x, y: y))
+            }
+            ctx.stroke(path, with: .color(color.opacity(0.7 * envelope)),
+                       style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+            ctx.stroke(path, with: .color(Color.white.opacity(0.9 * envelope)),
+                       style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+        }
+    }
+
+    private static func sparkles(_ ctx: inout GraphicsContext, t: Double, cx: Double, cy: Double, w: Double, h: Double, color: Color) {
+        for i in 0..<26 {
+            let born: Double = 0.2 + ripUnit(i, 101) * 1.3
+            let local: Double = (t - born) / 0.8
+            if local <= 0 || local >= 1 { continue }
+            let a: Double = ripUnit(i, 102) * 2 * Double.pi
+            let f: Double = 0.95 + ripUnit(i, 103) * 0.45
+            let x: Double = cx + cos(a) * w * 0.6 * f
+            let y: Double = cy + sin(a) * h * 0.55 * f
+            let s: Double = sin(local * Double.pi) * (5 + ripUnit(i, 104) * 9)
+            let k: Double = s * 0.15
+            var path = Path()
+            path.move(to: CGPoint(x: x, y: y - s))
+            path.addQuadCurve(to: CGPoint(x: x + s, y: y), control: CGPoint(x: x + k, y: y - k))
+            path.addQuadCurve(to: CGPoint(x: x, y: y + s), control: CGPoint(x: x + k, y: y + k))
+            path.addQuadCurve(to: CGPoint(x: x - s, y: y), control: CGPoint(x: x - k, y: y + k))
+            path.addQuadCurve(to: CGPoint(x: x, y: y - s), control: CGPoint(x: x - k, y: y - k))
+            let ink: Color = i % 3 == 0 ? Color.white : color
+            ctx.fill(path, with: .color(ink))
+        }
+    }
+}
+
+// MARK: - "FORGED CARD" result
+
+/// The green side of the Sell / Keep bar, with a slanted edge
+private struct SlantedSide: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX - 16, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+private struct ForgedResult: View {
+    let pull: PackPull
+    let start: Date
+    let sold: Bool
+    let sellValue: Double
+    let onSell: () -> Void
+    let onKeep: () -> Void
+
+    private var title: String {
+        pull.name + (pull.grade.map { " · \(gradeWord($0)) \($0)" } ?? "")
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topBar
+            Spacer(minLength: 10)
+            PullSlabView(pull: pull)
+                .frame(maxWidth: 250, maxHeight: 400)
+            Ellipse()
+                .fill(Color.black.opacity(0.55))
+                .frame(width: 210, height: 16)
+                .blur(radius: 8)
+                .padding(.top, 8)
+            CountUp(target: pull.price, start: start)
+                .foregroundColor(Color.white)
+                .padding(.top, 18)
+            Text(title)
+                .font(.system(size: 16, weight: .medium))
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .padding(.top, 2)
+            Spacer(minLength: 14)
+            sellKeep
+            Text("Sell gives back 90% (\(money(sellValue)) play money)")
+                .font(.system(size: 12))
+                .foregroundColor(Theme.soft)
+                .padding(.top, 10)
+                .padding(.bottom, 12)
+        }
+        .foregroundColor(Color.white)
+        .padding(.horizontal, 16)
+    }
+
+    private var topBar: some View {
+        ZStack {
+            HStack {
+                Button(action: onKeep) {
+                    Image(systemName: "arrow.left")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(Color.white)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(Color.white.opacity(0.08)))
+                }
+                .accessibilityLabel("Back")
+                Spacer()
+            }
+            Text("FORGED CARD")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(Theme.value)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Theme.value.opacity(0.14)))
+                .overlay(Capsule().stroke(Theme.value.opacity(0.35), lineWidth: 1))
+        }
+        .padding(.top, 8)
+    }
+
+    private var sellKeep: some View {
+        HStack(spacing: 0) {
+            Button(action: onSell) {
+                Label(sold ? "Sold" : "Sell", systemImage: sold ? "checkmark" : "banknote")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .background(SlantedSide().fill(Color(hex: 0x17804a)))
+            }
+            .disabled(sold)
+            Button(action: onKeep) {
+                Text(sold ? "Done" : "Keep")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 54)
+            }
+        }
+        .foregroundColor(Color.white)
+        .background(Color(hex: 0x15171a))
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.1), lineWidth: 1))
+    }
+}
+
+// MARK: - The whole forge animation
+
+enum ForgePhase { case layout, vortex, emerge, hold, dissolve, aura, result }
+
+struct ForgeRitual: View {
+    let inputs: [PackPull]
+    let result: PackPull
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var phase: ForgePhase = .layout
+    /// Timers check this number, so old ones stop when the step changes
+    @State private var token = 0
+    @State private var landed = 0
+    @State private var showHint = false
+    @State private var vortexStart: Date?
+    @State private var coverStart: Date?
+    @State private var dissolveStart: Date?
+    @State private var auraStart: Date?
+    @State private var resultStart = Date()
+    @State private var sold = false
+
+    private let cardWidth: CGFloat = 250
+    private var cardAspect: CGFloat { result.grade == nil ? 63.0 / 88.0 : 0.62 }
+    private var cardHeight: CGFloat { cardWidth / cardAspect }
+    private var element: CardElement { CardElement(result.element) }
+    private var stageScale: CGFloat { UIScreen.main.bounds.height < 740 ? 0.86 : 1 }
+    /// Used only by the screenshot step: plays the whole forge by itself
+    private var autoRun: Bool { UserDefaults.standard.integer(forKey: "autoForge") > 0 }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                backdrop
+                if phase == .layout || phase == .vortex {
+                    grid(in: geo.size)
+                }
+                if phase == .emerge || phase == .hold, let coverStart {
+                    EmergingCover(start: coverStart, width: cardWidth, aspect: cardAspect)
+                        .scaleEffect(stageScale)
+                }
+                if phase == .dissolve || phase == .aura {
+                    revealed.scaleEffect(stageScale)
+                }
+                if phase == .result {
+                    ForgedResult(pull: result, start: resultStart, sold: sold,
+                                 sellValue: store.sellValue(result),
+                                 onSell: { sellNow() }, onKeep: { dismiss() })
+                        .transition(.opacity)
+                }
+                hint
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { tapped() }
+        .onAppear { begin() }
+    }
+
+    // MARK: Pieces
+
+    @ViewBuilder private var backdrop: some View {
+        LinearGradient(colors: [Color(hex: 0x0b0f16), Color(hex: 0x050608)], startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
+        if phase == .result {
+            LinearGradient(colors: [Color(hex: 0x1c2630), Color(hex: 0x0a0d10)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        }
+        DustField(color: Color(hex: 0x9fb4ff), count: 36, seed: 70)
+    }
+
+    private func grid(in size: CGSize) -> some View {
+        let plan = ForgeLayout.slots(count: inputs.count, in: size)
+        let lowest: CGFloat = plan.points.map { $0.y }.max() ?? 0
+        let floor: CGFloat = lowest + plan.card.height / 2 + 24
+        return ZStack {
+            Ellipse()
+                .fill(Color.white.opacity(0.12))
+                .frame(width: size.width * 0.7, height: 14)
+                .blur(radius: 10)
+                .offset(y: floor)
+                .opacity(phase == .layout ? 1 : 0)
+            ForgeCards(inputs: inputs, card: plan.card, points: plan.points,
+                       landed: landed, vortexStart: vortexStart)
+        }
+    }
+
+    private var revealed: some View {
+        ZStack {
+            if let auraStart {
+                AuraBack(start: auraStart, element: element, width: cardWidth, height: cardHeight)
+            }
+            PullSlabView(pull: result)
+                .frame(width: cardWidth, height: cardHeight)
+            if phase == .dissolve, let dissolveStart, let coverStart {
+                ForgeDissolve(start: dissolveStart, coverEpoch: coverStart, width: cardWidth, aspect: cardAspect)
+            }
+            if let auraStart {
+                AuraFront(start: auraStart, element: element, width: cardWidth, height: cardHeight)
+            }
+        }
+    }
+
+    private var hint: some View {
+        VStack {
+            Spacer()
+            if phase == .layout && showHint {
+                Text("Tap to forge \(inputs.count) cards")
+                    .font(.system(size: 17, weight: .medium))
+                    .tracking(0.5)
+                    .foregroundColor(Color.white.opacity(0.6))
+            }
+        }
+        .padding(.bottom, 54)
+        .allowsHitTesting(false)
+    }
+
+    // MARK: Steps
+
+    private func after(_ delay: Double, _ run: Int, _ work: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            if run == token { work() }
+        }
+    }
+
+    /// Cards drop into the grid one by one, then the hint appears
+    private func begin() {
+        token += 1
+        let run = token
+        PictureCache.prefetch(result.largeImages)
+        for i in 0..<inputs.count {
+            after(0.25 + 0.09 * Double(i), run) { landed = i + 1 }
+        }
+        let ready: Double = 0.25 + 0.09 * Double(inputs.count) + 0.45
+        after(ready, run) {
+            withAnimation(.easeIn(duration: 0.3)) { showHint = true }
+        }
+        if autoRun {
+            after(ready + 2.2, run) { startVortex() }
+        }
+    }
+
+    private func startVortex() {
+        guard phase == .layout, landed >= inputs.count else { return }
+        if reduceMotion {
+            // no swirling or flashing: go straight to the forged card
+            showResult()
+            return
+        }
+        token += 1
+        let run = token
+        showHint = false
+        vortexStart = Date()
+        phase = .vortex
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+
+        let emergeAt: Double = ForgeTiming.vortex + 0.12
+        let holdAt: Double = emergeAt + ForgeTiming.spin
+        let dissolveAt: Double = holdAt + ForgeTiming.hold
+        let auraAt: Double = dissolveAt + ForgeTiming.dissolve + 0.15
+
+        after(ForgeTiming.vortex * 0.5, run) {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+        after(emergeAt, run) {
+            coverStart = Date()
+            phase = .emerge
+            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        }
+        after(holdAt, run) { phase = .hold }
+        after(dissolveAt, run) {
+            dissolveStart = Date()
+            phase = .dissolve
+            UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        }
+        after(auraAt, run) {
+            auraStart = Date()
+            phase = .aura
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        }
+        after(auraAt + ForgeTiming.aura, run) { showResult() }
+    }
+
+    private func showResult() {
+        guard phase != .result else { return }
+        token += 1
+        resultStart = Date()
+        withAnimation(.easeInOut(duration: 0.35)) { phase = .result }
+    }
+
+    private func tapped() {
+        if phase == .layout {
+            startVortex()
+        } else if phase == .aura {
+            showResult()
+        }
+    }
+
+    private func sellNow() {
+        guard !sold else { return }
+        store.sell(result)
+        sold = true
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+}

@@ -372,7 +372,7 @@ private struct CoverFace: View {
 // MARK: - Reveal
 
 /// Square blocks used for the dissolve. `glow` draws the bright blocks at the dissolving edge.
-private struct PixelBlocks: View {
+struct PixelBlocks: View {
     let progress: Double
     let glow: Bool
 
@@ -584,7 +584,7 @@ private struct RevealStack: View {
 // MARK: - Result
 
 /// The value ticking up from $0
-private struct CountUp: View {
+struct CountUp: View {
     let target: Double
     let start: Date
 

@@ -1,12 +1,34 @@
 import SwiftUI
 
+/// One forge in progress: the cards that went in and the card that came out
+struct ForgeJob: Identifiable {
+    let id = UUID()
+    let inputs: [PackPull]
+    let result: PackPull
+}
+
 struct CollectionView: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var pool: PoolStore
     @State private var sort = SortOrder.newest
     @State private var selected: Slab?
     @State private var selectedCert: CertSlab?
     @State private var section = Shelf.pulls
     @State private var selectedPull: PackPull?
+
+    // Forge mode (the hammer button)
+    @State private var forging = false
+    /// The cards chosen so far, in the order they were tapped
+    @State private var picked: [UUID] = []
+    @State private var computing = false
+    @State private var computeToken = 0
+    @State private var confirming = false
+    @State private var confirmPulls: [PackPull] = []
+    @State private var pending: ForgeJob?
+    @State private var job: ForgeJob?
+    @State private var failed = false
+    @State private var noMatch = false
+    @State private var autoStarted = false
 
     enum Shelf: Hashable { case pulls, rolls, certs }
 
@@ -47,87 +69,262 @@ struct CollectionView: View {
         }
     }
 
+    private var pickedPulls: [PackPull] {
+        picked.compactMap { id in store.pulls.first { $0.id == id } }
+    }
+
+    private var pickedRange: (low: Double, high: Double) {
+        let total: Double = pickedPulls.reduce(0) { $0 + $1.price }
+        return Store.forgeRange(total: total)
+    }
+
+    private var confirmRange: (low: Double, high: Double) {
+        let total: Double = confirmPulls.reduce(0) { $0 + $1.price }
+        return Store.forgeRange(total: total)
+    }
+
+    private var showFab: Bool { section == .pulls && !forging && !store.pulls.isEmpty }
+
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(money(shelfValue, cents: false))
-                            .font(.system(size: 28, weight: .bold))
-                            .foregroundStyle(Theme.value)
-                        Text(section == .pulls ? "pack pulls · sellable" : "showcase · not sellable")
-                            .foregroundStyle(Theme.soft)
-                    }
-
-                    Picker("Show", selection: $section) {
-                        Text("Packs (\(store.pulls.count))").tag(Shelf.pulls)
-                        Text("Free (\(store.slabs.count))").tag(Shelf.rolls)
-                        Text("Certs (\(store.certs.count))").tag(Shelf.certs)
-                    }
-                    .pickerStyle(.segmented)
-
-                    Picker("Sort", selection: $sort) {
-                        ForEach(SortOrder.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-
-                    if section == .pulls {
-                        if store.pulls.isEmpty {
-                            Text("No pack pulls yet. Open some on the Packs tab.")
-                                .foregroundStyle(Theme.soft)
-                                .padding(.top, 20)
-                        }
-                        LazyVGrid(columns: columns, spacing: 12) {
-                            ForEach(sortedPulls) { pull in
-                                Button { selectedPull = pull } label: { PullTile(pull: pull) }
-                                    .buttonStyle(.plain)
-                            }
-                        }
-                    } else if section == .certs {
-                        if store.certs.isEmpty {
-                            Text("No real certs yet. Tap Mystery cert on the Roll tab.")
-                                .foregroundStyle(Theme.soft)
-                                .padding(.top, 20)
-                        }
-                        LazyVGrid(columns: columns, spacing: 12) {
-                            ForEach(sortedCerts) { cert in
-                                Button { selectedCert = cert } label: { CertTile(cert: cert) }
-                                    .buttonStyle(.plain)
-                            }
-                        }
-                    } else {
-                        if store.slabs.isEmpty {
-                            Text("Nothing yet. Your slabs will line up here.")
-                                .foregroundStyle(Theme.soft)
-                                .padding(.top, 20)
-                        }
-                        LazyVGrid(columns: columns, spacing: 12) {
-                            ForEach(sorted) { slab in
-                                Button { selected = slab } label: { SlabTile(slab: slab) }
-                                    .buttonStyle(.plain)
-                            }
-                        }
-                    }
+            shelves
+                .sheet(item: $selected) { slab in
+                    SlabDetail(slab: slab)
+                        .presentationDetents([.large])
                 }
-                .padding(16)
+                .sheet(item: $selectedPull) { pull in
+                    PullDetail(pull: pull)
+                        .presentationDetents([.large])
+                }
+                .sheet(item: $selectedCert) { cert in
+                    CertDetail(cert: cert)
+                        .presentationDetents([.large])
+                }
+                .sheet(isPresented: $confirming, onDismiss: afterConfirm) {
+                    ConfirmForgeSheet(pulls: confirmPulls, low: confirmRange.low, high: confirmRange.high,
+                                      onAccept: accept)
+                        .presentationDetents([.large])
+                        .presentationDragIndicator(.visible)
+                }
+                .fullScreenCover(item: $job) { job in
+                    ForgeRitual(inputs: job.inputs, result: job.result)
+                }
+                .alert("No card in that range", isPresented: $noMatch) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text("There is no card worth that much in the pool right now, so nothing was swapped. Try a different mix of cards.")
+                }
+        }
+    }
+
+    // MARK: Pieces of the screen
+
+    private var shelves: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                header
+                if section == .pulls {
+                    pullShelf
+                } else if section == .certs {
+                    certShelf
+                } else {
+                    rollShelf
+                }
             }
-            .background(AppBackground())
-            .navigationTitle("My collection")
-            .sheet(item: $selected) { slab in
-                SlabDetail(slab: slab)
-                    .presentationDetents([.large])
+            .padding(16)
+            .padding(.bottom, showFab ? 64 : 0)
+        }
+        .background(AppBackground())
+        .navigationTitle("My collection")
+        .overlay(alignment: .bottomTrailing) { fab }
+        .safeAreaInset(edge: .bottom, spacing: 0) { forgeBar }
+        .onChange(of: section) { _ in
+            if forging { closeForge() }
+        }
+        .onAppear { autoForgeIfAsked() }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(money(shelfValue, cents: false))
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(Theme.value)
+                Text(section == .pulls ? "pack pulls · sellable" : "showcase · not sellable")
+                    .foregroundStyle(Theme.soft)
             }
-            .sheet(item: $selectedPull) { pull in
-                PullDetail(pull: pull)
-                    .presentationDetents([.large])
+
+            Picker("Show", selection: $section) {
+                Text("Packs (\(store.pulls.count))").tag(Shelf.pulls)
+                Text("Free (\(store.slabs.count))").tag(Shelf.rolls)
+                Text("Certs (\(store.certs.count))").tag(Shelf.certs)
             }
-            .sheet(item: $selectedCert) { cert in
-                CertDetail(cert: cert)
-                    .presentationDetents([.large])
+            .pickerStyle(.segmented)
+
+            Picker("Sort", selection: $sort) {
+                ForEach(SortOrder.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+
+    @ViewBuilder private var pullShelf: some View {
+        if store.pulls.isEmpty {
+            Text("No pack pulls yet. Open some on the Packs tab.")
+                .foregroundStyle(Theme.soft)
+                .padding(.top, 20)
+        }
+        LazyVGrid(columns: columns, spacing: 12) {
+            ForEach(sortedPulls) { pull in
+                Button { tapPull(pull) } label: {
+                    PullTile(pull: pull, forgeMark: forging ? picked.contains(pull.id) : nil)
+                }
+                .buttonStyle(.plain)
             }
         }
+    }
+
+    @ViewBuilder private var certShelf: some View {
+        if store.certs.isEmpty {
+            Text("No real certs yet. Tap Mystery cert on the Roll tab.")
+                .foregroundStyle(Theme.soft)
+                .padding(.top, 20)
+        }
+        LazyVGrid(columns: columns, spacing: 12) {
+            ForEach(sortedCerts) { cert in
+                Button { selectedCert = cert } label: { CertTile(cert: cert) }
+                    .buttonStyle(.plain)
+            }
+        }
+    }
+
+    @ViewBuilder private var rollShelf: some View {
+        if store.slabs.isEmpty {
+            Text("Nothing yet. Your slabs will line up here.")
+                .foregroundStyle(Theme.soft)
+                .padding(.top, 20)
+        }
+        LazyVGrid(columns: columns, spacing: 12) {
+            ForEach(sorted) { slab in
+                Button { selected = slab } label: { SlabTile(slab: slab) }
+                    .buttonStyle(.plain)
+            }
+        }
+    }
+
+    @ViewBuilder private var fab: some View {
+        if showFab {
+            ForgeFab { openForge() }
+                .padding(.trailing, 18)
+                .padding(.bottom, 16)
+        }
+    }
+
+    @ViewBuilder private var forgeBar: some View {
+        if forging {
+            ForgeBar(count: picked.count, low: pickedRange.low, high: pickedRange.high,
+                     computing: computing, onNext: next, onClose: closeForge)
+                .padding(.bottom, 8)
+        }
+    }
+
+    // MARK: Forge steps
+
+    private func tapPull(_ pull: PackPull) {
+        if forging {
+            toggle(pull)
+        } else {
+            selectedPull = pull
+        }
+    }
+
+    private func openForge() {
+        picked = []
+        computing = false
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        withAnimation(.easeOut(duration: 0.2)) { forging = true }
+    }
+
+    private func closeForge() {
+        withAnimation(.easeOut(duration: 0.2)) { forging = false }
+        picked = []
+    }
+
+    /// Adds a card to the forge, or takes it back out. Eight is the most you can pick.
+    private func toggle(_ pull: PackPull) {
+        if let i = picked.firstIndex(of: pull.id) {
+            picked.remove(at: i)
+        } else if picked.count < Store.forgeMax {
+            picked.append(pull.id)
+        } else {
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            return
+        }
+        UISelectionFeedbackGenerator().selectionChanged()
+        // a short shimmer while the new value range "works out", like the real thing
+        computeToken += 1
+        let run = computeToken
+        computing = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            if run == computeToken { computing = false }
+        }
+    }
+
+    private func next() {
+        let chosen: [PackPull] = pickedPulls
+        guard chosen.count >= 2 else { return }
+        confirmPulls = chosen
+        confirming = true
+    }
+
+    /// "Accept" was tapped: do the swap, close the sheet, then play the animation
+    private func accept() {
+        let inputs: [PackPull] = confirmPulls
+        if let forged = store.forge(inputs, pool: pool) {
+            pending = ForgeJob(inputs: inputs, result: forged)
+            picked = []
+            forging = false
+        } else {
+            failed = true
+        }
+        confirming = false
+    }
+
+    /// Runs once the confirm sheet has fully closed
+    private func afterConfirm() {
+        if let nextJob = pending {
+            pending = nil
+            job = nextJob
+        } else if failed {
+            failed = false
+            noMatch = true
+        }
+    }
+
+    /// Used only by the screenshot step ("-autoForge 8"): plays a whole forge with no taps
+    private func autoForgeIfAsked() {
+        let wanted: Int = UserDefaults.standard.integer(forKey: "autoForge")
+        guard wanted > 0, !autoStarted else { return }
+        autoStarted = true
+        let count: Int = min(max(wanted, 2), Store.forgeMax)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            store.seedPulls(count + 2, pool: pool)
+            section = .pulls
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { openForge() }
+        for i in 0..<count {
+            let at: Double = 4.5 + 0.5 * Double(i)
+            DispatchQueue.main.asyncAfter(deadline: .now() + at) {
+                let list: [PackPull] = sortedPulls
+                if i < list.count { toggle(list[i]) }
+            }
+        }
+        let showSheet: Double = 4.5 + 0.5 * Double(count) + 1.2
+        let pressAccept: Double = showSheet + 2.5
+        DispatchQueue.main.asyncAfter(deadline: .now() + showSheet) { next() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + pressAccept) { accept() }
     }
 }
 
@@ -272,8 +469,11 @@ struct CertDetail: View {
 
 struct PullTile: View {
     let pull: PackPull
+    /// nil = normal. While choosing cards to forge: true if this one is picked, false if not.
+    var forgeMark: Bool? = nil
 
     var body: some View {
+        let on: Bool = forgeMark ?? false
         VStack(alignment: .leading, spacing: 4) {
             PullSlabView(pull: pull, compact: true)
                 .frame(height: 150)
@@ -296,7 +496,15 @@ struct PullTile: View {
             RoundedRectangle(cornerRadius: 14)
                 .fill(LinearGradient(colors: [Color(hex: 0x1a2a24), Color(hex: 0x111b17)], startPoint: .top, endPoint: .bottom))
         )
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(on ? Color.white.opacity(0.75) : Theme.line, lineWidth: on ? 2 : 1)
+        )
+        .overlay(alignment: .bottomTrailing) {
+            if let forgeMark {
+                ForgeMark(on: forgeMark).padding(10)
+            }
+        }
     }
 }
 

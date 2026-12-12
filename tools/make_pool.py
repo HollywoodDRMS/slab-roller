@@ -33,6 +33,14 @@ def number_of(product):
     return ""
 
 
+def type_of(product):
+    """The card's type as TCGplayer lists it: Water, Fire, Grass, Lightning, Psychic, Supporter..."""
+    for item in product.get("extendedData") or []:
+        if item.get("name") == "Card Type":
+            return item.get("value") or ""
+    return ""
+
+
 # Our 28 classic cards: (app id, name to match, TCGplayer set name, card number).
 # Their usual pictures come from images.pokemontcg.io; these TCGplayer pictures are the backup.
 CATALOG = [
@@ -111,6 +119,7 @@ def main(out_path):
                 year,
                 round(price, 2),
                 prod.get("imageUrl", ""),
+                type_of(prod),
             ])
     if failed:
         print(f"skipped {len(failed)} sets: {', '.join(failed[:20])}")

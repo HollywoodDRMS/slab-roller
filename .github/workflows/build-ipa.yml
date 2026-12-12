@@ -105,7 +105,27 @@ jobs:
           xcrun simctl install "$udid" build-sim/Build/Products/Debug-iphonesimulator/SlabRoller.app
           mkdir -p shots
           shot() { xcrun simctl io "$udid" screenshot "shots/$1.png"; }
-          # Screenshots are too slow here to catch each step, so record the whole rip as a video
+          # Screenshots are too slow here to catch each step, so record videos instead
+          # 1) a whole forge: pick 8 cards, confirm, watch it play
+          xcrun simctl io "$udid" recordVideo --codec h264 --force shots/forge.mp4 &
+          rec=$!
+          sleep 3
+          xcrun simctl launch "$udid" com.slabroller.app -startTab 2 -autoForge 8
+          sleep 40
+          kill -INT $rec
+          wait $rec || true
+          shot forge-result
+          xcrun simctl terminate "$udid" com.slabroller.app || true
+          # 2) a small forge with 2 cards
+          xcrun simctl io "$udid" recordVideo --codec h264 --force shots/forge2.mp4 &
+          rec=$!
+          sleep 3
+          xcrun simctl launch "$udid" com.slabroller.app -startTab 2 -autoForge 2
+          sleep 34
+          kill -INT $rec
+          wait $rec || true
+          xcrun simctl terminate "$udid" com.slabroller.app || true
+          # 3) a pack rip, as before
           xcrun simctl io "$udid" recordVideo --codec h264 --force shots/rip.mp4 &
           rec=$!
           sleep 3
@@ -113,7 +133,6 @@ jobs:
           sleep 38
           kill -INT $rec
           wait $rec || true
-          shot result
           ls -la shots
 
       - name: Save screenshots to the screenshots branch

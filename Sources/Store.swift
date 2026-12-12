@@ -213,28 +213,44 @@ final class Store: ObservableObject {
 
     var pullsValue: Double { pulls.reduce(0) { $0 + $1.price } }
 
-    // MARK: Forge (upgrade gamble)
+    // MARK: Forge (swap several pulls for one card worth about the same)
 
-    /// Chance to win a forge: 90% of (value in ÷ target value), never above 90%
-    static func forgeChance(input: Double, target: Double) -> Double {
-        guard target > 0 else { return 0 }
-        return min(0.9, input / target * 0.9)
+    static let forgeMax = 8
+
+    /// What the forged card will be worth: the total, give or take 10%.
+    /// Under $10 the ends are rounded inward to the nearest 10 cents.
+    static func forgeRange(total: Double) -> (low: Double, high: Double) {
+        var low: Double = (total * 0.9 * 100).rounded() / 100
+        var high: Double = (total * 1.1 * 100).rounded() / 100
+        if low < 10 { low = (low * 10 - 0.0001).rounded(.up) / 10 }
+        if high < 10 { high = (high * 10 + 0.0001).rounded(.down) / 10 }
+        if high < low { high = low }
+        return (low, high)
     }
 
-    /// Burns the input pulls; returns the new pull if it hits, or nil if it misses
-    func forge(inputs: [PackPull], target: PoolCard, roll: Double) -> PackPull? {
-        let value = inputs.reduce(0) { $0 + $1.price }
-        let chance = Store.forgeChance(input: value, target: target.price)
-        let ids = Set(inputs.map(\.id))
-        pulls.removeAll { ids.contains($0.id) }
-        if roll < chance {
-            let pull = PackPull(card: target, tier: "Forge")
-            pulls.insert(pull, at: 0)
-            forgeWins += 1
-            return pull
+    /// Swaps the chosen pulls for one random card in that value range
+    func forge(_ inputs: [PackPull], pool: PoolStore) -> PackPull? {
+        guard inputs.count >= 2, inputs.count <= Store.forgeMax else { return nil }
+        let total: Double = inputs.reduce(0) { $0 + $1.price }
+        let range = Store.forgeRange(total: total)
+        // Only cards inside the promised range count. If there are none, nothing is swapped.
+        guard let card = pool.cards(from: range.low, to: range.high + 0.005).randomElement() else { return nil }
+        let used = Set(inputs.map { $0.id })
+        pulls.removeAll { used.contains($0.id) }
+        let forged = PackPull(card: card, tier: "Forge")
+        pulls.insert(forged, at: 0)
+        forgeWins += 1
+        return forged
+    }
+
+    /// Used only by the screenshot step: adds a few cheap pulls so there is something to forge
+    func seedPulls(_ count: Int, pool: PoolStore) {
+        guard pulls.count < count else { return }
+        for _ in pulls.count..<count {
+            if let card = pool.randomCard(from: 2, to: 12) {
+                pulls.insert(PackPull(card: card, tier: "Basic Pack"), at: 0)
+            }
         }
-        forgeLosses += 1
-        return nil
     }
 
     // MARK: Totals

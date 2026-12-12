@@ -40,6 +40,14 @@ struct RemoteImage<Placeholder: View>: View {
     init(urls: [URL], @ViewBuilder placeholder: @escaping () -> Placeholder) {
         self.urls = urls
         self.placeholder = placeholder
+        var cached: UIImage?
+        for url in urls {
+            if let hit = PictureCache.memory.object(forKey: url as NSURL) {
+                cached = hit
+                break
+            }
+        }
+        _image = State(initialValue: cached)
     }
 
     var body: some View {
@@ -59,7 +67,6 @@ struct RemoteImage<Placeholder: View>: View {
             image = cached
             return
         }
-        image = nil
         for url in urls {
             for attempt in 0..<2 {
                 if Task.isCancelled { return }
