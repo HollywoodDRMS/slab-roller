@@ -105,17 +105,14 @@ jobs:
           xcrun simctl install "$udid" build-sim/Build/Products/Debug-iphonesimulator/SlabRoller.app
           mkdir -p shots
           shot() { xcrun simctl io "$udid" screenshot "shots/$1.png"; }
-          xcrun simctl launch "$udid" com.slabroller.app -startTab 0
-          sleep 20; shot 1-packs
-          xcrun simctl terminate "$udid" com.slabroller.app
+          for pack in 2 6 8 12; do
+            xcrun simctl launch "$udid" com.slabroller.app -startTab 0 -startPack $pack
+            sleep 14; shot "1-pack-$pack"
+            xcrun simctl terminate "$udid" com.slabroller.app
+          done
           xcrun simctl launch "$udid" com.slabroller.app -startTab 0 -autoOpen 1
-          sleep 22; shot 2-opened
-          xcrun simctl terminate "$udid" com.slabroller.app
-          xcrun simctl launch "$udid" com.slabroller.app -startTab 2
-          sleep 12; shot 3-forge
-          xcrun simctl terminate "$udid" com.slabroller.app
-          xcrun simctl launch "$udid" com.slabroller.app -startTab 3
-          sleep 12; shot 4-collection
+          sleep 9; shot 2-tearing
+          sleep 12; shot 3-opened
 
       - name: Save screenshots to the screenshots branch
         continue-on-error: true

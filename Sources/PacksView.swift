@@ -34,72 +34,6 @@ struct BalancePill: View {
     }
 }
 
-/// An original pack design, coloured per tier
-struct PackArt: View {
-    let tier: PackTier
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            ZStack {
-                RoundedRectangle(cornerRadius: w * 0.04)
-                    .fill(LinearGradient(colors: tier.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                // diagonal shine
-                LinearGradient(colors: [.white.opacity(0), .white.opacity(0.28), .white.opacity(0)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .clipShape(RoundedRectangle(cornerRadius: w * 0.04))
-                    .blendMode(.screen)
-                // crimped top and bottom
-                VStack {
-                    Crimp().fill(.black.opacity(0.35)).frame(height: h * 0.06)
-                    Spacer()
-                    Crimp().fill(.black.opacity(0.35)).frame(height: h * 0.06)
-                }
-                VStack(spacing: h * 0.03) {
-                    Text("SLAB ROLLER")
-                        .font(.system(size: w * 0.06, weight: .heavy))
-                        .tracking(2)
-                        .opacity(0.85)
-                    Spacer()
-                    ZStack {
-                        Circle().stroke(.white.opacity(0.9), lineWidth: w * 0.035)
-                        Circle().stroke(.white.opacity(0.5), lineWidth: w * 0.015).padding(w * 0.07)
-                        Image(systemName: "star.fill").font(.system(size: w * 0.12))
-                    }
-                    .frame(width: w * 0.42, height: w * 0.42)
-                    Spacer()
-                    Text(tier.name.uppercased())
-                        .font(.system(size: w * 0.075, weight: .black))
-                        .tracking(1)
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                }
-                .foregroundStyle(.white)
-                .padding(.vertical, h * 0.12)
-                .padding(.horizontal, w * 0.08)
-                .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
-            }
-        }
-        .aspectRatio(0.66, contentMode: .fit)
-    }
-}
-
-struct Crimp: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        let teeth = 18
-        let step = rect.width / CGFloat(teeth)
-        p.move(to: CGPoint(x: 0, y: 0))
-        for i in 0..<teeth {
-            let x = CGFloat(i) * step
-            p.addLine(to: CGPoint(x: x + step / 2, y: rect.height))
-            p.addLine(to: CGPoint(x: x + step, y: 0))
-        }
-        p.closeSubpath()
-        return p
-    }
-}
-
 /// A pack pull shown in a slab, with the real card picture
 struct PullSlabView: View {
     let pull: PackPull
@@ -161,7 +95,9 @@ struct PullSlabView: View {
 struct PacksView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var pool: PoolStore
-    @State private var index = 2          // starts on Basic ($5)
+    /// Starts on Basic ($5); the screenshot step can pick another with "-startPack 6"
+    @State private var index = UserDefaults.standard.object(forKey: "startPack") == nil
+        ? 2 : min(max(UserDefaults.standard.integer(forKey: "startPack"), 0), Packs.tiers.count - 1)
     @State private var oddsFor: PackTier?
     @State private var opening: PackTier?
     @State private var autoOpened = false
@@ -169,9 +105,10 @@ struct PacksView: View {
     private var tier: PackTier { Packs.tiers[index] }
 
     var body: some View {
+        let style = PackStyle.of(tier)
         ZStack {
-            AppBackground()
-            VStack(spacing: 14) {
+            StreakBackground(accent: style.accent)
+            VStack(spacing: 12) {
                 HStack {
                     Text("Packs").font(.system(size: 30, weight: .heavy))
                     Spacer()
@@ -180,47 +117,63 @@ struct PacksView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
 
-                TabView(selection: $index) {
-                    ForEach(Array(Packs.tiers.enumerated()), id: \.offset) { i, t in
-                        PackArt(tier: t)
-                            .frame(maxWidth: 230)
-                            .shadow(color: t.colors.last!.opacity(0.45), radius: 24, y: 10)
-                            .padding(.vertical, 10)
-                            .tag(i)
-                    }
-                }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(maxHeight: 380)
+                PackCarousel(index: $index)
+                    .frame(maxHeight: 400)
 
                 Text(tier.name)
                     .font(.system(size: 24, weight: .bold))
+                    .contentTransition(.opacity)
+                    .animation(.easeInOut(duration: 0.2), value: index)
 
-                Button { oddsFor = tier } label: {
-                    Label("What's inside & odds", systemImage: "eye")
+                HStack(spacing: 8) {
+                    Button { oddsFor = tier } label: {
+                        Label("What's inside", systemImage: "eye")
+                            .font(.system(size: 14, weight: .medium))
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(Capsule().fill(Color.white.opacity(0.06)))
+                            .overlay(Capsule().stroke(Color.white.opacity(0.12)))
+                    }
+                    Text("\(index + 1)/\(Packs.tiers.count)")
                         .font(.system(size: 14, weight: .medium))
-                        .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background(Capsule().fill(Theme.panel))
-                        .overlay(Capsule().stroke(Theme.line))
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(Capsule().fill(Color.white.opacity(0.06)))
+                        .overlay(Capsule().stroke(Color.white.opacity(0.12)))
                 }
-                .foregroundStyle(Theme.soft)
+                .foregroundStyle(Color.white.opacity(0.8))
 
-                HStack(alignment: .bottom) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Min value").font(.system(size: 12)).foregroundStyle(Theme.soft)
-                        Text(money(tier.minValue, cents: tier.minValue < 10)).font(.system(size: 17, weight: .semibold))
+                // Min value | Max pull | Odds, with thin divider lines like a price tag
+                VStack(spacing: 2) {
+                    HStack(spacing: 10) {
+                        Rectangle().fill(Color.white.opacity(0.15)).frame(height: 1)
+                        Text("Max Pull").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.soft)
+                            .fixedSize()
+                        Rectangle().fill(Color.white.opacity(0.15)).frame(height: 1)
                     }
-                    Spacer()
-                    VStack(spacing: 0) {
-                        Text("Max pull").font(.system(size: 13)).foregroundStyle(Theme.soft)
-                        Text(money(tier.maxValue, cents: false)).font(.system(size: 28, weight: .bold))
-                    }
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text("Pack").font(.system(size: 12)).foregroundStyle(Theme.soft)
-                        Text("\(index + 1) of \(Packs.tiers.count)").font(.system(size: 17, weight: .semibold))
+                    HStack(alignment: .lastTextBaseline) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Min Value").font(.system(size: 12)).foregroundStyle(Theme.soft)
+                            Text(money(tier.minValue, cents: tier.minValue < 10))
+                                .font(.system(size: 18, weight: .semibold))
+                        }
+                        Spacer()
+                        Text(money(tier.maxValue, cents: false))
+                            .font(.system(size: 30, weight: .bold))
+                            .monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                        Spacer()
+                        Button { oddsFor = tier } label: {
+                            VStack(alignment: .trailing, spacing: 0) {
+                                Text("Pack odds").font(.system(size: 12)).foregroundStyle(Theme.soft)
+                                HStack(spacing: 2) {
+                                    Text("Normal").font(.system(size: 18, weight: .semibold))
+                                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+                                }
+                            }
+                        }
+                        .foregroundStyle(.white)
                     }
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 22)
 
                 VStack(spacing: 8) {
                     Button { opening = tier } label: {
@@ -229,14 +182,14 @@ struct PacksView: View {
                             .frame(maxWidth: .infinity, minHeight: 56)
                             .foregroundStyle(.white)
                             .background(
-                                RoundedRectangle(cornerRadius: 16)
-                                    .fill(LinearGradient(colors: [tier.colors.last!, tier.colors.first!],
-                                                         startPoint: .top, endPoint: .bottom))
+                                Capsule().fill(LinearGradient(colors: style.button, startPoint: .top, endPoint: .bottom))
                             )
-                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.25)))
+                            .overlay(Capsule().stroke(style.accent.opacity(0.7), lineWidth: 1.2))
+                            .shadow(color: style.accent.opacity(0.45), radius: 14, y: 4)
                     }
                     .disabled(!store.canOpen(tier) || pool.cards.isEmpty)
                     .opacity(store.canOpen(tier) && !pool.cards.isEmpty ? 1 : 0.5)
+                    .animation(.easeInOut(duration: 0.25), value: index)
 
                     if pool.cards.isEmpty {
                         Text("Loading cards… check your internet.")
@@ -346,19 +299,29 @@ struct OpeningView: View {
 
     var body: some View {
         ZStack {
-            AppBackground()
-            RadialGradient(colors: [tier.colors.last!.opacity(0.35), .clear], center: .center, startRadius: 0, endRadius: 400)
-                .ignoresSafeArea()
+            StreakBackground(accent: PackStyle.of(tier).accent)
 
             VStack(spacing: 18) {
                 Spacer()
                 ZStack {
                     if stage < 2 {
-                        PackArt(tier: tier)
-                            .frame(maxWidth: 230)
-                            .modifier(Shake(amount: shake))
-                            .scaleEffect(stage == 1 ? 1.25 : 1)
-                            .opacity(stage == 1 ? 0 : 1)
+                        // the pack tears: the top strip rips off, the rest bursts open
+                        let w: CGFloat = 230, h: CGFloat = 230 / 0.64, top: CGFloat = h * 0.15
+                        ZStack {
+                            PackArt(tier: tier)
+                                .frame(width: w, height: h)
+                                .mask(alignment: .bottom) { Rectangle().frame(height: h - top) }
+                                .scaleEffect(stage == 1 ? 1.2 : 1)
+                                .opacity(stage == 1 ? 0 : 1)
+                            PackArt(tier: tier, shine: false)
+                                .frame(width: w, height: h)
+                                .mask(alignment: .top) { Rectangle().frame(height: top) }
+                                .rotationEffect(.degrees(stage == 1 ? -14 : 0), anchor: .leading)
+                                .offset(x: stage == 1 ? 60 : 0, y: stage == 1 ? -140 : 0)
+                                .opacity(stage == 1 ? 0 : 1)
+                        }
+                        .modifier(Shake(amount: shake))
+                        .shadow(color: PackStyle.of(tier).accent.opacity(0.5), radius: 26, y: 12)
                     }
                     if let pull, stage == 2 {
                         PullSlabView(pull: pull)
@@ -441,9 +404,9 @@ struct OpeningView: View {
         withAnimation(.easeInOut(duration: 0.9)) { shake += 2 }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) {
-            withAnimation(.easeOut(duration: 0.25)) { stage = 1 }
+            withAnimation(.easeOut(duration: 0.35)) { stage = 1 }
             UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                 stage = 2
                 withAnimation(.spring(response: 0.7, dampingFraction: 0.72)) { flip = 0 }
                 if p.price >= tier.price {
