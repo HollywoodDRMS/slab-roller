@@ -186,8 +186,7 @@ final class Store: ObservableObject {
     /// Spends play money on a pack and returns what came out of it
     func open(_ tier: PackTier, pool: PoolStore) -> PackPull? {
         guard canOpen(tier) else { return nil }
-        let band = tier.rollBand()
-        guard let card = pool.randomCard(from: band.low, to: band.high) else { return nil }
+        guard let card = draw(tier, pool: pool) else { return nil }
         balance -= tier.price
         packSpend += tier.price
         packsOpened += 1
@@ -195,6 +194,13 @@ final class Store: ObservableObject {
         pulls.insert(pull, at: 0)
         if pulls.count > 2000 { pulls.removeLast(pulls.count - 2000) }
         return pull
+    }
+
+    /// Picks the card for one opening: first the value band (the pack's odds),
+    /// then a graded slab or a raw card at that value (the pack's slab chance)
+    func draw(_ tier: PackTier, pool: PoolStore) -> PoolCard? {
+        let band = tier.rollBand()
+        return pool.randomCard(from: band.low, to: band.high, slabChance: pool.slabChance(for: tier))
     }
 
     func sellValue(_ pull: PackPull) -> Double { (pull.price * sellRate * 100).rounded() / 100 }
@@ -235,7 +241,9 @@ final class Store: ObservableObject {
         let total: Double = inputs.reduce(0) { $0 + $1.price }
         let range = Store.forgeRange(total: total)
         // Only cards inside the promised range count. If there are none, nothing is swapped.
-        guard let card = pool.cards(from: range.low, to: range.high + 0.005).randomElement() else { return nil }
+        // Bigger forges give a graded slab more often, the same way dearer packs do.
+        let slabChance: Double = Packs.slabTarget(price: total)
+        guard let card = pool.pick(from: range.low, to: range.high + 0.005, slabChance: slabChance) else { return nil }
         let used = Set(inputs.map { $0.id })
         pulls.removeAll { used.contains($0.id) }
         let forged = PackPull(card: card, tier: "Forge")
@@ -252,6 +260,37 @@ final class Store: ObservableObject {
                 pulls.insert(PackPull(card: card, tier: "Basic Pack"), at: 0)
             }
         }
+    }
+
+    /// Used only by the screenshot step: free pulls from one pack, picked exactly like a real opening
+    func seedPulls(_ count: Int, from tier: PackTier, pool: PoolStore) {
+        for _ in 0..<count {
+            if let card = draw(tier, pool: pool) {
+                pulls.insert(PackPull(card: card, tier: tier.name), at: 0)
+            }
+        }
+    }
+
+    /// Used only by the screenshot step: opens every pack many times (for free, keeping nothing)
+    /// and notes how often a slab came out, so the slab odds can be checked against the real code
+    func slabReport(pool: PoolStore, draws: Int = 500) -> String {
+        var lines: [String] = []
+        for tier in Packs.tiers {
+            let chance: Double = pool.slabChance(for: tier)
+            var slabs = 0
+            for _ in 0..<draws {
+                let band = tier.rollBand()
+                if let card = pool.randomCard(from: band.low, to: band.high, slabChance: chance), card.grade != nil {
+                    slabs += 1
+                }
+            }
+            let got: Double = Double(slabs) / Double(draws) * 100
+            let shown: Double = pool.slabOdds(for: tier) * 100
+            let line: String = "\(tier.name): \(slabs) of \(draws) pulls were slabs ("
+                + String(format: "%.1f", got) + "%), odds shown in the app " + String(format: "%.1f", shown) + "%"
+            lines.append(line)
+        }
+        return lines.joined(separator: "\n")
     }
 
     // MARK: Totals

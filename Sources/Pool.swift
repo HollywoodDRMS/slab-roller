@@ -125,13 +125,49 @@ final class PoolStore: ObservableObject {
         return a < b ? cards[a..<b] : []
     }
 
-    /// A random card priced inside the band, or the closest card if the band is empty
-    func randomCard(from low: Double, to high: Double) -> PoolCard? {
+    /// A random card priced inside the band, or nil if there is none.
+    /// slabChance says how often a graded slab is picked when the band has one (0 = never, 1 = always).
+    /// Without it, the 100-odd slabs would be lost among 27,000 raw cards and almost never come up.
+    func pick(from low: Double, to high: Double, slabChance: Double) -> PoolCard? {
         let band = cards(from: low, to: high)
-        if let pick = band.randomElement() { return pick }
+        if band.isEmpty { return nil }
+        let graded: [PoolCard] = band.filter { $0.grade != nil }
+        if graded.isEmpty { return band.randomElement() }
+        if Double.random(in: 0..<1) < slabChance { return graded.randomElement() }
+        let raw: [PoolCard] = band.filter { $0.grade == nil }
+        return raw.randomElement() ?? graded.randomElement()
+    }
+
+    /// A random card priced inside the band, or the closest card if the band is empty
+    func randomCard(from low: Double, to high: Double, slabChance: Double = 0) -> PoolCard? {
+        if let card = pick(from: low, to: high, slabChance: slabChance) { return card }
         guard !cards.isEmpty else { return nil }
         let i = min(lowerBound(low), cards.count - 1)
         return cards[i]
+    }
+
+    /// The share of a pack's odds that lands on values where a graded slab exists (0 to 1)
+    func slabCoverage(for tier: PackTier) -> Double {
+        let total: Double = tier.bands.reduce(0) { $0 + $1.percent }
+        guard total > 0 else { return 0 }
+        var covered: Double = 0
+        for band in tier.bands {
+            let hasSlab: Bool = cards(from: band.low, to: band.high).contains { $0.grade != nil }
+            if hasSlab { covered += band.percent }
+        }
+        return covered / total
+    }
+
+    /// The real chance that opening this pack gives a graded slab (0 to 1)
+    func slabOdds(for tier: PackTier) -> Double {
+        min(Packs.slabTarget(price: tier.price), slabCoverage(for: tier))
+    }
+
+    /// Inside a value band that has slabs, how often to hand one out so the pack reaches its slab odds
+    func slabChance(for tier: PackTier) -> Double {
+        let coverage: Double = slabCoverage(for: tier)
+        guard coverage > 0 else { return 0 }
+        return min(1, Packs.slabTarget(price: tier.price) / coverage)
     }
 
     /// The most valuable cards a tier can give
@@ -210,6 +246,17 @@ enum Packs {
                  bands: bands([(3_000, 4_000, 22.9), (4_000, 10_000, 27.1), (10_000, 11_250, 16.5), (11_250, 13_000, 13.9), (13_000, 17_500, 15.1), (17_500, 198_512, 4.5)]),
                  colors: [Color(hex: 0x063b2a), Color(hex: 0x1fae7a)], oddsEstimated: false),
     ]
+
+    /// The share of pulls that should be graded slabs: almost none from the cheapest packs,
+    /// most of them from the dearest. `price` is the pack's price (or a forge's total value).
+    static func slabTarget(price: Double) -> Double {
+        let steps: [(Double, Double)] = [
+            (2, 0.003), (4, 0.01), (8, 0.03), (20, 0.10), (40, 0.18), (80, 0.26),
+            (200, 0.34), (400, 0.42), (800, 0.50), (2000, 0.58), (4000, 0.65), (8000, 0.72),
+        ]
+        for step in steps where price < step.0 { return step.1 }
+        return 0.80
+    }
 
     static let bandColors: [Color] = [
         Color(hex: 0x8a9098), Color(hex: 0x22b052), Color(hex: 0x2f6fe0),

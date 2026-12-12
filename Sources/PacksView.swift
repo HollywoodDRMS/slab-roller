@@ -256,6 +256,25 @@ struct OddsSheet: View {
     @EnvironmentObject var pool: PoolStore
     @Environment(\.dismiss) private var dismiss
 
+    /// How often this pack gives a graded slab instead of a raw card
+    private var slabLine: some View {
+        let odds: Double = pool.slabOdds(for: tier) * 100
+        let shown: String = odds < 0.05 ? "almost 0%" : String(format: odds < 10 ? "%.1f%%" : "%.0f%%", odds)
+        return HStack(spacing: 8) {
+            Image(systemName: "shield.lefthalf.filled")
+                .foregroundStyle(Theme.gold)
+            Text("Graded slab chance")
+                .font(.system(size: 14, weight: .semibold))
+            Spacer()
+            Text(shown)
+                .font(.system(size: 14, weight: .bold)).monospacedDigit()
+                .foregroundStyle(Theme.value)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.panel))
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -285,6 +304,7 @@ struct OddsSheet: View {
                         Text("This tier's odds weren't in your video, so they follow the pattern of the tiers around it.")
                             .font(.system(size: 12)).foregroundStyle(Theme.soft)
                     }
+                    slabLine
                     Text("Card values are TCGplayer market prices (updated daily), plus PriceCharting slab prices for 28 classics.\(pool.updated.isEmpty ? "" : " Prices from \(pool.updated).")")
                         .font(.system(size: 12)).foregroundStyle(Theme.soft)
 

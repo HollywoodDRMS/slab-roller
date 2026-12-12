@@ -149,7 +149,10 @@ struct CollectionView: View {
         .onChange(of: section) { _ in
             if forging { closeForge() }
         }
-        .onAppear { autoForgeIfAsked() }
+        .onAppear {
+            seedPackIfAsked()
+            autoForgeIfAsked()
+        }
     }
 
     private var header: some View {
@@ -304,6 +307,24 @@ struct CollectionView: View {
         } else if failed {
             failed = false
             noMatch = true
+        }
+    }
+
+    /// Used only by the screenshot step ("-seedPack 7"): fills the shelf with free pulls
+    /// from that pack (1 = the cheapest), so a screenshot shows its mix of raw cards and slabs
+    private func seedPackIfAsked() {
+        let wanted: Int = UserDefaults.standard.integer(forKey: "seedPack")
+        guard wanted >= 1, wanted <= Packs.tiers.count, !autoStarted else { return }
+        autoStarted = true
+        let tier: PackTier = Packs.tiers[wanted - 1]
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            store.seedPulls(8, from: tier, pool: pool)
+            section = .pulls
+            if UserDefaults.standard.bool(forKey: "slabReport") {
+                let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                let report: String = store.slabReport(pool: pool)
+                try? report.write(to: folder.appendingPathComponent("slab-check.txt"), atomically: true, encoding: .utf8)
+            }
         }
     }
 

@@ -125,7 +125,18 @@ jobs:
           kill -INT $rec
           wait $rec || true
           xcrun simctl terminate "$udid" com.slabroller.app || true
-          # 3) a pack rip, as before
+          # 3) slabs: eight free pulls from the Bronze, Gold and Diamond packs, to see the mix
+          for n in 5 7 11; do
+            xcrun simctl launch "$udid" com.slabroller.app -startTab 2 -seedPack $n -slabReport 1
+            sleep 14
+            shot slabs-pack$n
+            xcrun simctl terminate "$udid" com.slabroller.app || true
+          done
+          # the app also opened every pack 500 times for free and counted the slabs
+          data=$(xcrun simctl get_app_container "$udid" com.slabroller.app data)
+          cp "$data/Documents/slab-check.txt" shots/slab-check.txt || true
+          cat shots/slab-check.txt || true
+          # 4) a pack rip, as before
           xcrun simctl io "$udid" recordVideo --codec h264 --force shots/rip.mp4 &
           rec=$!
           sleep 3
@@ -145,7 +156,7 @@ jobs:
           git checkout --orphan screenshots
           git rm -rf --quiet . || true
           cp /tmp/shots/* .
-          git add -- $(ls *.png *.mp4 2>/dev/null)
+          git add -- $(ls *.png *.mp4 *.txt 2>/dev/null)
           git commit -m "Screenshots from build ${{ github.run_number }}"
           git push -f origin screenshots
 
