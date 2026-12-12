@@ -312,8 +312,8 @@ struct SpinningCover: View {
     let width: CGFloat
     let aspect: CGFloat
 
-    static let halfTurns = 8
-    static let duration: Double = 4.2
+    static let halfTurns = 10
+    static let duration: Double = 4.0
 
     /// Time used by the spin. After a "speed up" tap it runs three times faster.
     static func spinTime(now: Date, start: Date, speedAt: Date?) -> Double {
@@ -324,11 +324,16 @@ struct SpinningCover: View {
         return tap + (elapsed - tap) * 3
     }
 
-    /// Fast at first, slowing to a stop facing the front
+    /// Steady spin for the first 70%, then it brakes to a stop facing the front
     static func angle(at time: Double) -> Double {
         let p: Double = min(max(time / duration, 0), 1)
-        let eased: Double = 1 - pow(1 - p, 2.4)
-        return eased * 180 * Double(halfTurns)
+        let total: Double = 180 * Double(halfTurns)
+        let steady: Double = 0.7
+        let speed: Double = 2 * total / (1 + steady)
+        if p <= steady { return speed * p }
+        let q: Double = p - steady
+        let braking: Double = speed * q * q / (2 * (1 - steady))
+        return speed * steady + speed * q - braking
     }
 
     var body: some View {
@@ -539,6 +544,7 @@ private struct RevealStack: View {
     let revealed: Bool
     let badgeIn: Bool
     let flare: Int
+    let ring: Bool
     let pulse: Bool
     let tracePhase: CGFloat
     let multiple: Double
@@ -547,6 +553,12 @@ private struct RevealStack: View {
 
     var body: some View {
         ZStack {
+            Circle()
+                .stroke(color, lineWidth: 5)
+                .frame(width: width * 1.2, height: width * 1.2)
+                .blur(radius: 2)
+                .scaleEffect(ring ? 2.2 : 0.5)
+                .opacity(ring ? 0 : 0.9)
             RevealGlow(color: color, width: width, height: height, pulse: pulse,
                        tracePhase: tracePhase, showTrace: multiple >= 2)
                 .opacity(revealed ? 1 : 0)
@@ -713,6 +725,7 @@ struct OpeningView: View {
     @State private var revealed = false
     @State private var badgeIn = false
     @State private var flare = 0
+    @State private var ring = false
     @State private var glowPulse = false
     @State private var tracePhase: CGFloat = 0
 
@@ -741,7 +754,9 @@ struct OpeningView: View {
         ZStack {
             backdrop
             if phase != .result {
-                stage.scaleEffect(stageScale)
+                stage
+                    .scaleEffect(stageScale)
+                    .transition(.opacity)
             }
             if phase == .result, let pull {
                 RipResult(pull: pull, tier: tier, start: resultStart, sold: sold,
@@ -806,7 +821,7 @@ struct OpeningView: View {
             }
             if phase == .reveal, let pull, let revealStart {
                 RevealStack(pull: pull, color: finalColor, start: revealStart, revealed: revealed,
-                            badgeIn: badgeIn, flare: flare, pulse: glowPulse, tracePhase: tracePhase,
+                            badgeIn: badgeIn, flare: flare, ring: ring, pulse: glowPulse, tracePhase: tracePhase,
                             multiple: multiple, width: cardWidth, height: cardHeight)
                     .offset(y: cardY)
             }
@@ -893,6 +908,7 @@ struct OpeningView: View {
         revealed = false
         badgeIn = false
         flare = 0
+        ring = false
         glowPulse = false
         tracePhase = 0
         if autoRun {
@@ -998,6 +1014,9 @@ struct OpeningView: View {
         revealStart = Date()
         phase = .reveal
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        after(0.05, run) {
+            withAnimation(.easeOut(duration: 0.75)) { ring = true }
+        }
         after(0.15, run) {
             withAnimation(.easeOut(duration: 0.18)) { flare = 1 }
         }

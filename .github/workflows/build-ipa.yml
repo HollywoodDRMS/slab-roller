@@ -106,7 +106,7 @@ jobs:
           mkdir -p shots
           shot() { xcrun simctl io "$udid" screenshot "shots/$1.png"; }
           # Screenshots are too slow here to catch each step, so record the whole rip as a video
-          xcrun simctl io "$udid" recordVideo --codec h264 --force shots/rip.mp4 &
+          xcrun simctl io "$udid" recordVideo --codec hevc --force shots/rip.mp4 &
           rec=$!
           sleep 3
           xcrun simctl launch "$udid" com.slabroller.app -startTab 0 -autoOpen 1
