@@ -44,7 +44,7 @@ struct PullSlabView: View {
         if pull.grade == nil {
             RawCardView(pull: pull, compact: compact)
         } else {
-            GradedSlabView(pull: pull, compact: compact)
+            SlabCase(pull: pull)
         }
     }
 }
@@ -65,63 +65,41 @@ struct RawCardView: View {
     }
 }
 
-/// A graded card in its slab, with the grading label on top
-private struct GradedSlabView: View {
-    let pull: PackPull
-    var compact = false
+// MARK: - Packs tab
 
-    var body: some View {
-        VStack(spacing: compact ? 4 : 8) {
-            if compact {
-                RoundedRectangle(cornerRadius: 2).fill(.white)
-                    .overlay(RoundedRectangle(cornerRadius: 2).stroke(Theme.red, lineWidth: 2))
-                    .frame(height: 14)
-            } else {
-                HStack(spacing: 6) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("\(String(pull.year)) POKÉMON \(pull.set.uppercased())")
-                            .lineLimit(1).minimumScaleFactor(0.6)
-                        Text(pull.number.isEmpty ? pull.name.uppercased() : "\(pull.name.uppercased()) #\(pull.number)")
-                            .font(.system(size: 13, weight: .heavy))
-                            .lineLimit(1).minimumScaleFactor(0.6)
-                        Text(pull.tier.uppercased())
-                    }
-                    .font(.system(size: 10, weight: .semibold))
-                    Spacer(minLength: 4)
-                    VStack(alignment: .trailing, spacing: 0) {
-                        if let g = pull.grade {
-                            Text(gradeWord(g)).font(.system(size: 10, weight: .bold))
-                            Text("\(g)").font(.system(size: 22, weight: .heavy))
-                        } else {
-                            Text("TCGPLAYER").font(.system(size: 9, weight: .bold))
-                            Text("RAW").font(.system(size: 18, weight: .heavy))
-                        }
-                    }
-                }
-                .foregroundStyle(Color(hex: 0x111111))
-                .padding(.horizontal, 8).padding(.vertical, 5)
-                .background(RoundedRectangle(cornerRadius: 4).fill(.white))
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.red, lineWidth: 3))
-            }
-            ZStack {
-                RoundedRectangle(cornerRadius: compact ? 3 : 6).fill(Color(hex: 0x0e1012))
-                RemoteImage(urls: compact ? pull.smallImages : pull.largeImages)
-                .padding(compact ? 4 : 8)
-            }
-        }
-        .padding(compact ? 5 : 10)
-        .background(
-            RoundedRectangle(cornerRadius: compact ? 8 : 16)
-                .fill(LinearGradient(
-                    colors: [Color(hex: 0xc9d0d8), Color(hex: 0x7d8791), Color(hex: 0xaab3bd), Color(hex: 0x59626b)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing))
-        )
-        .overlay(RoundedRectangle(cornerRadius: compact ? 8 : 16).stroke(.white.opacity(0.35), lineWidth: compact ? 1 : 2))
-        .aspectRatio(0.62, contentMode: .fit)
-    }
+/// Which pack to open, and how many
+struct OpenRequest: Identifiable {
+    let id = UUID()
+    let tier: PackTier
+    let count: Int
 }
 
-// MARK: - Packs tab
+/// x1 / x3 / x5 / x10 chips above the Open button
+struct CountPicker: View {
+    @Binding var count: Int
+    let accent: Color
+
+    static let choices: [Int] = [1, 3, 5, 10]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(CountPicker.choices, id: \.self) { n in
+                Button {
+                    count = n
+                    UISelectionFeedbackGenerator().selectionChanged()
+                } label: {
+                    Text("×\(n)")
+                        .font(.system(size: 15, weight: .bold))
+                        .monospacedDigit()
+                        .frame(maxWidth: .infinity, minHeight: 34)
+                        .foregroundStyle(count == n ? Color.white : Color.white.opacity(0.6))
+                        .background(Capsule().fill(count == n ? accent.opacity(0.35) : Color.white.opacity(0.06)))
+                        .overlay(Capsule().stroke(count == n ? accent : Color.white.opacity(0.12), lineWidth: 1))
+                }
+            }
+        }
+    }
+}
 
 struct PacksView: View {
     @EnvironmentObject var store: Store
@@ -130,8 +108,17 @@ struct PacksView: View {
     @State private var index = UserDefaults.standard.object(forKey: "startPack") == nil
         ? 2 : min(max(UserDefaults.standard.integer(forKey: "startPack"), 0), Packs.tiers.count - 1)
     @State private var oddsFor: PackTier?
-    @State private var opening: PackTier?
+    @State private var opening: OpenRequest?
     @State private var autoOpened = false
+    /// How many packs the Open button opens
+    @State private var count = 1
+
+    private var total: Double { tier.price * Double(count) }
+    private var openLabel: String {
+        let cost: String = money(total, cents: total < 10)
+        if !store.canOpen(tier, count: count) { return "Need \(cost) play money" }
+        return count == 1 ? "Open for \(cost)" : "Open \(count) for \(cost)"
+    }
 
     private var tier: PackTier { Packs.tiers[index] }
 
@@ -207,8 +194,9 @@ struct PacksView: View {
                 .padding(.horizontal, 22)
 
                 VStack(spacing: 8) {
-                    Button { opening = tier } label: {
-                        Text(store.canOpen(tier) ? "Open for \(money(tier.price, cents: tier.price < 10))" : "Need \(money(tier.price, cents: tier.price < 10)) play money")
+                    CountPicker(count: $count, accent: style.accent)
+                    Button { opening = OpenRequest(tier: tier, count: count) } label: {
+                        Text(openLabel)
                             .font(.system(size: 18, weight: .bold))
                             .frame(maxWidth: .infinity, minHeight: 56)
                             .foregroundStyle(.white)
@@ -218,8 +206,8 @@ struct PacksView: View {
                             .overlay(Capsule().stroke(style.accent.opacity(0.7), lineWidth: 1.2))
                             .shadow(color: style.accent.opacity(0.45), radius: 14, y: 4)
                     }
-                    .disabled(!store.canOpen(tier) || pool.cards.isEmpty)
-                    .opacity(store.canOpen(tier) && !pool.cards.isEmpty ? 1 : 0.5)
+                    .disabled(!store.canOpen(tier, count: count) || pool.cards.isEmpty)
+                    .opacity(store.canOpen(tier, count: count) && !pool.cards.isEmpty ? 1 : 0.5)
                     .animation(.easeInOut(duration: 0.25), value: index)
 
                     if pool.cards.isEmpty {
@@ -229,7 +217,7 @@ struct PacksView: View {
                         Button("Out of play money? Reset to \(money(store.startBalance))") { store.resetBalance() }
                             .font(.system(size: 14, weight: .semibold))
                     } else {
-                        Text("Play money only · \(money(tier.price, cents: tier.price < 10)) kept in your pocket")
+                        Text("Play money only · \(money(total, cents: total < 10)) kept in your pocket")
                             .font(.system(size: 12)).foregroundStyle(Theme.soft)
                     }
                 }
@@ -238,12 +226,13 @@ struct PacksView: View {
             }
         }
         .sheet(item: $oddsFor) { t in OddsSheet(tier: t).presentationDetents([.large]) }
-        .fullScreenCover(item: $opening) { t in OpeningView(tier: t) }
+        .fullScreenCover(item: $opening) { request in OpeningView(tier: request.tier, count: request.count) }
         .onAppear {
             // Used only by the screenshot step: "-autoOpen 1" opens a pack on launch
             if !autoOpened, UserDefaults.standard.integer(forKey: "autoOpen") > 0 {
                 autoOpened = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 5) { opening = tier }
+                let n: Int = max(UserDefaults.standard.integer(forKey: "autoCount"), 1)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) { opening = OpenRequest(tier: tier, count: n) }
             }
         }
     }

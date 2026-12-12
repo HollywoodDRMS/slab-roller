@@ -57,27 +57,7 @@ struct DustField: View {
     var seed: Int = 0
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { context in
-            let t: Double = context.date.timeIntervalSinceReferenceDate
-            Canvas { ctx, size in
-                let w = Double(size.width)
-                let h = Double(size.height)
-                for n in 0..<count {
-                    let i = n + seed
-                    let speed: Double = 6 + ripUnit(i, 3) * 16
-                    let r: Double = 0.6 + ripUnit(i, 4) * 1.6
-                    let phase: Double = ripUnit(i, 5) * 6.283
-                    let x: Double = ripUnit(i, 1) * w + sin(t * 0.3 + phase) * 14
-                    var y: Double = ripUnit(i, 2) * h - (t * speed).truncatingRemainder(dividingBy: h)
-                    if y < 0 { y += h }
-                    let twinkle: Double = 0.35 + 0.65 * abs(sin(t * (0.6 + ripUnit(i, 6)) + phase))
-                    let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
-                    ctx.fill(Path(ellipseIn: rect), with: .color(color.opacity(twinkle * 0.8)))
-                }
-            }
-        }
-        .allowsHitTesting(false)
-        .ignoresSafeArea()
+        FXBokeh(color: color, count: count, seed: seed)
     }
 }
 
@@ -540,6 +520,7 @@ private struct PullBadge: View {
 private struct RevealStack: View {
     let pull: PackPull
     let color: Color
+    let rarity: Int
     let start: Date
     let revealed: Bool
     let badgeIn: Bool
@@ -553,12 +534,7 @@ private struct RevealStack: View {
 
     var body: some View {
         ZStack {
-            Circle()
-                .stroke(color, lineWidth: 5)
-                .frame(width: width * 1.2, height: width * 1.2)
-                .blur(radius: 2)
-                .scaleEffect(ring ? 2.2 : 0.5)
-                .opacity(ring ? 0 : 0.9)
+            RevealBack(start: start, color: color, rarity: rarity, width: width)
             RevealGlow(color: color, width: width, height: height, pulse: pulse,
                        tracePhase: tracePhase, showTrace: multiple >= 2)
                 .opacity(revealed ? 1 : 0)
@@ -569,8 +545,10 @@ private struct RevealStack: View {
                 DissolvingCover(start: start, color: color, width: width, aspect: width / height)
             }
             Flare(stage: flare)
-            Twinkles(start: start, color: color)
-                .frame(width: width + 90, height: height + 90)
+            RevealFront(start: start, color: color, rarity: rarity, width: width, height: height)
+            if rarity >= 4 {
+                RevealConfetti(start: start, width: width, height: height)
+            }
             if multiple >= 2 {
                 PullBadge(multiple: multiple)
                     .scaleEffect(badgeIn ? 1 : 0.3)
@@ -627,9 +605,8 @@ private struct RipResult: View {
     var body: some View {
         VStack(spacing: 12) {
             Spacer(minLength: 0)
-            PullSlabView(pull: pull)
-                .frame(maxWidth: 240, maxHeight: 390)
-                .shadow(color: Color.black.opacity(0.6), radius: 18, x: 0, y: 20)
+            PullTilt(pull: pull, width: min(UIScreen.main.bounds.width * 0.6, 250), entrance: start)
+                .padding(.bottom, 26)
             CountUp(target: pull.price, start: start)
                 .foregroundColor(hit ? Theme.value : Color.white)
                 .padding(.top, 6)
@@ -652,24 +629,8 @@ private struct RipResult: View {
     }
 
     private var buttons: some View {
-        HStack(spacing: 10) {
-            Button(action: onSell) {
-                Text(sold ? "Sold ✓" : "Sell for \(money(sellValue))")
-                    .font(.system(size: 17, weight: .bold))
-                    .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Theme.green))
-            }
-            .disabled(sold)
-            Button(action: onKeep) {
-                Text(sold ? "Done" : "Keep")
-                    .font(.system(size: 17, weight: .bold))
-                    .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
-            }
-        }
-        .foregroundColor(Color.white)
-        .padding(.top, 4)
+        SplitActionBar(sold: sold, sellTitle: "Sell \(money(sellValue))", onSell: onSell, onKeep: onKeep)
+            .padding(.top, 4)
     }
 
     private var footer: some View {
@@ -684,10 +645,121 @@ private struct RipResult: View {
     }
 }
 
+/// Summary after opening several packs: every card, the total, sell all or keep all
+private struct MultiResult: View {
+    let pulls: [PackPull]
+    let tier: PackTier
+    let start: Date
+    /// Ids still in the collection (the rest were sold)
+    let owned: Set<UUID>
+    let balance: Double
+    let canOpenAgain: Bool
+    let sellValue: (PackPull) -> Double
+    let onSellAll: () -> Void
+    let onKeep: () -> Void
+    let onAgain: () -> Void
+    let onOpen: (PackPull) -> Void
+
+    private var total: Double { pulls.reduce(0) { $0 + $1.price } }
+    private var spent: Double { tier.price * Double(pulls.count) }
+    private var best: UUID? { pulls.max { $0.price < $1.price }?.id }
+    private var unsold: [PackPull] { pulls.filter { owned.contains($0.id) } }
+    private var sellAllValue: Double { unsold.reduce(0) { $0 + sellValue($1) } }
+    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text("\(pulls.count) packs opened")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(Theme.soft)
+                .padding(.top, 14)
+            CountUp(target: total, start: start)
+                .foregroundColor(total >= spent ? Theme.value : Color.white)
+            Text(total >= spent ? "\(money(total - spent)) over the \(money(spent)) you spent"
+                                : "\(money(spent - total)) under the \(money(spent)) you spent")
+                .font(.system(size: 13))
+                .foregroundColor(Theme.soft)
+            ScrollView {
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(Array(pulls.enumerated()), id: \.element.id) { i, pull in
+                        MultiTile(pull: pull, index: i, best: pull.id == best, sold: !owned.contains(pull.id))
+                            .onTapGesture { onOpen(pull) }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+            }
+            SplitActionBar(sold: unsold.isEmpty, sellTitle: "Sell all \(money(sellAllValue))",
+                           keepTitle: "Keep all", onSell: onSellAll, onKeep: onKeep)
+                .padding(.horizontal, 16)
+            if canOpenAgain {
+                Button("Open \(pulls.count) more · \(money(spent, cents: spent < 10))", action: onAgain)
+                    .font(.system(size: 15, weight: .semibold))
+                    .padding(.top, 2)
+            }
+            HStack {
+                Text("Play money: \(money(balance))").monospacedDigit()
+                Spacer()
+                Text("Tap a card to hold it")
+            }
+            .font(.system(size: 12))
+            .foregroundColor(Theme.soft)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 6)
+        }
+        .foregroundColor(Color.white)
+    }
+}
+
+/// One card in the summary grid; they deal in one after another
+private struct MultiTile: View {
+    let pull: PackPull
+    let index: Int
+    let best: Bool
+    let sold: Bool
+    @State private var shown = false
+
+    var body: some View {
+        VStack(spacing: 4) {
+            PullSlabView(pull: pull, compact: true)
+                .frame(height: 130)
+                .shadow(color: best ? Theme.gold.opacity(0.7) : Color.black.opacity(0.5), radius: best ? 12 : 6, y: 4)
+                .overlay(alignment: .topTrailing) {
+                    if best {
+                        Text("BEST")
+                            .font(.system(size: 10, weight: .heavy))
+                            .foregroundColor(Color.black)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Theme.gold))
+                            .offset(x: 6, y: -6)
+                    }
+                }
+            Text(money(pull.price))
+                .font(.system(size: 14, weight: .bold))
+                .foregroundColor(sold ? Theme.soft : Theme.value)
+                .monospacedDigit()
+            Text(sold ? "Sold" : pull.name)
+                .font(.system(size: 11))
+                .foregroundColor(Theme.soft)
+                .lineLimit(1)
+        }
+        .opacity(sold ? 0.45 : 1)
+        .scaleEffect(shown ? 1 : 0.6)
+        .opacity(shown ? 1 : 0)
+        .rotation3DEffect(.degrees(shown ? 0 : 60), axis: (x: 0, y: 1, z: 0))
+        .onAppear {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.72).delay(0.06 * Double(index))) { shown = true }
+        }
+    }
+}
+
 // MARK: - The whole opening
 
 struct OpeningView: View {
     let tier: PackTier
+    /// How many packs to open in one go
+    var count: Int = 1
     @EnvironmentObject var store: Store
     @EnvironmentObject var pool: PoolStore
     @Environment(\.dismiss) private var dismiss
@@ -695,6 +767,11 @@ struct OpeningView: View {
 
     @State private var phase: RipPhase = .choose
     @State private var pull: PackPull?
+    /// Every card from this opening (more than one when opening several packs)
+    @State private var pulls: [PackPull] = []
+    /// Which of them is being revealed now
+    @State private var current = 0
+    @State private var viewing: PackPull?
     /// Timers check this number, so old ones stop when a new rip starts
     @State private var token = 0
 
@@ -712,6 +789,9 @@ struct OpeningView: View {
     @State private var cutProgress: CGFloat = 0
     @State private var topOff = false
     @State private var sparkStart: Date?
+    @State private var riseStart: Date?
+    /// Where the beam of light starts (the pack's open top, or the bottom of the screen)
+    @State private var beamY: CGFloat = 0
 
     // the cover
     @State private var coverY: CGFloat = 0
@@ -739,7 +819,9 @@ struct OpeningView: View {
     private let rowY: CGFloat = 30
     private let heroRestY: CGFloat = 70
 
-    private var cardAspect: CGFloat { pull?.grade == nil ? 63.0 / 88.0 : 0.62 }
+    private var cardAspect: CGFloat { pull?.grade == nil ? 63.0 / 88.0 : SlabCase.aspect }
+    private var rarity: Int { sequence[sequence.count - 1] }
+    private var multi: Bool { pulls.count > 1 }
     private var cardHeight: CGFloat { cardWidth / cardAspect }
     private var finalColor: Color { Rarity.color(sequence[sequence.count - 1]) }
     private var multiple: Double { (pull?.price ?? 0) / max(tier.price, 0.01) }
@@ -758,7 +840,18 @@ struct OpeningView: View {
                     .scaleEffect(stageScale)
                     .transition(.opacity)
             }
-            if phase == .result, let pull {
+            if phase == .reveal, let revealStart {
+                FXFlash(start: revealStart, peak: 0.22 + 0.09 * Double(rarity))
+            }
+            if phase == .result, multi {
+                MultiResult(pulls: pulls, tier: tier, start: resultStart,
+                            owned: Set(store.pulls.map { $0.id }),
+                            balance: store.balance, canOpenAgain: store.canOpen(tier, count: count),
+                            sellValue: { store.sellValue($0) },
+                            onSellAll: { sellAll() }, onKeep: { dismiss() }, onAgain: { begin() },
+                            onOpen: { viewing = $0 })
+                    .transition(.opacity)
+            } else if phase == .result, let pull {
                 RipResult(pull: pull, tier: tier, start: resultStart, sold: sold,
                           sellValue: store.sellValue(pull), balance: store.balance,
                           canOpenAgain: store.canOpen(tier),
@@ -767,10 +860,41 @@ struct OpeningView: View {
             }
             hints
             if phase == .choose { topBar }
+            if multi && phase != .choose && phase != .result { multiBar }
         }
         .contentShape(Rectangle())
         .onTapGesture { stageTapped() }
         .onAppear { begin() }
+        .fullScreenCover(item: $viewing) { p in PullViewer(pull: p) }
+    }
+
+    /// "2 of 5" and a Skip button while opening several packs
+    private var multiBar: some View {
+        VStack {
+            HStack {
+                Text("\(current + 1) of \(pulls.count)")
+                    .font(.system(size: 14, weight: .semibold))
+                    .monospacedDigit()
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Capsule().fill(Color.white.opacity(0.1)))
+                Spacer()
+                Button { skipToSummary() } label: {
+                    HStack(spacing: 4) {
+                        Text("Skip")
+                        Image(systemName: "forward.fill").font(.system(size: 11))
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(Capsule().fill(Color.white.opacity(0.14)))
+                }
+            }
+            .foregroundColor(Color.white)
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
     }
 
     // MARK: Pieces
@@ -793,7 +917,17 @@ struct OpeningView: View {
     }
 
     @ViewBuilder private var stage: some View {
+        stageContent
+            .fxShake(phase == .reveal && rarity >= 3 ? revealStart : nil,
+                     strength: 3 + 2.5 * Double(max(rarity - 3, 0)))
+    }
+
+    @ViewBuilder private var stageContent: some View {
         ZStack {
+            if let riseStart, phase == .rise || phase == .spin {
+                RiseBeam(start: riseStart, color: PackStyle.of(tier).accent)
+                    .offset(y: beamY - (RiseBeam.mouthY - RiseBeam.canvas.height / 2))
+            }
             if phase == .choose || phase == .cut {
                 PackRow(tier: tier, start: chooseStart, paused: phase != .choose,
                         hidden: pickedIndex, onPick: { i in pick(i) })
@@ -809,18 +943,24 @@ struct OpeningView: View {
                     .offset(x: heroX, y: heroY)
                     .opacity(heroOpacity)
             }
-            if let sparkStart, phase == .cut || phase == .rise {
-                SparkBurst(start: sparkStart, color: Color(hex: 0xffd27a))
-                    .frame(width: 420, height: 420)
-                    .offset(y: heroRestY - HeroPack.height / 2 + HeroPack.cutY)
+            if let sparkStart, phase == .cut || phase == .rise || phase == .spin {
+                CutSparks(start: sparkStart, width: HeroPack.width)
+                    .offset(y: heroRestY - HeroPack.height / 2 + HeroPack.cutY
+                            - (CutSparks.lineY - CutSparks.canvas.height / 2))
             }
             if phase == .spin, let spinStart {
+                SpinAura(start: spinStart, speedAt: speedAt, sequence: sequence,
+                         width: cardWidth, height: cardHeight, front: false)
+                    .offset(y: cardY)
                 SpinningCover(start: spinStart, speedAt: speedAt, sequence: sequence,
                               width: cardWidth, aspect: cardAspect)
                     .offset(y: cardY)
+                SpinAura(start: spinStart, speedAt: speedAt, sequence: sequence,
+                         width: cardWidth, height: cardHeight, front: true)
+                    .offset(y: cardY)
             }
             if phase == .reveal, let pull, let revealStart {
-                RevealStack(pull: pull, color: finalColor, start: revealStart, revealed: revealed,
+                RevealStack(pull: pull, color: finalColor, rarity: rarity, start: revealStart, revealed: revealed,
                             badgeIn: badgeIn, flare: flare, ring: ring, pulse: glowPulse, tracePhase: tracePhase,
                             multiple: multiple, width: cardWidth, height: cardHeight)
                     .offset(y: cardY)
@@ -893,6 +1033,9 @@ struct OpeningView: View {
         let run = token
         phase = .choose
         pull = nil
+        pulls = []
+        current = 0
+        riseStart = nil
         sold = false
         chooseStart = Date()
         rowOpacity = 1
@@ -919,12 +1062,18 @@ struct OpeningView: View {
     /// A pack was tapped: pay for it, decide the pull, start the cut
     private func pick(_ i: Int) {
         guard phase == .choose, pull == nil else { return }
-        guard let p = store.open(tier, pool: pool) else {
+        var opened: [PackPull] = []
+        for _ in 0..<max(count, 1) {
+            if let p = store.open(tier, pool: pool) { opened.append(p) }
+        }
+        guard let p = opened.first else {
             dismiss()
             return
         }
+        pulls = opened
+        current = 0
         pull = p
-        PictureCache.prefetch(p.largeImages)
+        for each in opened { PictureCache.prefetch(each.largeImages) }
         let landing = Rarity.index(for: p.price, in: tier)
         sequence = Rarity.teaseSequence(ending: landing, faces: SpinningCover.halfTurns + 1)
 
@@ -973,7 +1122,10 @@ struct OpeningView: View {
         let run = token
         coverY = heroRestY
         coverScale = 0.62
+        beamY = heroRestY - HeroPack.height / 2 + HeroPack.cutY
+        riseStart = Date()
         phase = .rise
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         DispatchQueue.main.async {
             withAnimation(.easeOut(duration: 0.75)) {
                 coverY = cardY
@@ -1037,9 +1189,63 @@ struct OpeningView: View {
 
     private func showResult() {
         guard phase == .reveal else { return }
+        if multi && current < pulls.count - 1 {
+            nextCard()
+            return
+        }
         token += 1
         resultStart = Date()
         withAnimation(.easeInOut(duration: 0.35)) { phase = .result }
+    }
+
+    /// Opening several packs: the next covered card comes up from below and spins
+    private func nextCard() {
+        token += 1
+        let run = token
+        current += 1
+        let next: PackPull = pulls[current]
+        pull = next
+        let landing = Rarity.index(for: next.price, in: tier)
+        sequence = Rarity.teaseSequence(ending: landing, faces: SpinningCover.halfTurns + 1)
+        revealStart = nil
+        revealed = false
+        badgeIn = false
+        flare = 0
+        ring = false
+        glowPulse = false
+        tracePhase = 0
+        speedAt = nil
+        coverY = 460
+        coverScale = 0.7
+        beamY = 430
+        riseStart = Date()
+        phase = .rise
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        DispatchQueue.main.async {
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.82)) {
+                coverY = cardY
+                coverScale = 1
+            }
+        }
+        after(0.75, run) { spin() }
+    }
+
+    /// Jump past the rest of the reveals to the summary
+    private func skipToSummary() {
+        token += 1
+        current = max(pulls.count - 1, 0)
+        resultStart = Date()
+        withAnimation(.easeInOut(duration: 0.3)) { phase = .result }
+    }
+
+    private func sellAll() {
+        let owned = Set(store.pulls.map { $0.id })
+        var any = false
+        for p in pulls where owned.contains(p.id) {
+            store.sell(p)
+            any = true
+        }
+        if any { UINotificationFeedbackGenerator().notificationOccurred(.success) }
     }
 
     private func stageTapped() {

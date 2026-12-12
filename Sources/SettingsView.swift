@@ -65,6 +65,11 @@ struct SettingsView: View {
                         Link("Call 1-800-GAMBLER", destination: call)
                     }
                 }
+
+                Section {
+                    LoveNote()
+                        .listRowBackground(Color.clear)
+                }
             }
             .scrollContentBackground(.hidden)
             .background(AppBackground())
@@ -78,6 +83,65 @@ struct SettingsView: View {
                 Button("Clear everything", role: .destructive) { store.clear() }
                 Button("Keep them", role: .cancel) {}
             }
+        }
+    }
+}
+
+/// A little note at the bottom of More. Tap it for hearts.
+struct LoveNote: View {
+    @State private var burst: Date?
+
+    var body: some View {
+        ZStack {
+            VStack(spacing: 4) {
+                Image(systemName: "heart.fill")
+                    .font(.system(size: 18))
+                    .foregroundStyle(Color(hex: 0xff5d8f))
+                Text("I love my wife")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.white.opacity(0.85))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            if let burst {
+                FXCanvas(start: burst, duration: 2.4, additive: false) { ctx, size, t in
+                    LoveNote.hearts(&ctx, size: size, t: t)
+                }
+                .frame(height: 220)
+                .offset(y: -70)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            burst = Date()
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        }
+    }
+
+    static func hearts(_ ctx: inout GraphicsContext, size: CGSize, t: Double) {
+        let cx: Double = Double(size.width) / 2
+        let cy: Double = Double(size.height) * 0.75
+        let pinks: [Color] = [Color(hex: 0xff5d8f), Color(hex: 0xff8fb1), Color(hex: 0xffc2d4), Color(hex: 0xe8336b)]
+        for i in 0..<18 {
+            let born: Double = ripUnit(i, 701) * 0.5
+            let life: Double = 1.4 + ripUnit(i, 702) * 0.8
+            let age: Double = t - born
+            if age <= 0 || age >= life { continue }
+            let u: Double = age / life
+            let x: Double = cx + (ripUnit(i, 703) - 0.5) * 160 + sin(age * 3 + Double(i)) * 10
+            let y: Double = cy - fxTravel(90 + ripUnit(i, 704) * 120, -20, 0.9, age)
+            let s: Double = 8 + ripUnit(i, 705) * 10
+            let heart = Path { p in
+                p.move(to: CGPoint(x: 0, y: s * 0.35))
+                p.addCurve(to: CGPoint(x: -s * 0.5, y: -s * 0.15), control1: CGPoint(x: -s * 0.2, y: s * 0.15), control2: CGPoint(x: -s * 0.5, y: s * 0.1))
+                p.addArc(center: CGPoint(x: -s * 0.25, y: -s * 0.15), radius: s * 0.25, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+                p.addArc(center: CGPoint(x: s * 0.25, y: -s * 0.15), radius: s * 0.25, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+                p.addCurve(to: CGPoint(x: 0, y: s * 0.35), control1: CGPoint(x: s * 0.5, y: s * 0.1), control2: CGPoint(x: s * 0.2, y: s * 0.15))
+            }
+            let tilt: Double = (ripUnit(i, 706) - 0.5) * 0.6 + sin(age * 2) * 0.15
+            let place = CGAffineTransform(translationX: CGFloat(x), y: CGFloat(y)).rotated(by: CGFloat(tilt))
+            let ink: Color = pinks[i % pinks.count]
+            ctx.fill(heart.applying(place), with: .color(ink.opacity(fxFade(u))))
         }
     }
 }

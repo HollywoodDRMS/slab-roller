@@ -100,9 +100,8 @@ struct CollectionView: View {
                     SlabDetail(slab: slab)
                         .presentationDetents([.large])
                 }
-                .sheet(item: $selectedPull) { pull in
-                    PullDetail(pull: pull)
-                        .presentationDetents([.large])
+                .fullScreenCover(item: $selectedPull) { pull in
+                    PullViewer(pull: pull)
                 }
                 .sheet(item: $selectedCert) { cert in
                     CertDetail(cert: cert)
@@ -289,7 +288,8 @@ struct CollectionView: View {
 
     /// "Accept" was tapped: do the swap, close the sheet, then play the animation
     private func accept(_ inputs: [PackPull]) {
-        if let forged = store.forge(inputs, pool: pool) {
+        // the card is picked now but only added to the collection once the animation covers the screen
+        if let forged = store.forgeDraw(inputs, pool: pool) {
             pending = ForgeJob(inputs: inputs, result: forged)
             picked = []
             forging = false
@@ -320,6 +320,14 @@ struct CollectionView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
             store.seedPulls(8, from: tier, pool: pool)
             section = .pulls
+            // "-autoTilt 1" opens the first slab, "-autoTilt 2" the first raw card, to film the 3D view
+            let tilt: Int = UserDefaults.standard.integer(forKey: "autoTilt")
+            if tilt > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    let wantSlab: Bool = tilt == 1
+                    selectedPull = store.pulls.first { ($0.grade != nil) == wantSlab } ?? store.pulls.first
+                }
+            }
             if UserDefaults.standard.bool(forKey: "slabReport") {
                 let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                 let report: String = store.slabReport(pool: pool)
@@ -402,9 +410,13 @@ struct SlabDetail: View {
                     Button("Done") { dismiss() }
                         .font(.system(size: 17, weight: .semibold))
                 }
-                SlabView(slab: slab, showFront: true)
-                    .frame(maxWidth: 300)
-                    .shadow(color: .black.opacity(0.6), radius: 18, y: 22)
+                TiltView(width: 270, aspect: 0.62, thickness: 11, corner: 16, edge: Color(hex: 0xaeb6bf),
+                         holo: 0.4, glass: true) {
+                    SlabView(slab: slab, showFront: true)
+                } back: {
+                    SlabView(slab: slab, showFront: false)
+                }
+                .padding(.vertical, 24)
                 if let card = slab.card {
                     Text(money(slab.price))
                         .font(.system(size: 40, weight: .bold))
@@ -469,9 +481,14 @@ struct CertDetail: View {
                     Button("Done") { dismiss() }
                         .font(.system(size: 17, weight: .semibold))
                 }
-                CertSlabView(cert: cert)
-                    .frame(maxWidth: 300)
-                    .shadow(color: .black.opacity(0.6), radius: 18, y: 22)
+                TiltView(width: 270, aspect: 0.62, thickness: 11, corner: 12, edge: Color(hex: 0xaeb6bf),
+                         holo: 0.3, glass: true) {
+                    CertSlabView(cert: cert)
+                } back: {
+                    PlainSlabBack(cert: String(cert.cert))
+                        .frame(width: 270, height: 270 / 0.62)
+                }
+                .padding(.vertical, 24)
                 Text(cert.price.map { money($0) } ?? "No price")
                     .font(.system(size: 40, weight: .bold))
                     .minimumScaleFactor(0.6)

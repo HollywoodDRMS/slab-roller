@@ -593,6 +593,7 @@ struct ForgeCards: View {
             ZStack {
                 if t >= 0 {
                     VortexGlow(t: t)
+                    ChipTrails(count: inputs.count, points: points, t: t, reach: Double(reach))
                 }
                 ForEach(Array(inputs.enumerated()), id: \.element.id) { i, pull in
                     ForgeCard(pull: pull, index: i, slot: points[i], size: card,
@@ -632,6 +633,38 @@ struct VortexHaze: View {
     }
 }
 
+/// Glowing tails behind each chip as it swirls in
+struct ChipTrails: View {
+    let count: Int
+    let points: [CGPoint]
+    let t: Double
+    let reach: Double
+
+    var body: some View {
+        Canvas { ctx, size in
+            ctx.blendMode = .plusLighter
+            let cx: Double = Double(size.width) / 2
+            let cy: Double = Double(size.height) / 2
+            for i in 0..<min(count, points.count) {
+                let ink: Color = NeonChip.palette[i % NeonChip.palette.count]
+                var last: CGPoint? = nil
+                for k in 0..<12 {
+                    let when: Double = t - Double(k) * 0.025
+                    let pose = ForgePose.at(index: i, slot: points[i], t: when, reach: reach)
+                    if pose.showFace { break }
+                    let here = CGPoint(x: cx + pose.x, y: cy + pose.y)
+                    if let last {
+                        let fade: Double = 1 - Double(k) / 12
+                        FX.streak(&ctx, from: here, to: last, width: 1 + 5 * pose.scale * fade, color: ink, alpha: 0.7 * fade)
+                    }
+                    last = here
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 /// Gold sparks, thick neon rings that thin out, and confetti swirling behind the chips
 struct VortexGlow: View {
     let t: Double
@@ -646,9 +679,11 @@ struct VortexGlow: View {
             let cy: Double = Double(size.height) / 2
             let w: Double = Double(size.width)
             let h: Double = Double(size.height)
+            ctx.blendMode = .plusLighter
             VortexGlow.sparks(&ctx, t: t, cx: cx, cy: cy, w: w, h: h)
             VortexGlow.rings(&ctx, t: t, cx: cx, cy: cy, w: w)
             VortexGlow.confetti(&ctx, t: t, cx: cx, cy: cy, w: w)
+            VortexGlow.implode(&ctx, t: t, cx: cx, cy: cy, w: w)
         }
         .allowsHitTesting(false)
     }
@@ -722,13 +757,36 @@ struct VortexGlow: View {
             let r: Double = 0.8 + ripUnit(i, 84) * 2.2
             let twinkle: Double = 0.35 + 0.65 * abs(sin(t * 7 + Double(i) * 1.7))
             let alpha: Double = level * twinkle
-            if i % 4 == 0 {
-                let halo = CGRect(x: x - r * 3.5, y: y - r * 3.5, width: r * 7, height: r * 7)
-                ctx.fill(Path(ellipseIn: halo), with: .color(gold.opacity(0.22 * alpha)))
+            FX.glow(&ctx, x: x, y: y, radius: r * 3.4, color: gold, alpha: alpha, core: 0.45)
+            if i % 9 == 0 {
+                FX.star(&ctx, x: x, y: y, size: r * 1.6 * twinkle, spin: t, color: gold, alpha: alpha * 0.8)
             }
-            let dot = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
-            ctx.fill(Path(ellipseIn: dot), with: .color(gold.opacity(alpha)))
         }
+    }
+
+    /// Light being sucked into the middle just before the cover bursts out
+    private static func implode(_ ctx: inout GraphicsContext, t: Double, cx: Double, cy: Double, w: Double) {
+        let begin: Double = ForgeTiming.vortex * 0.62
+        let end: Double = ForgeTiming.vortex + 0.1
+        if t < begin || t > end { return }
+        for i in 0..<70 {
+            let born: Double = begin + ripUnit(i, 131) * (end - begin - 0.3)
+            let span: Double = 0.28 + ripUnit(i, 132) * 0.2
+            let age: Double = t - born
+            if age <= 0 || age >= span { continue }
+            let u: Double = age / span
+            let a: Double = ripUnit(i, 133) * 2 * Double.pi + u * 1.4
+            let r0: Double = w * (0.35 + 0.4 * ripUnit(i, 134))
+            let r: Double = r0 * pow(1 - u, 2)
+            let rb: Double = r0 * pow(1 - max(u - 0.18, 0), 2)
+            let ab: Double = a - 0.25
+            let ink: Color = NeonChip.palette[i % NeonChip.palette.count]
+            FX.streak(&ctx, from: CGPoint(x: cx + cos(ab) * rb, y: cy + sin(ab) * rb),
+                      to: CGPoint(x: cx + cos(a) * r, y: cy + sin(a) * r),
+                      width: 1.4, color: ink, alpha: min(1, u * 3))
+        }
+        let charge: Double = fxClamp01((t - begin) / (end - begin))
+        FX.glow(&ctx, x: cx, y: cy, radius: 30 + 60 * charge, color: Color(hex: 0xc9a2ff), alpha: charge, core: 0.5)
     }
 
     private static func confetti(_ ctx: inout GraphicsContext, t: Double, cx: Double, cy: Double, w: Double) {
@@ -821,6 +879,7 @@ private struct ForgeStreaks: View {
         Canvas { ctx, size in
             let cx: Double = Double(size.width) / 2
             let cy: Double = Double(size.height) / 2
+            ctx.blendMode = .plusLighter
             var soft = ctx
             soft.addFilter(.blur(radius: 4))
             for i in 0..<34 {
@@ -881,8 +940,56 @@ private struct EmergingCoverFrame: View {
     private var wobble: Double { 4 * sin(t * 5) * (1 - progress) }
 
     var body: some View {
-        let glow = Color(hex: 0x3d5cff)
         ZStack {
+            Canvas { ctx, size in
+                ctx.blendMode = .plusLighter
+                EmergingCoverFrame.burst(&ctx, size: size, t: t, w: Double(width))
+            }
+            .frame(width: 820, height: 980)
+            .allowsHitTesting(false)
+            coverStack
+        }
+    }
+
+    /// The bang when the cover bursts out of the vortex
+    static func burst(_ ctx: inout GraphicsContext, size: CGSize, t: Double, w: Double) {
+        let cx: Double = Double(size.width) / 2
+        let cy: Double = Double(size.height) / 2
+        if t < 0.7 {
+            let u: Double = fxClamp01(t / 0.6)
+            FX.ring(&ctx, x: cx, y: cy, radius: w * (0.2 + 2.2 * (1 - pow(1 - u, 3))), width: 2 + 12 * (1 - u),
+                    color: Color(hex: 0xb46bff), alpha: 1.2 * (1 - u))
+            FX.ring(&ctx, x: cx, y: cy, radius: w * (0.15 + 1.6 * (1 - pow(1 - u, 2.5))), width: 1 + 4 * (1 - u),
+                    color: Color(hex: 0x5fe0ff), alpha: 0.9 * (1 - u))
+        }
+        var sparks = FXBurst()
+        sparks.kind = .spark
+        sparks.count = 90
+        sparks.seed = 91
+        sparks.life = 0.4...0.95
+        sparks.speed = 420...1100
+        sparks.drag = 3.2
+        sparks.gravity = 300
+        sparks.size = 1.0...2.4
+        sparks.colors = NeonChip.palette + [Color.white, Color.white]
+        sparks.tail = 0.05
+        sparks.draw(&ctx, t: t, x: cx, y: cy)
+        var bits = FXBurst()
+        bits.kind = .glow
+        bits.count = 40
+        bits.seed = 92
+        bits.life = 0.8...1.5
+        bits.speed = 120...460
+        bits.drag = 2.4
+        bits.gravity = 120
+        bits.size = 1.4...3.2
+        bits.colors = NeonChip.palette
+        bits.draw(&ctx, t: t, x: cx, y: cy)
+    }
+
+    private var coverStack: some View {
+        let glow = Color(hex: 0x3d5cff)
+        return ZStack {
             Circle()
                 .fill(RadialGradient(colors: [glow.opacity(0.9), glow.opacity(0.4), Color.clear],
                                      center: .center, startRadius: 0, endRadius: width * 1.4))
@@ -911,6 +1018,7 @@ private struct DissolveSparks: View {
         Canvas { ctx, size in
             let w: Double = Double(size.width)
             let h: Double = Double(size.height)
+            ctx.blendMode = .plusLighter
             for i in 0..<44 {
                 let along: Double = ripUnit(i, 121)
                 let local: Double = (progress - along * 0.85) / 0.4
@@ -972,6 +1080,7 @@ struct AuraBack: View {
                 guard t >= 0, t < ForgeTiming.aura else { return }
                 let cx: Double = Double(size.width) / 2
                 let cy: Double = Double(size.height) / 2
+                ctx.blendMode = .plusLighter
                 AuraBack.glow(&ctx, t: t, cx: cx, cy: cy, h: Double(height), color: element.color)
                 AuraBack.burst(&ctx, t: t, cx: cx, cy: cy, w: Double(width), h: Double(height), color: element.color)
             }
@@ -1024,6 +1133,7 @@ struct AuraFront: View {
                 let w: Double = Double(width)
                 let h: Double = Double(height)
                 let color: Color = element.color
+                ctx.blendMode = .plusLighter
                 AuraFront.ribbons(&ctx, t: t, cx: cx, cy: cy, w: w, h: h, color: color)
                 switch element.style {
                 case .bubbles:
@@ -1233,13 +1343,8 @@ private struct ForgedResult: View {
         VStack(spacing: 0) {
             topBar
             Spacer(minLength: 10)
-            PullSlabView(pull: pull)
-                .frame(maxWidth: cardWidth, maxHeight: 440)
-            Ellipse()
-                .fill(Color.black.opacity(0.55))
-                .frame(width: 210, height: 16)
-                .blur(radius: 8)
-                .padding(.top, 8)
+            PullTilt(pull: pull, width: min(cardWidth, 300), entrance: start)
+                .padding(.bottom, 20)
             CountUp(target: pull.price, start: start)
                 .foregroundColor(Color.white)
                 .padding(.top, 18)
@@ -1349,6 +1454,11 @@ struct ForgeRitual: View {
                 if phase == .emerge || phase == .hold, let coverStart {
                     EmergingCover(start: coverStart, width: cardWidth, aspect: cardAspect)
                         .scaleEffect(stageScale)
+                        .fxShake(coverStart, strength: 5)
+                    FXFlash(start: coverStart, color: Color(hex: 0xe8d8ff), peak: 0.45)
+                }
+                if phase == .dissolve, let dissolveStart {
+                    FXFlash(start: dissolveStart, peak: 0.25, length: 0.35)
                 }
                 if phase == .dissolve || phase == .aura {
                     revealed.scaleEffect(stageScale)
@@ -1443,6 +1553,8 @@ struct ForgeRitual: View {
     private func begin() {
         token += 1
         let run = token
+        // the swap happens only now, with this screen covering the collection
+        store.commitForge(inputs, result: result)
         PictureCache.prefetch(result.largeImages)
         for i in 0..<inputs.count {
             after(0.2 + 0.08 * Double(i), run) { landed = i + 1 }

@@ -182,6 +182,7 @@ final class Store: ObservableObject {
     // MARK: Packs (play money)
 
     func canOpen(_ tier: PackTier) -> Bool { balance >= tier.price - 0.0001 }
+    func canOpen(_ tier: PackTier, count: Int) -> Bool { balance >= tier.price * Double(count) - 0.0001 }
 
     /// Spends play money on a pack and returns what came out of it
     func open(_ tier: PackTier, pool: PoolStore) -> PackPull? {
@@ -233,6 +234,26 @@ final class Store: ObservableObject {
         if high < 10 { high = (high * 10 + 0.0001).rounded(.down) / 10 }
         if high < low { high = low }
         return (low, high)
+    }
+
+    /// Picks the forged card but changes nothing yet, so the collection can't give it away
+    /// while the animation is still getting ready. Call commitForge once the animation covers the screen.
+    func forgeDraw(_ inputs: [PackPull], pool: PoolStore) -> PackPull? {
+        guard inputs.count >= 2, inputs.count <= Store.forgeMax else { return nil }
+        let total: Double = inputs.reduce(0) { $0 + $1.price }
+        let range = Store.forgeRange(total: total)
+        let slabChance: Double = Packs.slabTarget(price: total)
+        guard let card = pool.pick(from: range.low, to: range.high + 0.005, slabChance: slabChance) else { return nil }
+        return PackPull(card: card, tier: "Forge")
+    }
+
+    /// Swaps the inputs for the forged card (only once; calling it again does nothing)
+    func commitForge(_ inputs: [PackPull], result: PackPull) {
+        guard !pulls.contains(where: { $0.id == result.id }) else { return }
+        let used = Set(inputs.map { $0.id })
+        pulls.removeAll { used.contains($0.id) }
+        pulls.insert(result, at: 0)
+        forgeWins += 1
     }
 
     /// Swaps the chosen pulls for one random card in that value range

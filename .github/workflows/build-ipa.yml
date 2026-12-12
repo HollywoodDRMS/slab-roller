@@ -116,14 +116,27 @@ jobs:
           wait $rec || true
           shot forge-result
           xcrun simctl terminate "$udid" com.slabroller.app || true
-          # 2) a small forge with 2 cards
-          xcrun simctl io "$udid" recordVideo --codec h264 --force shots/forge2.mp4 &
+          # 2) the 3D viewer: a slab, then a raw card, tilting and flipping by themselves
+          for n in 1 2; do
+            xcrun simctl io "$udid" recordVideo --codec h264 --force shots/tilt$n.mp4 &
+            rec=$!
+            sleep 3
+            xcrun simctl launch "$udid" com.slabroller.app -startTab 2 -seedPack 11 -autoTilt $n
+            sleep 16
+            kill -INT $rec
+            wait $rec || true
+            shot tilt$n
+            xcrun simctl terminate "$udid" com.slabroller.app || true
+          done
+          # 2b) three Gold packs at once
+          xcrun simctl io "$udid" recordVideo --codec h264 --force shots/multi.mp4 &
           rec=$!
           sleep 3
-          xcrun simctl launch "$udid" com.slabroller.app -startTab 2 -autoForge 2
-          sleep 34
+          xcrun simctl launch "$udid" com.slabroller.app -startTab 0 -startPack 6 -autoOpen 1 -autoCount 3 -ciBalance 5000
+          sleep 52
           kill -INT $rec
           wait $rec || true
+          shot multi-result
           xcrun simctl terminate "$udid" com.slabroller.app || true
           # 3) slabs: eight free pulls from the Bronze, Gold and Diamond packs, to see the mix
           for n in 5 7 11; do

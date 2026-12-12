@@ -34,6 +34,11 @@ struct SlabRollerApp: App {
             .environmentObject(pool)
             .preferredColorScheme(.dark)
             .task { await pool.refresh() }
+            .onAppear {
+                // Used only by the screenshot step: lots of play money so big packs can be filmed
+                let extra: Double = UserDefaults.standard.double(forKey: "ciBalance")
+                if extra > 0 { store.balance = extra }
+            }
         }
     }
 }

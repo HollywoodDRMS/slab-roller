@@ -146,28 +146,43 @@ final class PoolStore: ObservableObject {
         return cards[i]
     }
 
-    /// The share of a pack's odds that lands on values where a graded slab exists (0 to 1)
-    func slabCoverage(for tier: PackTier) -> Double {
+    /// Splits a pack's odds into: bands that can only give a slab ("forced"),
+    /// and bands that have both slabs and raw cards ("mixed"), each as a share (0 to 1)
+    func slabSplit(for tier: PackTier) -> (forced: Double, mixed: Double) {
         let total: Double = tier.bands.reduce(0) { $0 + $1.percent }
-        guard total > 0 else { return 0 }
-        var covered: Double = 0
+        guard total > 0 else { return (0, 0) }
+        var forced: Double = 0
+        var mixed: Double = 0
         for band in tier.bands {
-            let hasSlab: Bool = cards(from: band.low, to: band.high).contains { $0.grade != nil }
-            if hasSlab { covered += band.percent }
+            let list = cards(from: band.low, to: band.high)
+            if list.isEmpty {
+                // an empty band falls back to the nearest card; count it if that one is a slab
+                if let near = randomCard(from: band.low, to: band.high), near.grade != nil { forced += band.percent }
+                continue
+            }
+            let hasSlab: Bool = list.contains { $0.grade != nil }
+            let hasRaw: Bool = list.contains { $0.grade == nil }
+            if hasSlab && hasRaw {
+                mixed += band.percent
+            } else if hasSlab {
+                forced += band.percent
+            }
         }
-        return covered / total
+        return (forced / total, mixed / total)
+    }
+
+    /// Inside a band that has both, how often to hand out a slab so the pack hits its slab odds
+    func slabChance(for tier: PackTier) -> Double {
+        let split = slabSplit(for: tier)
+        guard split.mixed > 0 else { return 0 }
+        let wanted: Double = Packs.slabTarget(price: tier.price) - split.forced
+        return min(max(wanted / split.mixed, 0), 1)
     }
 
     /// The real chance that opening this pack gives a graded slab (0 to 1)
     func slabOdds(for tier: PackTier) -> Double {
-        min(Packs.slabTarget(price: tier.price), slabCoverage(for: tier))
-    }
-
-    /// Inside a value band that has slabs, how often to hand one out so the pack reaches its slab odds
-    func slabChance(for tier: PackTier) -> Double {
-        let coverage: Double = slabCoverage(for: tier)
-        guard coverage > 0 else { return 0 }
-        return min(1, Packs.slabTarget(price: tier.price) / coverage)
+        let split = slabSplit(for: tier)
+        return split.forced + split.mixed * slabChance(for: tier)
     }
 
     /// The most valuable cards a tier can give
