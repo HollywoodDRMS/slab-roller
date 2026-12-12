@@ -75,6 +75,11 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Switch on online play (if the server is set up)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 tools/setup_online.py Sources/OnlineConfig.swift
+
       - name: Make the Xcode project
         run: xcodegen generate
 
@@ -197,8 +202,20 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: |
           cp -R shots /tmp/shots
-          # the videos are too big to push as they are: drop all but the pictures and text
-          rm -f /tmp/shots/*.mp4
+          # the videos are too big to push as they are: shrink them to 540 px wide
+          brew install ffmpeg >/dev/null 2>&1 || true
+          for f in /tmp/shots/*.mp4; do
+            [ -f "$f" ] || continue
+            small="${f%.mp4}-small.mp4"
+            if command -v ffmpeg >/dev/null; then
+              ffmpeg -v error -y -i "$f" -vf "scale=540:-2" -c:v libx264 -crf 27 -preset veryfast -an "$small" || true
+            else
+              avconvert --source "$f" --preset Preset960x540 --output "$small" --replace || true
+            fi
+            if [ -s "$small" ]; then mv "$small" "$f"; fi
+            if [ $(stat -f %z "$f") -gt 40000000 ]; then rm -f "$f"; fi
+          done
+          ls -la /tmp/shots
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git checkout --orphan screenshots

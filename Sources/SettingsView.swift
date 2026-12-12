@@ -5,10 +5,19 @@ struct SettingsView: View {
     @State private var confirmClear = false
     @State private var keyDraft = ""
     @State private var keySaved = false
+    @State private var rolling = false
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Button {
+                        rolling = true
+                    } label: {
+                        Label("Free roll & Mystery cert", systemImage: "sparkles")
+                    }
+                }
+
                 Section {
                     HStack {
                         Text("Each roll stands in for")
@@ -74,6 +83,20 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(AppBackground())
             .navigationTitle("More")
+            .fullScreenCover(isPresented: $rolling) {
+                ZStack(alignment: .topTrailing) {
+                    RollView()
+                    Button { rolling = false } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(Color.white)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(Color.white.opacity(0.15)))
+                    }
+                    .padding(.trailing, 16)
+                    .padding(.top, 6)
+                }
+            }
             .onAppear {
                 keyDraft = store.psaKey
                 keySaved = !keyDraft.isEmpty

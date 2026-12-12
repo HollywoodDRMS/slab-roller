@@ -1,0 +1,112 @@
+"""Sets up the online server (Supabase) from the GitHub build, so nobody has to click around.
+Needs one secret: SUPABASE_ACCESS_TOKEN (Supabase > Account > Access Tokens).
+It finds the first project on the account, turns on sign-in without email,
+creates the tables and their rules, and writes Sources/OnlineConfig.swift for the app.
+"""
+import json
+import os
+import sys
+import urllib.request
+
+TOKEN = os.environ.get("SUPABASE_ACCESS_TOKEN", "").strip()
+API = "https://api.supabase.com/v1"
+
+SCHEMA = """
+create table if not exists public.players (
+  id uuid primary key references auth.users on delete cascade,
+  username text unique not null check (char_length(username) between 2 and 20),
+  collection_value numeric not null default 0,
+  tycoon_net_worth numeric not null default 0,
+  packs_opened int not null default 0,
+  showcase jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.players enable row level security;
+drop policy if exists "players are public" on public.players;
+create policy "players are public" on public.players for select using (true);
+drop policy if exists "make my player" on public.players;
+create policy "make my player" on public.players for insert with check (auth.uid() = id);
+drop policy if exists "update my player" on public.players;
+create policy "update my player" on public.players for update using (auth.uid() = id);
+
+create table if not exists public.friends (
+  player_id uuid not null references public.players on delete cascade,
+  friend_id uuid not null references public.players on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (player_id, friend_id)
+);
+alter table public.friends enable row level security;
+drop policy if exists "see my friends" on public.friends;
+create policy "see my friends" on public.friends for select using (auth.uid() = player_id or auth.uid() = friend_id);
+drop policy if exists "add a friend" on public.friends;
+create policy "add a friend" on public.friends for insert with check (auth.uid() = player_id);
+drop policy if exists "remove a friend" on public.friends;
+create policy "remove a friend" on public.friends for delete using (auth.uid() = player_id);
+
+create table if not exists public.trades (
+  id uuid primary key default gen_random_uuid(),
+  from_id uuid not null references public.players on delete cascade,
+  to_id uuid not null references public.players on delete cascade,
+  offer jsonb not null default '[]'::jsonb,
+  request jsonb not null default '[]'::jsonb,
+  status text not null default 'pending',
+  settled boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.trades enable row level security;
+drop policy if exists "see my trades" on public.trades;
+create policy "see my trades" on public.trades for select using (auth.uid() = from_id or auth.uid() = to_id);
+drop policy if exists "start a trade" on public.trades;
+create policy "start a trade" on public.trades for insert with check (auth.uid() = from_id);
+drop policy if exists "answer a trade" on public.trades;
+create policy "answer a trade" on public.trades for update using (auth.uid() = from_id or auth.uid() = to_id);
+"""
+
+
+def call(method, path, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(API + path, data=data, method=method, headers={
+        "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json",
+        "User-Agent": "SlabRoller-setup/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        text = r.read().decode() or "null"
+        return json.loads(text)
+
+
+def main(out_file):
+    if not TOKEN:
+        print("No SUPABASE_ACCESS_TOKEN secret yet: online features stay off.")
+        return
+    projects = call("GET", "/projects")
+    if not projects:
+        print("The Supabase account has no project yet.")
+        return
+    ref = projects[0]["id"]
+    print("Using project", projects[0].get("name"), ref)
+    keys = call("GET", f"/projects/{ref}/api-keys")
+    anon = next((k["api_key"] for k in keys if k.get("name") == "anon"), None) \
+        or next((k["api_key"] for k in keys if k.get("type") == "publishable"), None)
+    if not anon:
+        print("Couldn't find the public key.")
+        return
+    try:
+        call("PATCH", f"/projects/{ref}/config/auth", {"external_anonymous_users_enabled": True})
+        print("Sign-in without email: on")
+    except Exception as e:
+        print("Couldn't switch on sign-in without email:", e)
+    call("POST", f"/projects/{ref}/database/query", {"query": SCHEMA})
+    print("Tables ready")
+    with open(out_file, "w", encoding="utf-8") as f:
+        f.write("// Written by the GitHub build (tools/setup_online.py).\n")
+        f.write("enum OnlineConfig {\n")
+        f.write(f'    static let url = "https://{ref}.supabase.co"\n')
+        f.write(f'    static let key = "{anon}"\n')
+        f.write("}\n")
+    print("Online features: on")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1])
+    except Exception as e:
+        print("Online setup failed, building without it:", e)

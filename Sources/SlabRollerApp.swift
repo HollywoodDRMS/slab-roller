@@ -6,6 +6,7 @@ struct SlabRollerApp: App {
     @StateObject private var pool = PoolStore()
     @StateObject private var tycoon = TycoonStore()
     @StateObject private var tycoonData = TycoonData()
+    @StateObject private var online = Online()
     /// Lets the screenshot step open a chosen tab (e.g. launch with "-startTab 1")
     @State private var tab = UserDefaults.standard.integer(forKey: "startTab")
 
@@ -23,8 +24,8 @@ struct SlabRollerApp: App {
                 TycoonView()
                     .tabItem { Label("Tycoon", systemImage: "building.columns.fill") }
                     .tag(4)
-                RollView()
-                    .tabItem { Label("Free roll", systemImage: "sparkles") }
+                SocialView()
+                    .tabItem { Label("Friends", systemImage: "person.2.fill") }
                     .tag(1)
                 // Forge lives inside Collection now (the hammer button)
                 CollectionView()
@@ -39,6 +40,7 @@ struct SlabRollerApp: App {
             .environmentObject(pool)
             .environmentObject(tycoon)
             .environmentObject(tycoonData)
+            .environmentObject(online)
             .preferredColorScheme(.dark)
             .task { await pool.refresh() }
             .onAppear {

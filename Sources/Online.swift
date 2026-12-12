@@ -1,0 +1,364 @@
+import SwiftUI
+
+// Friends, trades and the leaderboard, through a small Supabase database.
+// Sign-in is just a username: the phone gets its own hidden account the first time,
+// kept in the Keychain. Everything here is play money.
+
+// MARK: - What goes over the wire
+
+/// A card in a showcase or a trade. `kind` says which collection it belongs to.
+struct TradeItem: Codable, Hashable, Identifiable {
+    let id: UUID
+    let kind: String          // "pull" (pack pulls) or "tycoon"
+    let name: String
+    let detail: String
+    let price: Double
+    let image: String
+    /// The whole card, so the other phone can add it exactly as it was
+    let payload: String
+
+    init(pull: PackPull) {
+        id = pull.id
+        kind = "pull"
+        name = pull.name
+        detail = pull.grade.map { "\(gradeWord($0)) \($0) · \(pull.set)" } ?? pull.set
+        price = pull.price
+        image = pull.smallImages.first?.absoluteString ?? ""
+        payload = (try? JSONEncoder().encode(pull)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+
+    init(card: OwnedCard) {
+        id = card.id
+        kind = "tycoon"
+        name = card.name
+        detail = "\(card.rarity) · \(card.setName)"
+        price = card.price
+        image = card.smallImages.first?.absoluteString ?? ""
+        payload = (try? JSONEncoder().encode(card)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+
+    var imageURL: URL? { URL(string: image) }
+    var pull: PackPull? { try? JSONDecoder().decode(PackPull.self, from: Data(payload.utf8)) }
+    var tycoonCard: OwnedCard? { try? JSONDecoder().decode(OwnedCard.self, from: Data(payload.utf8)) }
+}
+
+struct Player: Codable, Identifiable, Hashable {
+    let id: UUID
+    let username: String
+    var collection_value: Double
+    var tycoon_net_worth: Double
+    var packs_opened: Int
+    var showcase: [TradeItem]
+}
+
+struct Trade: Codable, Identifiable, Hashable {
+    let id: UUID
+    let from_id: UUID
+    let to_id: UUID
+    let offer: [TradeItem]
+    let request: [TradeItem]
+    var status: String        // pending, accepted, declined, cancelled
+    var settled: Bool
+}
+
+private struct FriendRow: Codable { let player_id: UUID; let friend_id: UUID }
+
+private struct Session: Codable {
+    var access: String
+    var refresh: String
+    var user: UUID
+    var expires: Date
+}
+
+enum OnlineError: LocalizedError {
+    case off, taken, badName, server(String), missing
+    var errorDescription: String? {
+        switch self {
+        case .off: return "Online isn't set up yet."
+        case .taken: return "That username is taken."
+        case .badName: return "Use 2–20 letters, numbers or _."
+        case .server(let text): return text
+        case .missing: return "You no longer have one of those cards."
+        }
+    }
+}
+
+// MARK: - Talking to the server
+
+@MainActor
+final class Online: ObservableObject {
+    @Published private(set) var me: Player?
+    @Published private(set) var leaders: [Player] = []
+    @Published private(set) var friends: [Player] = []
+    @Published private(set) var trades: [Trade] = []
+    @Published private(set) var names: [UUID: String] = [:]
+    @Published var message = ""
+
+    var enabled: Bool { !OnlineConfig.url.isEmpty && !OnlineConfig.key.isEmpty }
+    var signedIn: Bool { session != nil && me != nil }
+
+    private var session: Session? {
+        didSet {
+            if let session, let data = try? JSONEncoder().encode(session) {
+                Keychain.save(String(data: data, encoding: .utf8) ?? "", account: "online-session")
+            }
+        }
+    }
+
+    init() {
+        if let text = Keychain.load(account: "online-session"),
+           let saved = try? JSONDecoder().decode(Session.self, from: Data(text.utf8)) {
+            session = saved
+        }
+    }
+
+    // MARK: Plumbing
+
+    private func request(_ path: String, method: String = "GET", body: Data? = nil,
+                         prefer: String? = nil, auth: Bool = true) async throws -> Data {
+        guard enabled, let url = URL(string: OnlineConfig.url + path) else { throw OnlineError.off }
+        var req = URLRequest(url: url)
+        req.httpMethod = method
+        req.httpBody = body
+        req.setValue(OnlineConfig.key, forHTTPHeaderField: "apikey")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let prefer { req.setValue(prefer, forHTTPHeaderField: "Prefer") }
+        if auth {
+            let token: String = try await freshToken()
+            req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        } else {
+            req.setValue("Bearer " + OnlineConfig.key, forHTTPHeaderField: "Authorization")
+        }
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let code: Int = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if code == 409 { throw OnlineError.taken }
+        if code >= 300 {
+            let text: String = String(data: data, encoding: .utf8) ?? "error \(code)"
+            if text.contains("duplicate key") { throw OnlineError.taken }
+            throw OnlineError.server("Server said: \(text.prefix(140))")
+        }
+        return data
+    }
+
+    private func freshToken() async throws -> String {
+        guard var s = session else { throw OnlineError.off }
+        if s.expires > Date().addingTimeInterval(60) { return s.access }
+        let body = try JSONSerialization.data(withJSONObject: ["refresh_token": s.refresh])
+        let data = try await request("/auth/v1/token?grant_type=refresh_token", method: "POST", body: body, auth: false)
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let access = json["access_token"] as? String, let refresh = json["refresh_token"] as? String else {
+            throw OnlineError.server("Couldn't renew the sign-in.")
+        }
+        let life: Double = (json["expires_in"] as? NSNumber)?.doubleValue ?? 3600
+        s.access = access
+        s.refresh = refresh
+        s.expires = Date().addingTimeInterval(life)
+        session = s
+        return access
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
+        try JSONDecoder().decode(type, from: data)
+    }
+
+    // MARK: Account
+
+    /// First time on this phone: make a hidden account, then claim the username
+    func join(username raw: String) async throws {
+        let name: String = raw.trimmingCharacters(in: .whitespaces)
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_"))
+        guard (2...20).contains(name.count), name.unicodeScalars.allSatisfy({ allowed.contains($0) }) else {
+            throw OnlineError.badName
+        }
+        if session == nil {
+            let data = try await request("/auth/v1/signup", method: "POST", body: Data("{}".utf8), auth: false)
+            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let access = json["access_token"] as? String, let refresh = json["refresh_token"] as? String,
+                  let user = json["user"] as? [String: Any], let idText = user["id"] as? String,
+                  let id = UUID(uuidString: idText) else {
+                throw OnlineError.server("Couldn't make an account.")
+            }
+            let life: Double = (json["expires_in"] as? NSNumber)?.doubleValue ?? 3600
+            session = Session(access: access, refresh: refresh, user: id, expires: Date().addingTimeInterval(life))
+        }
+        guard let user = session?.user else { throw OnlineError.off }
+        let player = Player(id: user, username: name, collection_value: 0, tycoon_net_worth: 0, packs_opened: 0, showcase: [])
+        let body = try JSONEncoder().encode(player)
+        _ = try await request("/rest/v1/players", method: "POST", body: body, prefer: "return=minimal")
+        me = player
+    }
+
+    /// Loads my player row (if this phone has joined before)
+    func loadMe() async {
+        guard enabled, let user = session?.user else { return }
+        do {
+            let data = try await request("/rest/v1/players?id=eq.\(user.uuidString)&select=*")
+            me = try decode([Player].self, data).first
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    // MARK: Sharing my stats and showcase
+
+    func sync(store: Store, tycoon: TycoonStore) async {
+        guard enabled, var mine = me else { return }
+        await settleTrades(store: store, tycoon: tycoon)
+        var items: [TradeItem] = store.pulls.map { TradeItem(pull: $0) } + tycoon.cards.map { TradeItem(card: $0) }
+        items.sort { $0.price > $1.price }
+        mine.showcase = Array(items.prefix(60))
+        mine.collection_value = ((store.pullsValue + tycoon.collectionValue) * 100).rounded() / 100
+        mine.tycoon_net_worth = (tycoon.netWorth * 100).rounded() / 100
+        mine.packs_opened = store.packsOpened + tycoon.packsOpened
+        do {
+            let body = try JSONEncoder().encode(mine)
+            _ = try await request("/rest/v1/players?id=eq.\(mine.id.uuidString)", method: "PATCH", body: body,
+                                  prefer: "return=minimal")
+            me = mine
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    // MARK: Leaderboard and friends
+
+    func loadLeaders(by column: String) async {
+        guard enabled else { return }
+        do {
+            let data = try await request("/rest/v1/players?select=*&order=\(column).desc&limit=50")
+            leaders = try decode([Player].self, data)
+            for p in leaders { names[p.id] = p.username }
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    func find(_ username: String) async -> Player? {
+        guard enabled, let q = username.trimmingCharacters(in: .whitespaces)
+            .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { return nil }
+        do {
+            let data = try await request("/rest/v1/players?username=ilike.\(q)&select=*")
+            return try decode([Player].self, data).first
+        } catch {
+            message = error.localizedDescription
+            return nil
+        }
+    }
+
+    func addFriend(_ player: Player) async {
+        guard let me, player.id != me.id else { return }
+        do {
+            let body = try JSONEncoder().encode([FriendRow(player_id: me.id, friend_id: player.id)])
+            _ = try await request("/rest/v1/friends", method: "POST", body: body,
+                                  prefer: "return=minimal,resolution=ignore-duplicates")
+            await loadFriends()
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    func loadFriends() async {
+        guard enabled, let me else { return }
+        do {
+            let data = try await request("/rest/v1/friends?select=player_id,friend_id")
+            let rows = try decode([FriendRow].self, data)
+            var ids = Set<UUID>()
+            for r in rows { ids.insert(r.player_id == me.id ? r.friend_id : r.player_id) }
+            ids.remove(me.id)
+            if ids.isEmpty { friends = []; return }
+            let list: String = ids.map { $0.uuidString }.joined(separator: ",")
+            let players = try await request("/rest/v1/players?id=in.(\(list))&select=*")
+            friends = try decode([Player].self, players).sorted { $0.username.lowercased() < $1.username.lowercased() }
+            for p in friends { names[p.id] = p.username }
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    // MARK: Trades
+
+    func loadTrades() async {
+        guard enabled, me != nil else { return }
+        do {
+            let data = try await request("/rest/v1/trades?select=*&order=created_at.desc&limit=50")
+            trades = try decode([Trade].self, data)
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    /// Sends a trade. The cards you offer leave your collection now and are held in the trade;
+    /// they come back if it is declined or cancelled.
+    func propose(to friend: Player, offer: [TradeItem], request wanted: [TradeItem],
+                 store: Store, tycoon: TycoonStore) async throws {
+        guard let me else { throw OnlineError.off }
+        for item in offer where !Online.owns(item, store: store, tycoon: tycoon) { throw OnlineError.missing }
+        struct NewTrade: Codable { let from_id: UUID; let to_id: UUID; let offer: [TradeItem]; let request: [TradeItem] }
+        let body = try JSONEncoder().encode(NewTrade(from_id: me.id, to_id: friend.id, offer: offer, request: wanted))
+        _ = try await request("/rest/v1/trades", method: "POST", body: body, prefer: "return=minimal")
+        for item in offer { Online.remove(item, store: store, tycoon: tycoon) }
+        await loadTrades()
+    }
+
+    /// The other player answers: accepting swaps the cards on this phone straight away
+    func answer(_ trade: Trade, accept: Bool, store: Store, tycoon: TycoonStore) async throws {
+        if accept {
+            for item in trade.request where !Online.owns(item, store: store, tycoon: tycoon) { throw OnlineError.missing }
+        }
+        let body = try JSONSerialization.data(withJSONObject: ["status": accept ? "accepted" : "declined"])
+        _ = try await request("/rest/v1/trades?id=eq.\(trade.id.uuidString)&status=eq.pending", method: "PATCH",
+                              body: body, prefer: "return=minimal")
+        if accept {
+            for item in trade.request { Online.remove(item, store: store, tycoon: tycoon) }
+            for item in trade.offer { Online.add(item, store: store, tycoon: tycoon) }
+        }
+        await loadTrades()
+    }
+
+    func cancel(_ trade: Trade) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["status": "cancelled"])
+        _ = try await request("/rest/v1/trades?id=eq.\(trade.id.uuidString)&status=eq.pending", method: "PATCH",
+                              body: body, prefer: "return=minimal")
+        await loadTrades()
+    }
+
+    /// On the phone that started a trade: once it's answered, collect the cards (or get yours back)
+    func settleTrades(store: Store, tycoon: TycoonStore) async {
+        guard let me else { return }
+        await loadTrades()
+        for trade in trades where trade.from_id == me.id && !trade.settled && trade.status != "pending" {
+            do {
+                let body = try JSONSerialization.data(withJSONObject: ["settled": true])
+                _ = try await request("/rest/v1/trades?id=eq.\(trade.id.uuidString)&settled=eq.false", method: "PATCH",
+                                      body: body, prefer: "return=minimal")
+                let incoming: [TradeItem] = trade.status == "accepted" ? trade.request : trade.offer
+                for item in incoming { Online.add(item, store: store, tycoon: tycoon) }
+            } catch {
+                message = error.localizedDescription
+            }
+        }
+        await loadTrades()
+    }
+
+    // MARK: Moving cards in and out of this phone's collections
+
+    static func owns(_ item: TradeItem, store: Store, tycoon: TycoonStore) -> Bool {
+        item.kind == "pull" ? store.pulls.contains { $0.id == item.id } : tycoon.cards.contains { $0.id == item.id }
+    }
+
+    static func remove(_ item: TradeItem, store: Store, tycoon: TycoonStore) {
+        if item.kind == "pull" {
+            store.pulls.removeAll { $0.id == item.id }
+        } else {
+            tycoon.cards.removeAll { $0.id == item.id }
+        }
+    }
+
+    static func add(_ item: TradeItem, store: Store, tycoon: TycoonStore) {
+        if item.kind == "pull", let pull = item.pull, !store.pulls.contains(where: { $0.id == pull.id }) {
+            store.pulls.insert(pull, at: 0)
+        } else if item.kind == "tycoon", let card = item.tycoonCard, !tycoon.cards.contains(where: { $0.id == card.id }) {
+            tycoon.cards.insert(card, at: 0)
+        }
+    }
+}

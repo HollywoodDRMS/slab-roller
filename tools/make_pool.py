@@ -119,6 +119,9 @@ def make_set(game, g, products, best):
                 sealed[kind] = {"kind": kind, "name": name, "price": price, "image": prod.get("imageUrl", "")}
     if "pack" not in sealed or len(cards) < 20:
         return None
+    lowered = g.get("name", "").lower()
+    if "miscellaneous" in lowered or "promo" in lowered or "jumbo" in lowered:
+        return None
     return {
         "id": f"{game}-{g['groupId']}",
         "game": game,
