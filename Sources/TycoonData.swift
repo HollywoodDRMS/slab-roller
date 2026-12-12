@@ -16,6 +16,19 @@ struct TycoonProduct: Codable, Hashable {
     var imageURLs: [URL] { cardImages(imageID: "", imageURL: image, large: true) }
 }
 
+/// Card pictures: TCGplayer's, but for One Piece try Bandai's own card list first
+/// (TCGplayer's big One Piece pictures carry a "SAMPLE" stamp)
+func tycoonImages(image: String, number: String, name: String, onePiece: Bool, large: Bool) -> [URL] {
+    let tcg: [URL] = cardImages(imageID: "", imageURL: image, large: large)
+    guard onePiece, !number.isEmpty else { return tcg }
+    let n = name.lowercased()
+    let alt: Bool = n.contains("parallel") || n.contains("alternate art") || n.contains("manga")
+    let code: String = number.uppercased() + (alt ? "_p1" : "")
+    var list: [URL] = []
+    if let official = URL(string: "https://en.onepiece-cardgame.com/images/cardlist/card/\(code).png") { list.append(official) }
+    return list + tcg
+}
+
 struct TycoonSetInfo: Codable, Identifiable, Hashable {
     let id: String
     let game: String      // pokemon or onepiece
@@ -44,9 +57,10 @@ struct TycoonCard: Identifiable, Hashable {
     let price: Double
     let image: String
     let kind: String
+    var onePiece: Bool = false
 
-    var smallImages: [URL] { cardImages(imageID: "", imageURL: image, large: false) }
-    var largeImages: [URL] { cardImages(imageID: "", imageURL: image, large: true) }
+    var smallImages: [URL] { tycoonImages(image: image, number: number, name: name, onePiece: onePiece, large: false) }
+    var largeImages: [URL] { tycoonImages(image: image, number: number, name: name, onePiece: onePiece, large: true) }
 }
 
 struct TycoonSet {
@@ -283,7 +297,7 @@ final class TycoonData: ObservableObject {
             let image: String = row[5] as? String ?? ""
             let kind: String = row.count > 6 ? (row[6] as? String ?? "") : ""
             cards.append(TycoonCard(id: id, name: name, number: number, rarity: rarity,
-                                    price: max(raw, 0.03), image: image, kind: kind))
+                                    price: max(raw, 0.03), image: image, kind: kind, onePiece: info.isOnePiece))
         }
         return TycoonSet(info: info, cards: cards)
     }
@@ -318,8 +332,8 @@ struct OwnedCard: Codable, Identifiable, Hashable {
         date = Date()
     }
 
-    var smallImages: [URL] { cardImages(imageID: "", imageURL: image, large: false) }
-    var largeImages: [URL] { cardImages(imageID: "", imageURL: image, large: true) }
+    var smallImages: [URL] { tycoonImages(image: image, number: number, name: name, onePiece: game == "onepiece", large: false) }
+    var largeImages: [URL] { tycoonImages(image: image, number: number, name: name, onePiece: game == "onepiece", large: true) }
 }
 
 /// One opened pack, waiting for you to keep or sell it

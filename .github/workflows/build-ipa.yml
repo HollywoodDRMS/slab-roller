@@ -203,7 +203,6 @@ jobs:
         run: |
           cp -R shots /tmp/shots
           # the videos are too big to push as they are: shrink them to 540 px wide
-          brew install ffmpeg >/dev/null 2>&1 || true
           for f in /tmp/shots/*.mp4; do
             [ -f "$f" ] || continue
             small="${f%.mp4}-small.mp4"

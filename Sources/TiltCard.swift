@@ -314,7 +314,7 @@ private struct TiltFoil: View {
             // diagonal foil lines that sparkle in a band
             LinearGradient(stops: [
                 Gradient.Stop(color: Color.clear, location: 0),
-                Gradient.Stop(color: Color.white.opacity(0.35 * strength), location: 0.5),
+                Gradient.Stop(color: Color.white.opacity(0.22 * strength), location: 0.5),
                 Gradient.Stop(color: Color.clear, location: 1),
             ], startPoint: UnitPoint(x: centre.x - 0.35, y: 0), endPoint: UnitPoint(x: centre.x + 0.35, y: 1))
             .mask(FoilLines())
