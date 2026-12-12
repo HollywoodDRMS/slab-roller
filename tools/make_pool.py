@@ -33,6 +33,31 @@ def number_of(product):
     return ""
 
 
+def field(product, name):
+    for item in product.get("extendedData") or []:
+        if item.get("name") == name:
+            return item.get("value") or ""
+    return ""
+
+
+def product_kind(name):
+    """What kind of sealed product this is, from its name (None = not one we sell in the tycoon)"""
+    n = name.lower()
+    if "case" in n or "japanese" in n or "code card" in n:
+        return None
+    if "sleeved booster" in n or "blister" in n:
+        return None
+    if "booster box" in n:
+        return "box"
+    if "elite trainer box" in n and "pokemon center" not in n:
+        return "etb"
+    if "booster bundle" in n:
+        return "bundle"
+    if n.endswith("booster pack") or n.endswith("booster pack (6 cards)"):
+        return "pack"
+    return None
+
+
 def type_of(product):
     """The card's type as TCGplayer lists it: Water, Fire, Grass, Lightning, Psychic, Supporter..."""
     for item in product.get("extendedData") or []:
@@ -73,7 +98,80 @@ def set_matches(group_name, wanted):
     return wanted.lower() in g and "japanese" not in g
 
 
+def make_set(game, g, products, best):
+    """One set's file for the tycoon: its cards (with rarity) and its sealed products"""
+    year = (g.get("publishedOn") or "")[:10]
+    cards, sealed = [], {}
+    for prod in products:
+        name = prod.get("name", "")
+        number = field(prod, "Number")
+        price = round(best.get(prod["productId"], 0), 2)
+        if number:
+            rarity = field(prod, "Rarity")
+            if not rarity or prod.get("imageCount", 1) == 0 or not prod.get("imageUrl"):
+                continue
+            kind = field(prod, "Card Type") or field(prod, "CardType")
+            colour = field(prod, "Color")
+            cards.append([prod["productId"], name, number, rarity, price, prod.get("imageUrl", ""), kind or colour])
+        else:
+            kind = product_kind(name)
+            if kind and price > 0 and (kind not in sealed or sealed[kind]["price"] > price):
+                sealed[kind] = {"kind": kind, "name": name, "price": price, "image": prod.get("imageUrl", "")}
+    if "pack" not in sealed or len(cards) < 20:
+        return None
+    return {
+        "id": f"{game}-{g['groupId']}",
+        "game": game,
+        "name": g.get("name", ""),
+        "code": g.get("abbreviation") or "",
+        "date": year,
+        "cards": cards,
+        "products": sorted(sealed.values(), key=lambda x: x["price"]),
+    }
+
+
+def write_sets(out_dir, sets):
+    import os
+    os.makedirs(os.path.join(out_dir, "sets"), exist_ok=True)
+    index = []
+    for st in sets:
+        with open(os.path.join(out_dir, "sets", st["id"] + ".json"), "w", encoding="utf-8") as f:
+            json.dump(st, f, ensure_ascii=False, separators=(",", ":"))
+        index.append({k: st[k] for k in ("id", "game", "name", "code", "date", "products")} | {"count": len(st["cards"])})
+    index.sort(key=lambda x: x["date"], reverse=True)
+    with open(os.path.join(out_dir, "sets", "index.json"), "w", encoding="utf-8") as f:
+        json.dump({"updated": time.strftime("%Y-%m-%d"), "sets": index}, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"wrote {len(index)} tycoon sets ({sum(1 for x in index if x['game'] == 'pokemon')} Pokémon, "
+          f"{sum(1 for x in index if x['game'] == 'onepiece')} One Piece)")
+
+
+def one_piece_sets():
+    """Every One Piece booster set (TCGCSV category 68)"""
+    base = "https://tcgcsv.com/tcgplayer/68"
+    found = []
+    for g in get(f"{base}/groups")["results"]:
+        try:
+            products = get(f"{base}/{g['groupId']}/products")["results"]
+            time.sleep(0.15)
+            prices = get(f"{base}/{g['groupId']}/prices")["results"]
+            time.sleep(0.15)
+        except RuntimeError:
+            continue
+        best = {}
+        for p in prices:
+            value = p.get("marketPrice") or p.get("midPrice") or 0
+            if value and value > best.get(p["productId"], 0):
+                best[p["productId"]] = float(value)
+        st = make_set("onepiece", g, products, best)
+        if st:
+            found.append(st)
+    return found
+
+
 def main(out_path):
+    import os
+    out_dir = os.path.dirname(out_path) or "."
+    tycoon_sets = []
     groups = get(f"{BASE}/groups")["results"]
     print(f"{len(groups)} sets")
     cards, failed = [], []
@@ -96,6 +194,9 @@ def main(out_path):
             if value and value > best.get(p["productId"], 0):
                 best[p["productId"]] = float(value)
 
+        st = make_set("pokemon", g, products, best)
+        if st:
+            tycoon_sets.append(st)
         year = (g.get("publishedOn") or "0")[:4]
         year = int(year) if year.isdigit() else 0
         for prod in products:
@@ -137,6 +238,12 @@ def main(out_path):
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"wrote {len(cards)} cards to {out_path} using {requests_made} requests")
+    try:
+        tycoon_sets += one_piece_sets()
+    except Exception as e:
+        print(f"One Piece failed: {e}")
+    write_sets(out_dir, tycoon_sets)
+    print(f"{requests_made} requests in total")
 
 
 if __name__ == "__main__":

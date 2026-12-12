@@ -1,0 +1,926 @@
+import SwiftUI
+
+// Screens for Tycoon mode: the shop, a set's products, ripping packs card by card,
+// the results (keep or sell each pack), and binders for every set you collect.
+
+private let tycoonGreen = Color(hex: 0x2fd27a)
+private let tycoonPanel = Color(hex: 0x141c19)
+private let tycoonLine = Color(hex: 0x24332d)
+
+/// 0 (grey) ... 5 (gold), for colours and effects
+func rarityLevel(_ c: RarityClass) -> Int {
+    switch c {
+    case .common, .uncommon, .skip: return 0
+    case .rare, .holo: return 1
+    case .double, .leader: return 2
+    case .ultra, .illustration: return 3
+    case .special, .secret, .parallel: return 4
+    case .hyper: return 5
+    }
+}
+
+// MARK: - Tycoon home
+
+struct TycoonView: View {
+    @EnvironmentObject var tycoon: TycoonStore
+    @EnvironmentObject var data: TycoonData
+    @State private var game = "pokemon"
+    @State private var era = Era.latest
+    @State private var search = ""
+    @State private var shopping: TycoonSetInfo?
+    @State private var confirmRestart = false
+
+    enum Era: String, CaseIterable, Identifiable {
+        case latest = "Latest", modern = "Modern", vintage = "Vintage"
+        var id: Self { self }
+    }
+
+    private var shown: [TycoonSetInfo] {
+        let cutLatest: String = TycoonView.dateString(monthsAgo: 18)
+        return data.sets.filter { s in
+            guard s.game == game else { return false }
+            if !search.isEmpty { return s.name.localizedCaseInsensitiveContains(search) || s.code.localizedCaseInsensitiveContains(search) }
+            switch era {
+            case .latest: return s.date >= cutLatest
+            case .modern: return s.date < cutLatest && s.date >= "2011-01-01"
+            case .vintage: return s.date < "2011-01-01"
+            }
+        }
+    }
+
+    static func dateString(monthsAgo: Int) -> String {
+        let past: Date = Calendar.current.date(byAdding: .month, value: -monthsAgo, to: Date()) ?? Date()
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: past)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    TycoonHeader()
+                    NavigationLink { TycoonBinders() } label: { bindersRow }
+                    shopControls
+                    if data.sets.isEmpty {
+                        Text(data.failed ? "Couldn't load the sets. Check your internet and pull down to retry."
+                                         : "Loading sets…")
+                            .foregroundStyle(Theme.soft)
+                            .padding(.top, 20)
+                    }
+                    LazyVStack(spacing: 10) {
+                        ForEach(shown) { s in
+                            Button { shopping = s } label: { SetRow(info: s) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    if !data.sets.isEmpty && shown.isEmpty {
+                        Text("No sets here yet.").foregroundStyle(Theme.soft)
+                    }
+                }
+                .padding(16)
+            }
+            .refreshable { await data.refresh() }
+            .background(AppBackground())
+            .navigationTitle("Tycoon")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Menu {
+                        Button("Start over with \(money(TycoonStore.startMoney, cents: false))", role: .destructive) { confirmRestart = true }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                }
+            }
+            .sheet(item: $shopping) { s in SetShop(info: s).presentationDetents([.large]) }
+            .confirmationDialog("Sell nothing, keep nothing: start the tycoon over?", isPresented: $confirmRestart, titleVisibility: .visible) {
+                Button("Start over", role: .destructive) { tycoon.restart() }
+                Button("Cancel", role: .cancel) {}
+            }
+            .task {
+                if data.sets.isEmpty { await data.refresh() }
+                // used only by the screenshot step: open the newest set's shop by itself
+                if TycoonView.auto > 0, shopping == nil {
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    if TycoonView.auto == 2 { game = "onepiece" }
+                    shopping = shown.first
+                }
+            }
+        }
+    }
+
+    /// "-autoTycoon 1" films a Pokémon pack, "-autoTycoon 2" a One Piece pack
+    static var auto: Int { UserDefaults.standard.integer(forKey: "autoTycoon") }
+
+    private var bindersRow: some View {
+        HStack {
+            Image(systemName: "books.vertical.fill").foregroundStyle(tycoonGreen)
+            Text("My binders").font(.system(size: 16, weight: .semibold))
+            Spacer()
+            Text("\(tycoon.cards.count) cards").foregroundStyle(Theme.soft)
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.soft)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14).fill(tycoonPanel))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(tycoonLine))
+        .foregroundStyle(Color.white)
+    }
+
+    private var shopControls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Shop").font(.system(size: 22, weight: .bold))
+            Picker("Game", selection: $game) {
+                Text("Pokémon").tag("pokemon")
+                Text("One Piece").tag("onepiece")
+            }
+            .pickerStyle(.segmented)
+            Picker("Era", selection: $era) {
+                ForEach(Era.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(Theme.soft)
+                TextField("Search sets", text: $search)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 10).fill(tycoonPanel))
+        }
+    }
+}
+
+/// Balance and totals, like a bank card
+struct TycoonHeader: View {
+    @EnvironmentObject var tycoon: TycoonStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("TYCOON BALANCE")
+                .font(.system(size: 11, weight: .bold))
+                .tracking(1.2)
+                .foregroundStyle(Color.white.opacity(0.6))
+            Text(money(tycoon.balance))
+                .font(.system(size: 36, weight: .heavy))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .foregroundStyle(Color.white)
+            HStack(spacing: 0) {
+                stat("Collection", money(tycoon.collectionValue))
+                stat("Net worth", money(tycoon.netWorth))
+                stat("Packs", "\(tycoon.packsOpened)")
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 18)
+                .fill(LinearGradient(colors: [Color(hex: 0x17663f), Color(hex: 0x0f3a26), Color(hex: 0x0c2219)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+        )
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(tycoonGreen.opacity(0.5), lineWidth: 1))
+        .overlay(alignment: .topTrailing) {
+            Spark().fill(Color.white.opacity(0.12)).frame(width: 70, height: 70).padding(12)
+        }
+    }
+
+    private func stat(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.system(size: 11)).foregroundStyle(Color.white.opacity(0.6))
+            Text(value).font(.system(size: 14, weight: .bold)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Color.white)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A set in the shop list: pack picture, name, release date, pack price
+struct SetRow: View {
+    let info: TycoonSetInfo
+
+    var body: some View {
+        HStack(spacing: 12) {
+            RemoteImage(urls: info.pack?.imageURLs ?? [])
+                .frame(width: 52, height: 72)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(info.name).font(.system(size: 15, weight: .semibold)).lineLimit(2)
+                Text("\(info.code.isEmpty ? "" : info.code + " · ")\(info.date) · \(info.count) cards")
+                    .font(.system(size: 12)).foregroundStyle(Theme.soft).lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            if let pack = info.pack {
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(money(pack.price)).font(.system(size: 15, weight: .bold)).foregroundStyle(tycoonGreen)
+                    Text("per pack").font(.system(size: 10)).foregroundStyle(Theme.soft)
+                }
+            }
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 14).fill(tycoonPanel))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(tycoonLine))
+        .foregroundStyle(Color.white)
+    }
+}
+
+// MARK: - A set's products
+
+struct OpenedProduct: Identifiable {
+    let id = UUID()
+    let set: TycoonSet
+    let product: TycoonProduct
+    let packs: [OpenedPack]
+}
+
+struct SetShop: View {
+    let info: TycoonSetInfo
+    @EnvironmentObject var tycoon: TycoonStore
+    @EnvironmentObject var data: TycoonData
+    @Environment(\.dismiss) private var dismiss
+    @State private var set: TycoonSet?
+    @State private var choice: TycoonProduct?
+    @State private var opened: OpenedProduct?
+    @State private var loadFailed = false
+
+    private var product: TycoonProduct? { choice ?? info.pack }
+    private var hits: [TycoonCard] {
+        Array((set?.cards ?? []).sorted { $0.price > $1.price }.prefix(8))
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                HStack {
+                    Spacer()
+                    Button("Done") { dismiss() }.font(.system(size: 17, weight: .semibold))
+                }
+                if let pack = info.pack {
+                    TiltView(width: 170, aspect: 0.62, thickness: 2, corner: 8, edge: Color(hex: 0x9aa2aa),
+                             holo: 0.5, glass: false, interactive: true) {
+                        RemoteImage(urls: pack.imageURLs).frame(width: 170, height: 170 / 0.62)
+                    } back: {
+                        RemoteImage(urls: pack.imageURLs).frame(width: 170, height: 170 / 0.62).brightness(-0.3)
+                    }
+                    .padding(.vertical, 18)
+                }
+                Text(info.name).font(.system(size: 22, weight: .bold)).multilineTextAlignment(.center)
+                Text("\(info.date) · \(info.count) cards · \(info.isOnePiece ? "12" : "10") cards a pack")
+                    .font(.system(size: 13)).foregroundStyle(Theme.soft)
+                products
+                openButton
+                if !hits.isEmpty {
+                    Text("Biggest hits").font(.system(size: 18, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(hits) { card in
+                                VStack(spacing: 4) {
+                                    RemoteImage(urls: card.smallImages).frame(width: 96, height: 134)
+                                    Text(money(card.price)).font(.system(size: 13, weight: .bold)).foregroundStyle(tycoonGreen)
+                                    Text(card.rarity).font(.system(size: 10)).foregroundStyle(Theme.soft).lineLimit(1)
+                                }
+                                .frame(width: 100)
+                            }
+                        }
+                    }
+                } else if loadFailed {
+                    Text("Couldn't load this set's cards. Check your internet.").foregroundStyle(Theme.soft)
+                } else {
+                    ProgressView().padding()
+                }
+            }
+            .padding(16)
+        }
+        .background(AppBackground())
+        .foregroundStyle(Color.white)
+        .task {
+            set = await data.load(info)
+            loadFailed = set == nil
+            if TycoonView.auto > 0, set != nil {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if let set, let pack = info.pack, let packs = tycoon.buy(pack, set: set) {
+                    opened = OpenedProduct(set: set, product: pack, packs: packs)
+                }
+            }
+        }
+        .fullScreenCover(item: $opened) { o in TycoonRip(opened: o) }
+    }
+
+    private var products: some View {
+        let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+        return LazyVGrid(columns: columns, spacing: 10) {
+            ForEach(info.products, id: \.self) { p in
+                let picked: Bool = p == product
+                Button { choice = p } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(productTitle(p.kind).uppercased())
+                                .font(.system(size: 11, weight: .bold)).tracking(0.6)
+                                .foregroundStyle(Color.white.opacity(0.7))
+                            Spacer()
+                            Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(picked ? tycoonGreen : Color.white.opacity(0.3))
+                        }
+                        Text(money(p.price)).font(.system(size: 20, weight: .bold)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                        Text("\(packsIn(p.kind, onePiece: info.isOnePiece)) pack\(packsIn(p.kind, onePiece: info.isOnePiece) == 1 ? "" : "s")")
+                            .font(.system(size: 12)).foregroundStyle(Theme.soft)
+                    }
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(picked ? tycoonGreen.opacity(0.12) : tycoonPanel))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(picked ? tycoonGreen : tycoonLine, lineWidth: picked ? 1.5 : 1))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var openButton: some View {
+        let can: Bool = product.map { tycoon.canBuy($0) } ?? false
+        let ready: Bool = set != nil
+        return Button {
+            guard let set, let product, let packs = tycoon.buy(product, set: set) else { return }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            opened = OpenedProduct(set: set, product: product, packs: packs)
+        } label: {
+            Text(can ? "Open · \(money(product?.price ?? 0))" : "Not enough tycoon money")
+                .font(.system(size: 18, weight: .bold))
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .foregroundStyle(Color.white)
+                .background(Capsule().fill(LinearGradient(colors: [Color(hex: 0x2fd27a), Color(hex: 0x17804a)],
+                                                          startPoint: .top, endPoint: .bottom)))
+                .shadow(color: tycoonGreen.opacity(0.4), radius: 12, y: 4)
+        }
+        .disabled(!can || !ready)
+        .opacity(can && ready ? 1 : 0.5)
+    }
+}
+
+// MARK: - Ripping packs card by card
+
+struct TycoonRip: View {
+    let opened: OpenedProduct
+    @EnvironmentObject var tycoon: TycoonStore
+    @Environment(\.dismiss) private var dismiss
+
+    enum Stage { case pack, cards, between, results }
+
+    @State private var stage: Stage = .pack
+    @State private var packIndex = 0
+    /// How many cards of the current pack have been flicked away
+    @State private var gone = 0
+    @State private var torn = false
+    @State private var tearStart: Date?
+    @State private var hitStart: Date?
+    @State private var packs: [OpenedPack] = []
+    @State private var viewing: OwnedCard?
+
+    private var pack: OpenedPack? { packIndex < packs.count ? packs[packIndex] : nil }
+    private var cardWidth: CGFloat { min(UIScreen.main.bounds.width * 0.62, 260) }
+    private var onePiece: Bool { opened.set.info.isOnePiece }
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            DustField(count: 50, seed: 5)
+            switch stage {
+            case .pack: packStage
+            case .cards: cardStage
+            case .between: betweenStage
+            case .results:
+                TycoonResults(packs: $packs, setName: opened.set.info.name, paid: opened.product.price,
+                              onView: { viewing = $0 }, onDone: { finish() })
+            }
+            if stage != .results { topBar }
+        }
+        .foregroundStyle(Color.white)
+        .onAppear {
+            packs = opened.packs
+            if TycoonView.auto > 0 { autoPlay() }
+        }
+        .fullScreenCover(item: $viewing) { c in TycoonCardViewer(card: c, owned: false) }
+    }
+
+    private var topBar: some View {
+        VStack {
+            HStack {
+                Text(packs.count > 1 ? "Pack \(packIndex + 1) of \(packs.count)" : opened.set.info.name)
+                    .font(.system(size: 14, weight: .semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(Capsule().fill(Color.white.opacity(0.1)))
+                Spacer()
+                Button { showResults() } label: {
+                    HStack(spacing: 4) {
+                        Text("Skip")
+                        Image(systemName: "forward.fill").font(.system(size: 11))
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .background(Capsule().fill(Color.white.opacity(0.14)))
+                }
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+
+    // The sealed pack: tap to cut it open
+    private var packStage: some View {
+        let w: CGFloat = min(UIScreen.main.bounds.width * 0.6, 250)
+        let h: CGFloat = w / 0.62
+        return ZStack {
+            if let pack = opened.set.info.pack {
+                RemoteImage(urls: pack.imageURLs)
+                    .frame(width: w, height: h)
+                    .mask(alignment: .bottom) { Rectangle().frame(height: h * 0.9) }
+                    .offset(y: torn ? 620 : 0)
+                RemoteImage(urls: pack.imageURLs)
+                    .frame(width: w, height: h)
+                    .mask(alignment: .top) { Rectangle().frame(height: h * 0.1) }
+                    .rotationEffect(.degrees(torn ? -18 : 0), anchor: .bottomLeading)
+                    .offset(x: torn ? 50 : 0, y: torn ? -200 : 0)
+                    .opacity(torn ? 0 : 1)
+            }
+            if let tearStart {
+                CutSparks(start: tearStart, width: w)
+                    .offset(y: -h / 2 + h * 0.1 - (CutSparks.lineY - CutSparks.canvas.height / 2))
+            }
+            VStack {
+                Spacer()
+                Text(torn ? "" : "Tap the pack to rip it")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.55))
+                    .padding(.bottom, 50)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { tear() }
+    }
+
+    // The cards: tap to flick the top one away and see the next
+    private var cardStage: some View {
+        let cards: [OwnedCard] = pack?.cards ?? []
+        let h: CGFloat = cardWidth / (63.0 / 88.0)
+        let top: OwnedCard? = gone < cards.count ? cards[gone] : nil
+        let level: Int = top.map { rarityLevel(RarityClass.of($0.rarity, name: $0.name, onePiece: onePiece)) } ?? 0
+        let shownValue: Double = cards.prefix(gone + 1).reduce(0) { $0 + $1.price }
+        return ZStack {
+            if let hitStart, level >= 2 {
+                RevealBack(start: hitStart, color: Rarity.color(level), rarity: level, width: cardWidth)
+            }
+            ForEach(Array(cards.enumerated()).reversed(), id: \.element.id) { i, card in
+                let depth: Int = i - gone
+                RemoteImage(urls: card.largeImages)
+                    .frame(width: cardWidth, height: h)
+                    .clipShape(RoundedRectangle(cornerRadius: cardWidth * 0.045))
+                    .shadow(color: Color.black.opacity(0.5), radius: 10, y: 6)
+                    .rotationEffect(.degrees(i < gone ? -24 : Double(min(depth, 3)) * 1.6))
+                    .offset(x: i < gone ? -UIScreen.main.bounds.width : CGFloat(min(max(depth, 0), 3)) * 5,
+                            y: i < gone ? -40 : CGFloat(min(max(depth, 0), 3)) * 4)
+                    .opacity(i < gone - 1 ? 0 : 1)
+                    .animation(.spring(response: 0.38, dampingFraction: 0.8), value: gone)
+            }
+            if let hitStart, level >= 2 {
+                RevealFront(start: hitStart, color: Rarity.color(level), rarity: level, width: cardWidth, height: h)
+                    .allowsHitTesting(false)
+            }
+            VStack {
+                Spacer()
+                if let top {
+                    Text(top.name).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                    Text("\(top.rarity) · \(money(top.price))")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(level >= 2 ? Rarity.color(level) : Theme.soft)
+                }
+                Text("\(min(gone + 1, cards.count)) / \(cards.count) · pack value \(money(shownValue))")
+                    .font(.system(size: 12)).foregroundStyle(Theme.soft).monospacedDigit()
+                    .padding(.top, 4)
+                    .padding(.bottom, 40)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { nextCard() }
+    }
+
+    private var betweenStage: some View {
+        VStack(spacing: 14) {
+            Spacer()
+            Text("Pack \(packIndex + 1) done").font(.system(size: 22, weight: .bold))
+            Text(money(pack?.value ?? 0)).font(.system(size: 34, weight: .heavy)).foregroundStyle(tycoonGreen)
+            Button { nextPack() } label: {
+                Text("Rip pack \(packIndex + 2)")
+                    .font(.system(size: 17, weight: .bold))
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(Capsule().fill(Color(hex: 0x17804a)))
+            }
+            Button("See all \(packs.count) packs") { showResults() }
+                .font(.system(size: 15, weight: .semibold))
+            Spacer()
+        }
+        .padding(.horizontal, 30)
+    }
+
+    // MARK: Steps
+
+    private func tear() {
+        guard !torn else { return }
+        tearStart = Date()
+        UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+            withAnimation(.easeIn(duration: 0.45)) { torn = true }
+            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) {
+            gone = 0
+            withAnimation(.easeOut(duration: 0.3)) { stage = .cards }
+            checkHit()
+        }
+    }
+
+    private func nextCard() {
+        let count: Int = pack?.cards.count ?? 0
+        if gone + 1 < count {
+            gone += 1
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            checkHit()
+        } else if packIndex + 1 < packs.count {
+            withAnimation { stage = .between }
+        } else {
+            showResults()
+        }
+    }
+
+    /// A big card on top: light it up
+    private func checkHit() {
+        guard let card = pack?.cards[safe: gone] else { return }
+        let level: Int = rarityLevel(RarityClass.of(card.rarity, name: card.name, onePiece: onePiece))
+        if level >= 2 {
+            hitStart = Date()
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        } else {
+            hitStart = nil
+        }
+    }
+
+    /// Screenshot step only: rip the pack and tap through every card
+    private func autoPlay() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { tear() }
+        let count: Int = opened.packs.first?.cards.count ?? 10
+        for k in 0..<count {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.2 + 1.1 * Double(k)) { nextCard() }
+        }
+    }
+
+    private func nextPack() {
+        packIndex += 1
+        torn = false
+        tearStart = nil
+        hitStart = nil
+        gone = 0
+        withAnimation { stage = .pack }
+    }
+
+    private func showResults() {
+        withAnimation(.easeInOut(duration: 0.3)) { stage = .results }
+    }
+
+    /// Leaving: anything not sold is kept, so nothing is ever lost
+    private func finish() {
+        for p in packs where !p.decided { tycoon.keep(p) }
+        dismiss()
+    }
+}
+
+extension Array {
+    subscript(safe i: Int) -> Element? { i >= 0 && i < count ? self[i] : nil }
+}
+
+// MARK: - Results: keep or sell each pack
+
+struct TycoonResults: View {
+    @Binding var packs: [OpenedPack]
+    let setName: String
+    let paid: Double
+    let onView: (OwnedCard) -> Void
+    let onDone: () -> Void
+    @EnvironmentObject var tycoon: TycoonStore
+
+    private var total: Double { packs.reduce(0) { $0 + $1.value } }
+    private var open: [OpenedPack] { packs.filter { !$0.decided } }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(setName.uppercased()).font(.system(size: 11, weight: .bold)).tracking(0.8).foregroundStyle(Theme.soft)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Pack Results").font(.system(size: 26, weight: .heavy))
+                    Spacer()
+                    let diff: Double = total - paid
+                    Text((diff >= 0 ? "+" : "−") + money(abs(diff)))
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(diff >= 0 ? tycoonGreen : Color(hex: 0xff5d5d))
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Capsule().fill((diff >= 0 ? tycoonGreen : Color(hex: 0xff5d5d)).opacity(0.15)))
+                }
+                Text("\(money(total)) pulled from \(packs.count) pack\(packs.count == 1 ? "" : "s") · paid \(money(paid))")
+                    .font(.system(size: 12)).foregroundStyle(Theme.soft)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+            ScrollView {
+                LazyVStack(spacing: 14) {
+                    ForEach($packs) { $pack in
+                        PackResultRow(pack: $pack, onView: onView)
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+            HStack(spacing: 10) {
+                Button {
+                    for i in packs.indices where !packs[i].decided {
+                        tycoon.keep(packs[i])
+                        packs[i].decided = true
+                    }
+                    onDone()
+                } label: {
+                    Text(open.isEmpty ? "Done" : "Keep all")
+                        .font(.system(size: 17, weight: .bold))
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x2b59d9)))
+                }
+                Button {
+                    for i in packs.indices where !packs[i].decided {
+                        tycoon.sell(packs[i])
+                        packs[i].decided = true
+                        packs[i].sold = true
+                    }
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                } label: {
+                    Text(open.isEmpty ? "All sorted" : "Sell all \(money(tycoon.sellValue(open.reduce(0) { $0 + $1.value })))")
+                        .font(.system(size: 17, weight: .bold))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x17804a)))
+                }
+                .disabled(open.isEmpty)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+        }
+        .foregroundStyle(Color.white)
+    }
+}
+
+private struct PackResultRow: View {
+    @Binding var pack: OpenedPack
+    let onView: (OwnedCard) -> Void
+    @EnvironmentObject var tycoon: TycoonStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Pack \(pack.number)").font(.system(size: 15, weight: .bold))
+                Text(money(pack.value)).font(.system(size: 13, weight: .semibold)).foregroundStyle(tycoonGreen)
+                Spacer()
+                if pack.decided {
+                    Text(pack.sold ? "Sold" : "Kept")
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.soft)
+                } else {
+                    Button("Keep Pack") {
+                        tycoon.keep(pack)
+                        pack.decided = true
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Capsule().fill(Color.white.opacity(0.1)))
+                    Button("Sell Pack") {
+                        tycoon.sell(pack)
+                        pack.decided = true
+                        pack.sold = true
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Capsule().fill(Color(hex: 0x17804a)))
+                }
+            }
+            .padding(.horizontal, 16)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(pack.cards.reversed()) { card in
+                        VStack(spacing: 3) {
+                            RemoteImage(urls: card.smallImages)
+                                .frame(width: 92, height: 128)
+                                .clipShape(RoundedRectangle(cornerRadius: 5))
+                            Text(money(card.price)).font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(card.price >= 5 ? Theme.gold : tycoonGreen)
+                        }
+                        .onTapGesture { onView(card) }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .opacity(pack.sold ? 0.4 : 1)
+        }
+    }
+}
+
+// MARK: - Holding one card
+
+struct TycoonCardViewer: View {
+    let card: OwnedCard
+    /// True when the card is in your binders (so it can be sold from here)
+    let owned: Bool
+    @EnvironmentObject var tycoon: TycoonStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var opened = Date()
+    @State private var sold = false
+
+    var body: some View {
+        ZStack {
+            ViewerBackdrop()
+            VStack(spacing: 0) {
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "arrow.left").font(.system(size: 16, weight: .bold))
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(Color.white.opacity(0.08)))
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 16).padding(.top, 8)
+                Spacer(minLength: 8)
+                let w: CGFloat = min(UIScreen.main.bounds.width * 0.66, 300)
+                TiltView(width: w, aspect: 63.0 / 88.0, thickness: max(2, w * 0.009), corner: w * 0.045,
+                         edge: Color(hex: 0xdedbd2), holo: foilAmount(price: card.price), entrance: opened) {
+                    RemoteImage(urls: card.largeImages).frame(width: w, height: w / (63.0 / 88.0))
+                } back: {
+                    CardBack().frame(width: w, height: w / (63.0 / 88.0))
+                }
+                Spacer(minLength: 40)
+                Text(money(card.price)).font(.system(size: 38, weight: .bold)).monospacedDigit()
+                Text(card.name).font(.system(size: 16, weight: .medium)).multilineTextAlignment(.center).lineLimit(2)
+                Text("\(card.setName) · \(card.number) · \(card.rarity)")
+                    .font(.system(size: 12)).foregroundStyle(Theme.soft).multilineTextAlignment(.center)
+                    .padding(.top, 4).padding(.horizontal, 24)
+                Spacer(minLength: 14)
+                if owned {
+                    SplitActionBar(sold: sold, sellTitle: "Sell \(money(tycoon.sellValue(card.price)))",
+                                   onSell: {
+                                       tycoon.sell(card)
+                                       sold = true
+                                       UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                   }, onKeep: { dismiss() })
+                        .padding(.horizontal, 16)
+                }
+                Text("Drag to tilt · swipe across or double-tap to flip")
+                    .font(.system(size: 12)).foregroundStyle(Color.white.opacity(0.4))
+                    .padding(.top, 10).padding(.bottom, 8)
+            }
+        }
+        .foregroundStyle(Color.white)
+    }
+}
+
+// MARK: - Binders
+
+struct TycoonBinders: View {
+    @EnvironmentObject var tycoon: TycoonStore
+    @EnvironmentObject var data: TycoonData
+
+    private struct Shelf: Identifiable {
+        let id: String
+        let name: String
+        let unique: Int
+        let total: Int
+        let value: Double
+        let top: [OwnedCard]
+    }
+
+    private var shelves: [Shelf] {
+        let grouped = Dictionary(grouping: tycoon.cards, by: { $0.setID })
+        var list: [Shelf] = []
+        for (id, cards) in grouped {
+            let info: TycoonSetInfo? = data.sets.first { $0.id == id }
+            let unique: Int = Set(cards.map { $0.cardID }).count
+            let top: [OwnedCard] = Array(cards.sorted { $0.price > $1.price }.prefix(6))
+            list.append(Shelf(id: id, name: cards.first?.setName ?? id, unique: unique,
+                              total: info?.count ?? max(unique, 1), value: cards.reduce(0) { $0 + $1.price }, top: top))
+        }
+        return list.sorted { $0.value > $1.value }
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 12) {
+                if tycoon.cards.isEmpty {
+                    Text("Nothing here yet. Rip some packs in the shop.").foregroundStyle(Theme.soft).padding(.top, 30)
+                }
+                ForEach(shelves) { shelf in
+                    NavigationLink {
+                        BinderDetail(setID: shelf.id, setName: shelf.name)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text(shelf.name).font(.system(size: 16, weight: .bold)).lineLimit(1)
+                                Spacer()
+                                Text(money(shelf.value)).font(.system(size: 15, weight: .bold)).foregroundStyle(tycoonGreen)
+                            }
+                            Text("\(shelf.unique) / \(shelf.total) collected")
+                                .font(.system(size: 12)).foregroundStyle(Theme.soft)
+                            ProgressView(value: Double(shelf.unique), total: Double(max(shelf.total, shelf.unique)))
+                                .tint(tycoonGreen)
+                            HStack(spacing: 6) {
+                                ForEach(shelf.top) { c in
+                                    RemoteImage(urls: c.smallImages).frame(width: 46, height: 64)
+                                }
+                            }
+                        }
+                        .padding(14)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(tycoonPanel))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(tycoonLine))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(16)
+        }
+        .background(AppBackground())
+        .foregroundStyle(Color.white)
+        .navigationTitle("Binders")
+    }
+}
+
+struct BinderDetail: View {
+    let setID: String
+    let setName: String
+    @EnvironmentObject var tycoon: TycoonStore
+    @EnvironmentObject var data: TycoonData
+    @State private var set: TycoonSet?
+    @State private var showMissing = false
+    @State private var viewing: OwnedCard?
+    @State private var soldNote = ""
+
+    private var owned: [Int: [OwnedCard]] {
+        Dictionary(grouping: tycoon.cards.filter { $0.setID == setID }, by: { $0.cardID })
+    }
+
+    private var list: [TycoonCard] {
+        let all: [TycoonCard] = set?.cards ?? []
+        let sorted: [TycoonCard] = all.sorted { $0.price > $1.price }
+        return showMissing ? sorted.filter { owned[$0.id] == nil } : sorted.filter { owned[$0.id] != nil }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                Picker("Show", selection: $showMissing) {
+                    Text("Owned (\(owned.count))").tag(false)
+                    Text("Missing").tag(true)
+                }
+                .pickerStyle(.segmented)
+                HStack {
+                    Button("Sell dupes") {
+                        let n: Int = tycoon.sellDuplicates(in: setID)
+                        soldNote = n == 0 ? "No duplicates to sell" : "Sold \(n) duplicate\(n == 1 ? "" : "s")"
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Capsule().fill(Color(hex: 0x17804a)))
+                    Text(soldNote).font(.system(size: 12)).foregroundStyle(Theme.soft)
+                    Spacer()
+                }
+                if set == nil { ProgressView().padding() }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 10) {
+                    ForEach(list) { card in
+                        let mine: [OwnedCard] = owned[card.id] ?? []
+                        VStack(spacing: 3) {
+                            RemoteImage(urls: card.smallImages)
+                                .frame(height: 150)
+                                .saturation(mine.isEmpty ? 0 : 1)
+                                .opacity(mine.isEmpty ? 0.45 : 1)
+                                .overlay(alignment: .topTrailing) {
+                                    if mine.count > 1 {
+                                        Text("×\(mine.count)").font(.system(size: 11, weight: .heavy))
+                                            .padding(.horizontal, 6).padding(.vertical, 2)
+                                            .background(Capsule().fill(Color.black.opacity(0.75)))
+                                    }
+                                }
+                            Text(money(card.price)).font(.system(size: 12, weight: .bold)).foregroundStyle(tycoonGreen)
+                        }
+                        .onTapGesture { if let first = mine.first { viewing = first } }
+                    }
+                }
+            }
+            .padding(16)
+        }
+        .background(AppBackground())
+        .foregroundStyle(Color.white)
+        .navigationTitle(setName)
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            if let info = data.sets.first(where: { $0.id == setID }) { set = await data.load(info) }
+        }
+        .fullScreenCover(item: $viewing) { c in TycoonCardViewer(card: c, owned: true) }
+    }
+}

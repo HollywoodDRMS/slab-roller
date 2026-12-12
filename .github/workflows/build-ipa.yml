@@ -31,6 +31,17 @@ jobs:
         continue-on-error: true
         run: python3 tools/check_images.py out/pool.json
 
+      - name: Show the tycoon sets
+        continue-on-error: true
+        run: |
+          ls out/sets | wc -l
+          python3 -c "
+          import json; d=json.load(open('out/sets/index.json'))
+          for s in d['sets'][:12] + [x for x in d['sets'] if x['game']=='onepiece'][:6]:
+              print(s['game'], s['code'], s['name'], s['date'], s['count'], [(p['kind'], p['price']) for p in s['products']])
+          "
+          du -sh out/sets
+
       - uses: actions/upload-artifact@v4
         with:
           name: pool
@@ -44,6 +55,7 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add pool.json
+          if [ -d sets ]; then git add sets; fi
           git commit -qm "Card prices $(date +%F)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pool
 
@@ -138,6 +150,18 @@ jobs:
           wait $rec || true
           shot multi-result
           xcrun simctl terminate "$udid" com.slabroller.app || true
+          # 2c) Tycoon: rip a real Pokémon pack and a real One Piece pack
+          for n in 1 2; do
+            xcrun simctl io "$udid" recordVideo --codec h264 --force shots/tycoon$n.mp4 &
+            rec=$!
+            sleep 3
+            xcrun simctl launch "$udid" com.slabroller.app -startTab 4 -autoTycoon $n
+            sleep 26
+            kill -INT $rec
+            wait $rec || true
+            shot tycoon$n-results
+            xcrun simctl terminate "$udid" com.slabroller.app || true
+          done
           # 3) slabs: eight free pulls from the Bronze, Gold and Diamond packs, to see the mix
           for n in 5 7 11; do
             xcrun simctl launch "$udid" com.slabroller.app -startTab 2 -seedPack $n -slabReport 1

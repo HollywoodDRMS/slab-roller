@@ -4,6 +4,8 @@ import SwiftUI
 struct SlabRollerApp: App {
     @StateObject private var store = Store()
     @StateObject private var pool = PoolStore()
+    @StateObject private var tycoon = TycoonStore()
+    @StateObject private var tycoonData = TycoonData()
     /// Lets the screenshot step open a chosen tab (e.g. launch with "-startTab 1")
     @State private var tab = UserDefaults.standard.integer(forKey: "startTab")
 
@@ -18,6 +20,9 @@ struct SlabRollerApp: App {
                 PacksView()
                     .tabItem { Label("Packs", systemImage: "rectangle.portrait.on.rectangle.portrait.fill") }
                     .tag(0)
+                TycoonView()
+                    .tabItem { Label("Tycoon", systemImage: "building.columns.fill") }
+                    .tag(4)
                 RollView()
                     .tabItem { Label("Free roll", systemImage: "sparkles") }
                     .tag(1)
@@ -32,6 +37,8 @@ struct SlabRollerApp: App {
             .tint(Theme.value)
             .environmentObject(store)
             .environmentObject(pool)
+            .environmentObject(tycoon)
+            .environmentObject(tycoonData)
             .preferredColorScheme(.dark)
             .task { await pool.refresh() }
             .onAppear {
