@@ -65,84 +65,121 @@ struct PackArt: View {
     var shine = true
 
     var body: some View {
-        let style = PackStyle.of(tier)
         GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            let crimp = h * 0.075
-            ZStack {
-                // foil body (a little narrower than the crimps, like a real pouch)
-                ZStack {
-                    LinearGradient(colors: style.body, startPoint: .topLeading, endPoint: .bottomTrailing)
-                    PatternLayer(pattern: style.pattern, accent: style.accent, seed: tier.id.count)
-                    // soft vertical edge shading so it reads as a pillow pouch
-                    LinearGradient(colors: [.black.opacity(0.35), .clear, .clear, .black.opacity(0.4)],
-                                   startPoint: .leading, endPoint: .trailing)
-                    if shine { SheenLayer() }
-                }
-                .clipShape(Rectangle())
-                .padding(.horizontal, w * 0.025)
-                .padding(.vertical, crimp * 0.8)
-
-                // printed artwork
-                VStack(spacing: 0) {
-                    // top tag
-                    HStack(spacing: w * 0.02) {
-                        SlabGlyph().fill(.white).frame(width: w * 0.05, height: w * 0.07)
-                        Text("GRADED")
-                            .font(.system(size: w * 0.035, weight: .heavy))
-                            .tracking(1)
-                            .foregroundStyle(.black.opacity(0.85))
-                            .padding(.horizontal, w * 0.025)
-                            .padding(.vertical, w * 0.006)
-                            .background(Capsule().fill(style.accent))
-                    }
-                    .padding(.top, crimp + h * 0.05)
-
-                    Spacer(minLength: 0)
-
-                    Text("SLAB ROLLER")
-                        .font(.system(size: w * 0.105, weight: .black))
-                        .fontWidth(.expanded)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .foregroundStyle(
-                            LinearGradient(colors: [.white, Color(white: 0.82)], startPoint: .top, endPoint: .bottom)
-                        )
-                        .shadow(color: .black.opacity(style.lightFoil ? 0.55 : 0.4), radius: w * 0.012, y: w * 0.006)
-                        .padding(.horizontal, w * 0.07)
-
-                    PackEmblem(accent: style.accent)
-                        .frame(width: w * 0.34, height: w * 0.34)
-                        .padding(.top, h * 0.035)
-
-                    Spacer(minLength: 0)
-
-                    // tier name, tier word in the accent colour
-                    let word = tier.name.replacingOccurrences(of: " Pack", with: "").uppercased()
-                    (Text(word + " ").foregroundColor(style.lightFoil ? Color(hex: 0x111111) : style.accent)
-                     + Text("PACK").foregroundColor(style.lightFoil ? Color(hex: 0x111111) : .white))
-                        .font(.system(size: w * 0.05, weight: .heavy))
-                        .tracking(2)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .padding(.horizontal, w * 0.05)
-                        .padding(.vertical, w * 0.012)
-                        .background(
-                            Capsule().fill(style.lightFoil ? Color.white.opacity(0.65) : Color.black.opacity(0.45))
-                        )
-                        .padding(.bottom, crimp + h * 0.045)
-                }
-
-                // ribbed crimps
-                VStack(spacing: 0) {
-                    CrimpStrip(accent: style.accent).frame(height: crimp)
-                    Spacer()
-                    CrimpStrip(accent: style.accent).frame(height: crimp)
-                }
-            }
-            .frame(width: w, height: h)
+            PackLayers(tier: tier, style: PackStyle.of(tier), shine: shine,
+                       w: geo.size.width, h: geo.size.height)
         }
         .aspectRatio(0.64, contentMode: .fit)
+    }
+}
+
+private struct PackLayers: View {
+    let tier: PackTier
+    let style: PackStyle
+    let shine: Bool
+    let w: CGFloat
+    let h: CGFloat
+
+    private var crimp: CGFloat { h * 0.075 }
+
+    var body: some View {
+        ZStack {
+            FoilBody(style: style, seed: tier.id.count, shine: shine)
+                .padding(.horizontal, w * 0.025)
+                .padding(.vertical, crimp * 0.8)
+            PackPrint(tier: tier, style: style, w: w, h: h, crimp: crimp)
+            VStack(spacing: 0) {
+                CrimpStrip(accent: style.accent).frame(height: crimp)
+                Spacer(minLength: 0)
+                CrimpStrip(accent: style.accent).frame(height: crimp)
+            }
+        }
+        .frame(width: w, height: h)
+    }
+}
+
+private struct FoilBody: View {
+    let style: PackStyle
+    let seed: Int
+    let shine: Bool
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: style.body, startPoint: .topLeading, endPoint: .bottomTrailing)
+            PatternLayer(pattern: style.pattern, accent: style.accent, seed: seed)
+            // soft edge shading so it reads as a pillow pouch
+            LinearGradient(colors: [Color.black.opacity(0.35), Color.clear, Color.clear, Color.black.opacity(0.4)],
+                           startPoint: .leading, endPoint: .trailing)
+            if shine { SheenLayer() }
+        }
+        .clipped()
+    }
+}
+
+private struct PackPrint: View {
+    let tier: PackTier
+    let style: PackStyle
+    let w: CGFloat
+    let h: CGFloat
+    let crimp: CGFloat
+
+    private var tierWord: String { tier.name.replacingOccurrences(of: " Pack", with: "").uppercased() }
+    private var labelInk: Color { style.lightFoil ? Color(hex: 0x111111) : Color.white }
+    private var wordInk: Color { style.lightFoil ? Color(hex: 0x111111) : style.accent }
+    private var labelBack: Color { style.lightFoil ? Color.white.opacity(0.65) : Color.black.opacity(0.45) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topTag
+                .padding(.top, crimp + h * 0.05)
+            Spacer(minLength: 0)
+            wordmark
+            PackEmblem(accent: style.accent)
+                .frame(width: w * 0.34, height: w * 0.34)
+                .padding(.top, h * 0.035)
+            Spacer(minLength: 0)
+            tierLabel
+                .padding(.bottom, crimp + h * 0.045)
+        }
+    }
+
+    private var topTag: some View {
+        HStack(spacing: w * 0.02) {
+            SlabGlyph().fill(Color.white).frame(width: w * 0.05, height: w * 0.07)
+            Text("GRADED")
+                .font(.system(size: w * 0.035, weight: .heavy))
+                .tracking(1)
+                .foregroundColor(Color.black.opacity(0.85))
+                .padding(.horizontal, w * 0.025)
+                .padding(.vertical, w * 0.006)
+                .background(Capsule().fill(style.accent))
+        }
+    }
+
+    private var wordmark: some View {
+        let ink = LinearGradient(colors: [Color.white, Color(white: 0.82)], startPoint: .top, endPoint: .bottom)
+        let shadowAlpha: Double = style.lightFoil ? 0.55 : 0.4
+        return Text("SLAB ROLLER")
+            .font(.system(size: w * 0.105, weight: .black))
+            .fontWidth(.expanded)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .foregroundStyle(ink)
+            .shadow(color: Color.black.opacity(shadowAlpha), radius: w * 0.012, x: 0, y: w * 0.006)
+            .padding(.horizontal, w * 0.07)
+    }
+
+    private var tierLabel: some View {
+        let word = Text(tierWord + " ").foregroundColor(wordInk)
+        let pack = Text("PACK").foregroundColor(labelInk)
+        return (word + pack)
+            .font(.system(size: w * 0.05, weight: .heavy))
+            .tracking(2)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, w * 0.05)
+            .padding(.vertical, w * 0.012)
+            .background(Capsule().fill(labelBack))
     }
 }
 
@@ -322,15 +359,11 @@ struct PackCarousel: View {
             let spacing = packWidth * 0.82
             ZStack {
                 ForEach(max(0, index - 2)...min(Packs.tiers.count - 1, index + 2), id: \.self) { i in
-                    let pos = CGFloat(i - index) + drag / spacing
-                    let tier = Packs.tiers[i]
-                    PackArt(tier: tier, shine: i == index)
-                        .frame(width: packWidth)
-                        .shadow(color: PackStyle.of(tier).accent.opacity(i == index ? 0.45 : 0), radius: 26, y: 12)
-                        .scaleEffect(1 - min(abs(pos), 1.5) * 0.24)
-                        .offset(x: pos * spacing)
-                        .opacity(abs(pos) > 1.7 ? 0 : 1 - Double(min(abs(pos), 1)) * 0.3)
-                        .zIndex(-Double(abs(pos)))
+                    CarouselPack(tier: Packs.tiers[i],
+                                 position: CGFloat(i - index) + drag / spacing,
+                                 isCurrent: i == index,
+                                 width: packWidth,
+                                 spacing: spacing)
                         .onTapGesture {
                             withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { index = i }
                         }
@@ -351,6 +384,30 @@ struct PackCarousel: View {
                     }
             )
         }
+    }
+}
+
+/// One pack in the carousel, shrunk and dimmed the further it is from the middle
+private struct CarouselPack: View {
+    let tier: PackTier
+    let position: CGFloat
+    let isCurrent: Bool
+    let width: CGFloat
+    let spacing: CGFloat
+
+    private var distance: CGFloat { abs(position) }
+    private var scale: CGFloat { 1 - min(distance, 1.5) * 0.24 }
+    private var fade: Double { distance > 1.7 ? 0 : 1 - Double(min(distance, 1)) * 0.3 }
+    private var glow: Color { PackStyle.of(tier).accent.opacity(isCurrent ? 0.45 : 0) }
+
+    var body: some View {
+        PackArt(tier: tier, shine: isCurrent)
+            .frame(width: width)
+            .shadow(color: glow, radius: 26, x: 0, y: 12)
+            .scaleEffect(scale)
+            .offset(x: position * spacing)
+            .opacity(fade)
+            .zIndex(-Double(distance))
     }
 }
 
