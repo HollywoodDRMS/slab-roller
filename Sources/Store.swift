@@ -219,7 +219,7 @@ final class Store: ObservableObject {
 
     /// What the forged card will be worth: the total, give or take 10%.
     /// Under $10 the ends are rounded inward to the nearest 10 cents.
-    static func forgeRange(total: Double) -> (low: Double, high: Double) {
+    nonisolated static func forgeRange(total: Double) -> (low: Double, high: Double) {
         if total <= 0 { return (0, 0) }
         var low: Double = (total * 0.9 * 100).rounded() / 100
         var high: Double = (total * 1.1 * 100).rounded() / 100
