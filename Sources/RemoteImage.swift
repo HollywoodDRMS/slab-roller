@@ -19,7 +19,9 @@ enum PictureCache {
                 if let (data, response) = try? await URLSession.shared.data(for: request),
                    (response as? HTTPURLResponse)?.statusCode == 200,
                    let picture = UIImage(data: data) {
-                    memory.setObject(picture, forKey: url as NSURL)
+                    // decode it now, off the main thread, so showing it later doesn't stutter
+                    let ready = await picture.byPreparingForDisplay() ?? picture
+                    memory.setObject(ready, forKey: url as NSURL)
                     return
                 }
             }
@@ -66,8 +68,9 @@ struct RemoteImage<Placeholder: View>: View {
                 if let (data, response) = try? await URLSession.shared.data(for: request),
                    (response as? HTTPURLResponse)?.statusCode == 200,
                    let picture = UIImage(data: data) {
-                    PictureCache.memory.setObject(picture, forKey: url as NSURL)
-                    image = picture
+                    let ready = await picture.byPreparingForDisplay() ?? picture
+                    PictureCache.memory.setObject(ready, forKey: url as NSURL)
+                    image = ready
                     return
                 }
                 if attempt == 0 { try? await Task.sleep(nanoseconds: 500_000_000) }
