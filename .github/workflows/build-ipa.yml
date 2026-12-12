@@ -105,14 +105,16 @@ jobs:
           xcrun simctl install "$udid" build-sim/Build/Products/Debug-iphonesimulator/SlabRoller.app
           mkdir -p shots
           shot() { xcrun simctl io "$udid" screenshot "shots/$1.png"; }
-          xcrun simctl launch "$udid" com.slabroller.app -startTab 0 -startPack 6
-          sleep 14; shot 1-packs
-          xcrun simctl terminate "$udid" com.slabroller.app
+          # Screenshots are too slow here to catch each step, so record the whole rip as a video
+          xcrun simctl io "$udid" recordVideo --codec h264 --force shots/rip.mp4 &
+          rec=$!
+          sleep 3
           xcrun simctl launch "$udid" com.slabroller.app -startTab 0 -autoOpen 1
-          sleep 8; shot 2-choose
-          sleep 5.5; shot 3-spin
-          sleep 5; shot 4-reveal
-          sleep 7; shot 5-result
+          sleep 38
+          kill -INT $rec
+          wait $rec || true
+          shot result
+          ls -la shots
 
       - name: Save screenshots to the screenshots branch
         continue-on-error: true
@@ -123,8 +125,8 @@ jobs:
           git config user.email "github-actions@users.noreply.github.com"
           git checkout --orphan screenshots
           git rm -rf --quiet . || true
-          cp /tmp/shots/*.png .
-          git add *.png
+          cp /tmp/shots/* .
+          git add -- $(ls *.png *.mp4 2>/dev/null)
           git commit -m "Screenshots from build ${{ github.run_number }}"
           git push -f origin screenshots
 
