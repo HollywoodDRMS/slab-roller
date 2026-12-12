@@ -183,11 +183,22 @@ jobs:
           wait $rec || true
           ls -la shots
 
+      - name: Upload the recordings
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots
+          retention-days: 3
+
       - name: Save screenshots to the screenshots branch
         continue-on-error: true
         if: github.ref == 'refs/heads/main'
         run: |
           cp -R shots /tmp/shots
+          # the videos are too big to push as they are: drop all but the pictures and text
+          rm -f /tmp/shots/*.mp4
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git checkout --orphan screenshots
