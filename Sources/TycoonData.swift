@@ -365,7 +365,6 @@ struct OpenedPack: Identifiable {
     var value: Double { cards.reduce(0) { $0 + $1.price } }
 }
 
-@MainActor
 /// Counters used for achievements
 struct TycoonStats: Codable {
     var boxes = 0
@@ -391,6 +390,7 @@ struct SealedItem: Codable, Identifiable, Hashable {
     var imageURLs: [URL] { cardImages(imageID: "", imageURL: image, large: true) }
 }
 
+@MainActor
 final class TycoonStore: ObservableObject {
     static let startMoney: Double = 250
     static let sellRate: Double = 0.9
