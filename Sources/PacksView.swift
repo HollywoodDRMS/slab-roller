@@ -56,12 +56,15 @@ struct RawCardView: View {
 
     var body: some View {
         RemoteImage(urls: compact ? pull.smallImages : pull.largeImages)
+            .aspectRatio(63.0 / 88.0, contentMode: .fit)
+            .overlay {
+                if !compact { HoloOverlay(spec: HoloSpec(pull: pull)) }
+            }
             .clipShape(RoundedRectangle(cornerRadius: compact ? 5 : 14, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: compact ? 5 : 14, style: .continuous)
                     .stroke(Color.white.opacity(0.12), lineWidth: 1)
             )
-            .aspectRatio(63.0 / 88.0, contentMode: .fit)
     }
 }
 

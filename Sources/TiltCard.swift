@@ -246,7 +246,7 @@ private struct TiltBody<Front: View, Back: View>: View {
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         ZStack {
             if showFront {
-                front()
+                front().environment(\.tiltPose, pose)
             } else {
                 back().scaleEffect(x: -1, y: 1)
             }
@@ -410,17 +410,18 @@ struct PullTilt: View {
     var body: some View {
         if pull.grade == nil {
             TiltView(width: width, aspect: 63.0 / 88.0, thickness: max(2, width * 0.009),
-                     corner: width * 0.045, edge: Color(hex: 0xdedbd2), holo: foilAmount(price: pull.price),
+                     corner: width * 0.045, edge: Color(hex: 0xdedbd2), holo: 0,
                      glass: false, interactive: interactive, idle: idle, shadow: shadow, entrance: entrance, demo: demo) {
                 RemoteImage(urls: pull.largeImages)
                     .frame(width: width, height: width / (63.0 / 88.0))
+                    .overlay(HoloOverlay(spec: HoloSpec(pull: pull)))
             } back: {
                 CardBack()
                     .frame(width: width, height: width / (63.0 / 88.0))
             }
         } else {
             TiltView(width: width, aspect: SlabCase.aspect, thickness: width * 0.04,
-                     corner: width * 0.045, edge: Color(hex: 0xaeb6bf), holo: foilAmount(price: pull.price) * 0.7,
+                     corner: width * 0.045, edge: Color(hex: 0xaeb6bf), holo: 0,
                      glass: true, interactive: interactive, idle: idle, shadow: shadow, entrance: entrance, demo: demo) {
                 SlabCase(pull: pull)
                     .frame(width: width, height: width / SlabCase.aspect)
@@ -451,6 +452,7 @@ struct SlabFacts {
     let cert: String
     let small: [URL]
     let large: [URL]
+    var holo: HoloSpec? = nil
 
     init(pull: PackPull) {
         name = pull.name
@@ -461,10 +463,12 @@ struct SlabFacts {
         cert = certNumber(for: pull.id)
         small = pull.smallImages
         large = pull.largeImages
+        holo = HoloSpec(pull: pull)
     }
 
     init(name: String, setLine: String, note: String, number: String, grade: Int, cert: String,
-         small: [URL], large: [URL]) {
+         small: [URL], large: [URL], holo: HoloSpec? = nil) {
+        self.holo = holo
         self.name = name
         self.setLine = setLine
         self.note = note
@@ -496,6 +500,10 @@ struct SlabCase: View {
                         .frame(height: h * 0.15)
                     SlabWindow(w: w) {
                         RemoteImage(urls: w < 160 ? facts.small : facts.large)
+                            .aspectRatio(63.0 / 88.0, contentMode: .fit)
+                            .overlay {
+                                if let holo = facts.holo, w >= 160 { HoloOverlay(spec: holo) }
+                            }
                     }
                 }
                 .padding(.horizontal, w * 0.06)

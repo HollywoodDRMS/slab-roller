@@ -347,7 +347,7 @@ struct OwnedCard: Codable, Identifiable, Hashable {
         let maker: String = game == "onepiece" ? "ONE PIECE" : "POKEMON"
         return SlabFacts(name: name, setLine: "\(year) \(maker) \(setName.uppercased())", note: rarity,
                          number: number, grade: grade ?? 0, cert: cert ?? certNumber(for: id),
-                         small: smallImages, large: largeImages)
+                         small: smallImages, large: largeImages, holo: HoloSpec(card: self))
     }
 
     var smallImages: [URL] { tycoonImages(image: image, number: number, name: name, onePiece: game == "onepiece", large: false) }

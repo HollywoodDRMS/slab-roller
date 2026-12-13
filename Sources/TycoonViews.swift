@@ -505,6 +505,9 @@ struct TycoonRip: View {
                 let depth: Int = i - gone
                 RemoteImage(urls: card.largeImages)
                     .frame(width: cardWidth, height: h)
+                    .overlay {
+                        if i == gone { HoloOverlay(spec: HoloSpec(card: card), sweep: true) }
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: cardWidth * 0.045))
                     .shadow(color: Color.black.opacity(0.5), radius: 10, y: 6)
                     .rotationEffect(.degrees(i < gone ? -24 : Double(min(depth, 3)) * 1.6))
@@ -797,8 +800,9 @@ struct TycoonCardViewer: View {
                     }
                 } else {
                     TiltView(width: w, aspect: 63.0 / 88.0, thickness: max(2, w * 0.009), corner: w * 0.045,
-                             edge: Color(hex: 0xdedbd2), holo: foilAmount(price: card.price), entrance: opened) {
+                             edge: Color(hex: 0xdedbd2), holo: 0, entrance: opened) {
                         RemoteImage(urls: card.largeImages).frame(width: w, height: w / (63.0 / 88.0))
+                            .overlay(HoloOverlay(spec: HoloSpec(card: card)))
                     } back: {
                         CardBack().frame(width: w, height: w / (63.0 / 88.0))
                     }

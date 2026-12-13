@@ -540,6 +540,7 @@ private struct RevealStack: View {
                 .opacity(revealed ? 1 : 0)
             PullSlabView(pull: pull)
                 .frame(width: width, height: height)
+                .environment(\.holoSweep, true)
                 .shadow(color: color.opacity(0.55), radius: 30)
             if !revealed {
                 DissolvingCover(start: start, color: color, width: width, aspect: width / height)

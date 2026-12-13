@@ -12,6 +12,7 @@ struct PoolCard: Identifiable, Hashable {
     let grade: Int?       // only for the PriceCharting slab entries
     var imageURL: String? = nil   // TCGplayer picture, when the card came from the TCGplayer list
     var element: String? = nil    // card type (Water, Fire...), used for the forge reveal effect
+    var rarity: String? = nil     // TCGplayer rarity, used for the holo foil
 
     var number: String { imageURL == nil ? String(imageID.split(separator: "-").last ?? "") : "" }
     var smallImages: [URL] { cardImages(imageID: imageID, imageURL: imageURL, large: false) }
@@ -88,8 +89,9 @@ final class PoolStore: ObservableObject {
             guard price > 0 else { continue }
             let image = row.count > 5 ? row[5] as? String : nil
             let element = row.count > 6 ? row[6] as? String : nil
+            let rarity = row.count > 7 ? row[7] as? String : nil
             list.append(PoolCard(id: id, imageID: id, name: name, set: set, year: year, price: price,
-                                 grade: nil, imageURL: image, element: element))
+                                 grade: nil, imageURL: image, element: element, rarity: rarity))
         }
         // Add our 28 PriceCharting slabs at grades 7–10, so big packs have big hits
         for card in Catalog.cards {
@@ -294,6 +296,7 @@ struct PackPull: Identifiable, Codable, Hashable {
     let date: Date
     var imageURL: String? = nil
     var element: String? = nil
+    var rarity: String? = nil
 
     var number: String { imageURL == nil ? String(imageID.split(separator: "-").last ?? "") : "" }
     var largeImages: [URL] { cardImages(imageID: imageID, imageURL: imageURL, large: true) }
@@ -312,5 +315,6 @@ struct PackPull: Identifiable, Codable, Hashable {
         date = Date()
         imageURL = card.imageURL
         element = card.element
+        rarity = card.rarity
     }
 }

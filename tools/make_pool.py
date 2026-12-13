@@ -224,6 +224,7 @@ def main(out_path):
                 round(price, 2),
                 prod.get("imageUrl", ""),
                 type_of(prod),
+                field(prod, "Rarity"),
             ])
     if failed:
         print(f"skipped {len(failed)} sets: {', '.join(failed[:20])}")
