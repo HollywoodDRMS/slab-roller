@@ -313,10 +313,16 @@ struct OwnedCard: Codable, Identifiable, Hashable {
     let name: String
     let number: String
     let rarity: String
-    let price: Double
+    var price: Double
     let image: String
     let game: String
     let date: Date
+    /// The set's release date (yyyy-mm-dd), used for grading odds
+    var setDate: String? = nil
+    /// Set once the card comes back from grading
+    var grade: Int? = nil
+    var cert: String? = nil
+    var rawPrice: Double? = nil
 
     init(card: TycoonCard, set: TycoonSetInfo) {
         id = UUID()
@@ -330,6 +336,18 @@ struct OwnedCard: Codable, Identifiable, Hashable {
         image = card.image
         game = set.game
         date = Date()
+        setDate = set.date
+    }
+
+    var isSlab: Bool { grade != nil }
+
+    /// What its slab label shows
+    var slabFacts: SlabFacts {
+        let year: String = String((setDate ?? "").prefix(4))
+        let maker: String = game == "onepiece" ? "ONE PIECE" : "POKEMON"
+        return SlabFacts(name: name, setLine: "\(year) \(maker) \(setName.uppercased())", note: rarity,
+                         number: number, grade: grade ?? 0, cert: cert ?? certNumber(for: id),
+                         small: smallImages, large: largeImages)
     }
 
     var smallImages: [URL] { tycoonImages(image: image, number: number, name: name, onePiece: game == "onepiece", large: false) }
@@ -358,6 +376,8 @@ final class TycoonStore: ObservableObject {
     @Published var spent: Double = 0 { didSet { save() } }
     @Published var earned: Double = 0 { didSet { save() } }
     @Published var restarts = 0 { didSet { save() } }
+    /// Cards away at the grader (and finished ones waiting to be revealed)
+    @Published var grading: [GradingJob] = [] { didSet { save() } }
 
     private var loading = true
 
@@ -368,6 +388,7 @@ final class TycoonStore: ObservableObject {
         var spent: Double
         var earned: Double
         var restarts: Int
+        var grading: [GradingJob]?
     }
 
     private var file: URL {
@@ -382,6 +403,7 @@ final class TycoonStore: ObservableObject {
             spent = saved.spent
             earned = saved.earned
             restarts = saved.restarts
+            grading = saved.grading ?? []
         }
         loading = false
     }
@@ -389,7 +411,7 @@ final class TycoonStore: ObservableObject {
     private func save() {
         guard !loading else { return }
         let saved = Saved(balance: balance, cards: cards, packsOpened: packsOpened, spent: spent,
-                          earned: earned, restarts: restarts)
+                          earned: earned, restarts: restarts, grading: grading)
         if let data = try? JSONEncoder().encode(saved) { try? data.write(to: file, options: .atomic) }
     }
 
@@ -449,6 +471,7 @@ final class TycoonStore: ObservableObject {
 
     func restart() {
         cards = []
+        grading = []
         balance = TycoonStore.startMoney
         packsOpened = 0
         spent = 0

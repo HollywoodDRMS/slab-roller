@@ -175,6 +175,16 @@ jobs:
             shot tycoon$n-results
             xcrun simctl terminate "$udid" com.slabroller.app || true
           done
+          # 2d) Grading: send a card off, wait for it, turn the slab over
+          xcrun simctl io "$udid" recordVideo --codec h264 --force shots/grading.mp4 &
+          rec=$!
+          sleep 3
+          xcrun simctl launch "$udid" com.slabroller.app -startTab 4 -autoGrade 1
+          sleep 40
+          kill -INT $rec
+          wait $rec || true
+          shot grading-result
+          xcrun simctl terminate "$udid" com.slabroller.app || true
           # 3) slabs: eight free pulls from the Bronze, Gold and Diamond packs, to see the mix
           for n in 5 7 11; do
             xcrun simctl launch "$udid" com.slabroller.app -startTab 2 -seedPack $n -slabReport 1

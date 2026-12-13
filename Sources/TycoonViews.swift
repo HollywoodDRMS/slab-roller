@@ -29,6 +29,8 @@ struct TycoonView: View {
     @State private var search = ""
     @State private var shopping: TycoonSetInfo?
     @State private var confirmRestart = false
+    @State private var revealing: GradingJob?
+    @State private var autoCard: OwnedCard?
 
     enum Era: String, CaseIterable, Identifiable {
         case latest = "Latest", modern = "Modern", vintage = "Vintage"
@@ -60,7 +62,9 @@ struct TycoonView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     TycoonHeader()
+                    GradingPanel(revealing: $revealing)
                     NavigationLink { TycoonBinders() } label: { bindersRow }
+                    NavigationLink { TycoonSlabs() } label: { slabsRow }
                     shopControls
                     if data.sets.isEmpty {
                         Text(data.failed ? "Couldn't load the sets. Check your internet and pull down to retry."
@@ -91,12 +95,27 @@ struct TycoonView: View {
                 }
             }
             .sheet(item: $shopping) { s in SetShop(info: s).presentationDetents([.large]) }
+            .fullScreenCover(item: $revealing) { job in GradeReveal(job: job) }
+            .fullScreenCover(item: $autoCard) { c in TycoonCardViewer(card: c, owned: true) }
             .confirmationDialog("Sell nothing, keep nothing: start the tycoon over?", isPresented: $confirmRestart, titleVisibility: .visible) {
                 Button("Start over", role: .destructive) { tycoon.restart() }
                 Button("Cancel", role: .cancel) {}
             }
             .task {
                 if data.sets.isEmpty { await data.refresh() }
+                // used only by the screenshot step: grade the best card of the newest set
+                if TycoonStore.quickGrading, let first = data.sets.first(where: { $0.game == "pokemon" }),
+                   let set = await data.load(first) {
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    let best: [TycoonCard] = Array(set.cards.sorted { $0.price > $1.price }.prefix(3))
+                    for c in best { tycoon.cards.insert(OwnedCard(card: c, set: first), at: 0) }
+                    autoCard = tycoon.cards.first
+                    // after it is sent, wait for it to come back, then turn it over
+                    try? await Task.sleep(nanoseconds: 14_000_000_000)
+                    autoCard = nil
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    revealing = tycoon.grading.first
+                }
                 // used only by the screenshot step: open the newest set's shop by itself
                 if TycoonView.auto > 0, shopping == nil {
                     try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -116,6 +135,20 @@ struct TycoonView: View {
             Text("My binders").font(.system(size: 16, weight: .semibold))
             Spacer()
             Text("\(tycoon.cards.count) cards").foregroundStyle(Theme.soft)
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.soft)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14).fill(tycoonPanel))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(tycoonLine))
+        .foregroundStyle(Color.white)
+    }
+
+    private var slabsRow: some View {
+        HStack {
+            Image(systemName: "seal.fill").foregroundStyle(Theme.gold)
+            Text("My slabs").font(.system(size: 16, weight: .semibold))
+            Spacer()
+            Text("\(tycoon.slabs.count) slabs").foregroundStyle(Theme.soft)
             Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.soft)
         }
         .padding(14)
@@ -735,6 +768,8 @@ struct TycoonCardViewer: View {
     @Environment(\.dismiss) private var dismiss
     @State private var opened = Date()
     @State private var sold = false
+    @State private var grading = false
+    @State private var sentOff = false
 
     var body: some View {
         ZStack {
@@ -751,19 +786,42 @@ struct TycoonCardViewer: View {
                 .padding(.horizontal, 16).padding(.top, 8)
                 Spacer(minLength: 8)
                 let w: CGFloat = min(UIScreen.main.bounds.width * 0.66, 300)
-                TiltView(width: w, aspect: 63.0 / 88.0, thickness: max(2, w * 0.009), corner: w * 0.045,
-                         edge: Color(hex: 0xdedbd2), holo: foilAmount(price: card.price), entrance: opened) {
-                    RemoteImage(urls: card.largeImages).frame(width: w, height: w / (63.0 / 88.0))
-                } back: {
-                    CardBack().frame(width: w, height: w / (63.0 / 88.0))
+                if card.isSlab {
+                    let sw: CGFloat = w * 0.92
+                    TiltView(width: sw, aspect: SlabCase.aspect, thickness: sw * 0.04, corner: sw * 0.045,
+                             edge: Color(hex: 0xaeb6bf), holo: foilAmount(price: card.price) * 0.7, glass: true,
+                             entrance: opened) {
+                        SlabCase(facts: card.slabFacts).frame(width: sw, height: sw / SlabCase.aspect)
+                    } back: {
+                        PlainSlabBack(cert: card.cert ?? "").frame(width: sw, height: sw / SlabCase.aspect)
+                    }
+                } else {
+                    TiltView(width: w, aspect: 63.0 / 88.0, thickness: max(2, w * 0.009), corner: w * 0.045,
+                             edge: Color(hex: 0xdedbd2), holo: foilAmount(price: card.price), entrance: opened) {
+                        RemoteImage(urls: card.largeImages).frame(width: w, height: w / (63.0 / 88.0))
+                    } back: {
+                        CardBack().frame(width: w, height: w / (63.0 / 88.0))
+                    }
                 }
                 Spacer(minLength: 40)
                 Text(money(card.price)).font(.system(size: 38, weight: .bold)).monospacedDigit()
-                Text(card.name).font(.system(size: 16, weight: .medium)).multilineTextAlignment(.center).lineLimit(2)
+                Text(card.name + (card.grade.map { " · \(gradeName($0)) \($0)" } ?? ""))
+                    .font(.system(size: 16, weight: .medium)).multilineTextAlignment(.center).lineLimit(2)
                 Text("\(card.setName) · \(card.number) · \(card.rarity)")
                     .font(.system(size: 12)).foregroundStyle(Theme.soft).multilineTextAlignment(.center)
                     .padding(.top, 4).padding(.horizontal, 24)
                 Spacer(minLength: 14)
+                if owned && !card.isSlab && !sold {
+                    Button { grading = true } label: {
+                        Label("Grade this card", systemImage: "seal.fill")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(Theme.gold)
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .background(Capsule().stroke(Theme.gold.opacity(0.8), lineWidth: 1.5))
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 10)
+                }
                 if owned {
                     SplitActionBar(sold: sold, sellTitle: "Sell \(money(tycoon.sellValue(card.price)))",
                                    onSell: {
@@ -779,6 +837,18 @@ struct TycoonCardViewer: View {
             }
         }
         .foregroundStyle(Color.white)
+        .sheet(isPresented: $grading, onDismiss: { if sentOff { dismiss() } }) {
+            GradeSheet(card: card, onSent: { sentOff = true })
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
+        .task {
+            // screenshot step only: open the grading sheet by itself
+            if TycoonStore.quickGrading && owned && !card.isSlab {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                grading = true
+            }
+        }
     }
 }
 

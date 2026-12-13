@@ -48,6 +48,12 @@ struct TiltView<Front: View, Back: View>: View {
     var entrance: Date? = nil
     /// Used only by the screenshot step: tilts and flips by itself
     var demo: Bool = false
+    /// Starts showing the back (for turning a slab over to see its grade)
+    var startFlipped: Bool = false
+    /// Change this number to flip the card from outside
+    var flipSignal: Int = 0
+    /// Told which side faces you after every flip (true = front)
+    var onFace: ((Bool) -> Void)? = nil
     @ViewBuilder let front: () -> Front
     @ViewBuilder let back: () -> Back
 
@@ -78,7 +84,16 @@ struct TiltView<Front: View, Back: View>: View {
         .onTapGesture(count: 2) {
             if interactive { flip(by: 180) }
         }
+        .onAppear {
+            if startFlipped && baseYaw == 0 {
+                baseYaw = 180
+                fromYaw = 180
+            }
+        }
+        .onChange(of: flipSignal) { _ in flip(by: 180) }
     }
+
+    private var frontShowing: Bool { Int((baseYaw / 180).rounded()) % 2 == 0 }
 
     // MARK: Pose
 
@@ -146,6 +161,7 @@ struct TiltView<Front: View, Back: View>: View {
                 velYaw = vYaw
                 velPitch = vPitch
                 baseYaw = target
+                if turns != 0 { onFace?(frontShowing) }
                 releaseAt = Date()
                 dragging = false
             }
@@ -158,6 +174,7 @@ struct TiltView<Front: View, Back: View>: View {
         velYaw = 0
         velPitch = 0
         baseYaw += amount
+        onFace?(frontShowing)
         releaseAt = Date()
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
     }
@@ -424,9 +441,47 @@ func certNumber(for id: UUID) -> String {
     return String(100_000_000 + value % 899_999_999)
 }
 
+/// What a slab's label shows, for a pack pull or a tycoon card
+struct SlabFacts {
+    let name: String
+    let setLine: String
+    let note: String
+    let number: String
+    let grade: Int
+    let cert: String
+    let small: [URL]
+    let large: [URL]
+
+    init(pull: PackPull) {
+        name = pull.name
+        setLine = "\(String(pull.year)) POKEMON \(pull.set.uppercased())"
+        note = pull.tier
+        number = pull.number
+        grade = pull.grade ?? 0
+        cert = certNumber(for: pull.id)
+        small = pull.smallImages
+        large = pull.largeImages
+    }
+
+    init(name: String, setLine: String, note: String, number: String, grade: Int, cert: String,
+         small: [URL], large: [URL]) {
+        self.name = name
+        self.setLine = setLine
+        self.note = note
+        self.number = number
+        self.grade = grade
+        self.cert = cert
+        self.small = small
+        self.large = large
+    }
+}
+
 /// A graded slab: clear plastic case, a grading label at the top, the card in a window
 struct SlabCase: View {
-    let pull: PackPull
+    let facts: SlabFacts
+
+    init(pull: PackPull) { facts = SlabFacts(pull: pull) }
+    init(facts: SlabFacts) { self.facts = facts }
 
     static let aspect: CGFloat = 0.6
 
@@ -437,10 +492,10 @@ struct SlabCase: View {
             ZStack(alignment: .top) {
                 SlabShell(w: w, h: h)
                 VStack(spacing: w * 0.035) {
-                    SlabLabel(pull: pull, w: w)
+                    SlabLabel(facts: facts, w: w)
                         .frame(height: h * 0.15)
                     SlabWindow(w: w) {
-                        RemoteImage(urls: w < 160 ? pull.smallImages : pull.largeImages)
+                        RemoteImage(urls: w < 160 ? facts.small : facts.large)
                     }
                 }
                 .padding(.horizontal, w * 0.06)
@@ -534,12 +589,10 @@ struct SlabWindow<Content: View>: View {
 
 /// The grading label: white with a red frame, details on the left, the grade on the right
 struct SlabLabel: View {
-    let pull: PackPull
+    let facts: SlabFacts
     let w: CGFloat
 
-    private var setLine: String {
-        "\(String(pull.year)) POKEMON \(pull.set.uppercased())"
-    }
+    private var setLine: String { facts.setLine }
 
     var body: some View {
         let red = Color(hex: 0xd3202a)
@@ -550,21 +603,21 @@ struct SlabLabel: View {
                 HStack(alignment: .top, spacing: w * 0.02) {
                     VStack(alignment: .leading, spacing: w * 0.004) {
                         Text(setLine)
-                        Text(pull.name.uppercased()).fontWeight(.bold)
-                        Text(pull.tier.uppercased())
+                        Text(facts.name.uppercased()).fontWeight(.bold)
+                        Text(facts.note.uppercased())
                         Spacer(minLength: 0)
-                        SlabBarcode(seed: certNumber(for: pull.id), w: w)
+                        SlabBarcode(seed: facts.cert, w: w)
                             .frame(width: w * 0.36, height: w * 0.035)
                     }
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     Spacer(minLength: 0)
                     VStack(alignment: .trailing, spacing: w * 0.004) {
-                        Text(pull.number.isEmpty ? " " : "#\(pull.number)")
-                        Text(gradeWord(pull.grade ?? 0).uppercased())
-                        Text("\(pull.grade ?? 0)")
+                        Text(facts.number.isEmpty ? " " : "#\(facts.number)")
+                        Text(facts.grade > 0 ? gradeName(facts.grade) : "GRADING")
+                        Text(facts.grade > 0 ? "\(facts.grade)" : "?")
                             .font(.system(size: w * 0.075, weight: .heavy))
-                        Text(certNumber(for: pull.id))
+                        Text(facts.cert)
                     }
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -582,7 +635,7 @@ struct SlabLabel: View {
                         Capsule().fill(Color.black.opacity(0.4)).frame(width: w * 0.3, height: max(1.5, w * 0.03))
                     }
                     Spacer()
-                    Text("\(pull.grade ?? 0)")
+                    Text(facts.grade > 0 ? "\(facts.grade)" : "?")
                         .font(.system(size: w * 0.09, weight: .heavy))
                         .foregroundColor(Color.black)
                 }
