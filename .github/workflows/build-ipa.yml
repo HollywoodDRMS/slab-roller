@@ -218,7 +218,7 @@ jobs:
             if command -v ffmpeg >/dev/null; then
               ffmpeg -v error -y -i "$f" -vf "scale=540:-2" -c:v libx264 -crf 27 -preset veryfast -an "$small" || true
             else
-              avconvert --source "$f" --preset Preset960x540 --output "$small" --replace || true
+              avconvert --source "$f" --preset Preset640x480 --output "$small" --replace || true
             fi
             if [ -s "$small" ]; then mv "$small" "$f"; fi
             if [ $(stat -f %z "$f") -gt 40000000 ]; then rm -f "$f"; fi
@@ -229,7 +229,13 @@ jobs:
           git checkout --orphan screenshots
           git rm -rf --quiet . || true
           cp /tmp/shots/* .
-          git add -- $(ls *.png *.mp4 *.txt 2>/dev/null)
+          # pictures first, then one video per push (one big push times out)
+          git add -- $(ls *.png *.txt 2>/dev/null)
           git commit -m "Screenshots from build ${{ github.run_number }}"
           git push -f origin screenshots
+          for v in $(ls *.mp4 2>/dev/null); do
+            git add -- "$v"
+            git commit -qm "Video $v from build ${{ github.run_number }}"
+            git push origin screenshots || git push origin screenshots || true
+          done
 
