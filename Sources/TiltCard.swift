@@ -877,6 +877,7 @@ struct PullViewer: View {
     }
 
     private func sellNow() {
+        SFX.play(.coin)
         guard !sold else { return }
         store.sell(pull)
         sold = true

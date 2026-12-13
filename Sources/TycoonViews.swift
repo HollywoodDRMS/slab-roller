@@ -63,6 +63,7 @@ struct TycoonView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     TycoonHeader()
                     GradingPanel(revealing: $revealing)
+                    SealedVault()
                     NavigationLink { TycoonBinders() } label: { bindersRow }
                     NavigationLink { TycoonSlabs() } label: { slabsRow }
                     shopControls
@@ -95,7 +96,7 @@ struct TycoonView: View {
                 }
             }
             .sheet(item: $shopping) { s in SetShop(info: s).presentationDetents([.large]) }
-            .fullScreenCover(item: $revealing) { job in GradeReveal(job: job) }
+            .fullScreenCover(item: $revealing) { job in GradeReveal(job: job).holdsPopups() }
             .fullScreenCover(item: $autoCard) { c in TycoonCardViewer(card: c, owned: true) }
             .confirmationDialog("Sell nothing, keep nothing: start the tycoon over?", isPresented: $confirmRestart, titleVisibility: .visible) {
                 Button("Start over", role: .destructive) { tycoon.restart() }
@@ -103,6 +104,7 @@ struct TycoonView: View {
             }
             .task {
                 if data.sets.isEmpty { await data.refresh() }
+                tycoon.refreshSealed(data)
                 // used only by the screenshot step: grade the best card of the newest set
                 if TycoonStore.quickGrading, let first = data.sets.first(where: { $0.game == "pokemon" }),
                    let set = await data.load(first) {
@@ -125,6 +127,9 @@ struct TycoonView: View {
             }
         }
     }
+
+    /// Stand-in when a set isn't in today's list
+    static let placeholderSet = TycoonSetInfo(id: "", game: "pokemon", name: "", code: "", date: "", products: [], count: 0)
 
     /// "-autoTycoon 1" films a Pokémon pack, "-autoTycoon 2" a One Piece pack
     static var auto: Int { UserDefaults.standard.integer(forKey: "autoTycoon") }
@@ -273,6 +278,7 @@ struct SetShop: View {
     @State private var choice: TycoonProduct?
     @State private var opened: OpenedProduct?
     @State private var loadFailed = false
+    @State private var keptNote = ""
 
     private var product: TycoonProduct? { choice ?? info.pack }
     private var hits: [TycoonCard] {
@@ -300,6 +306,10 @@ struct SetShop: View {
                     .font(.system(size: 13)).foregroundStyle(Theme.soft)
                 products
                 openButton
+                keepSealedButton
+                if !keptNote.isEmpty {
+                    Text(keptNote).font(.system(size: 12)).foregroundStyle(Theme.gold).multilineTextAlignment(.center)
+                }
                 if !hits.isEmpty {
                     Text("Biggest hits").font(.system(size: 18, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -334,7 +344,7 @@ struct SetShop: View {
                 }
             }
         }
-        .fullScreenCover(item: $opened) { o in TycoonRip(opened: o) }
+        .fullScreenCover(item: $opened) { o in TycoonRip(opened: o).holdsPopups() }
     }
 
     private var products: some View {
@@ -384,6 +394,95 @@ struct SetShop: View {
         }
         .disabled(!can || !ready)
         .opacity(can && ready ? 1 : 0.5)
+    }
+
+    private var keepSealedButton: some View {
+        let can: Bool = product.map { tycoon.canBuy($0) } ?? false
+        return Button {
+            guard let product, tycoon.buySealed(product, set: info) else { return }
+            SFX.play(.thud)
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            keptNote = "Added to your sealed vault. Its value follows the real price every day."
+        } label: {
+            Label("Keep it sealed", systemImage: "lock.fill")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Theme.gold)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Capsule().stroke(Theme.gold.opacity(0.7), lineWidth: 1.4))
+        }
+        .disabled(!can)
+        .opacity(can ? 1 : 0.5)
+    }
+}
+
+// MARK: - Sealed vault
+
+/// Products you bought and kept sealed: their value moves with the real price
+struct SealedVault: View {
+    @EnvironmentObject var tycoon: TycoonStore
+    @EnvironmentObject var data: TycoonData
+    @State private var opened: OpenedProduct?
+    @State private var busy = false
+
+    var body: some View {
+        if !tycoon.sealed.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Capsule().fill(Theme.gold).frame(width: 4, height: 20)
+                    Text("Sealed vault").font(.system(size: 20, weight: .bold))
+                    Spacer()
+                    Text(money(tycoon.sealedValue)).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.gold)
+                }
+                ForEach(tycoon.sealed) { item in
+                    let change: Double = item.value - item.paid
+                    HStack(spacing: 12) {
+                        RemoteImage(urls: item.imageURLs)
+                            .frame(width: 46, height: 60)
+                            .clipShape(RoundedRectangle(cornerRadius: 5))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(productTitle(item.kind)).font(.system(size: 14, weight: .bold))
+                            Text(item.setName).font(.system(size: 12)).foregroundStyle(Theme.soft).lineLimit(1)
+                            Text("Paid \(money(item.paid)) · now \(money(item.value)) (" + (change >= 0 ? "+" : "−") + money(abs(change)) + ")")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(change >= 0 ? Color(hex: 0x2fd27a) : Color(hex: 0xff6b6b))
+                        }
+                        Spacer(minLength: 4)
+                        VStack(spacing: 6) {
+                            Button("Open") { open(item) }
+                                .font(.system(size: 12, weight: .bold))
+                                .padding(.horizontal, 12).padding(.vertical, 5)
+                                .background(Capsule().fill(Color(hex: 0x17804a)))
+                                .disabled(busy)
+                            Button("Sell") {
+                                tycoon.sellSealed(item)
+                                SFX.play(.coin)
+                            }
+                            .font(.system(size: 12, weight: .bold))
+                            .padding(.horizontal, 12).padding(.vertical, 5)
+                            .background(Capsule().fill(Color.white.opacity(0.1)))
+                        }
+                    }
+                }
+            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0x141c19)))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.gold.opacity(0.35)))
+            .foregroundStyle(Color.white)
+            .fullScreenCover(item: $opened) { o in TycoonRip(opened: o).holdsPopups() }
+        }
+    }
+
+    private func open(_ item: SealedItem) {
+        guard let info = data.sets.first(where: { $0.id == item.setID }) else { return }
+        busy = true
+        Task {
+            if let set = await data.load(info) {
+                let packs: [OpenedPack] = tycoon.openSealed(item, set: set)
+                let product = TycoonProduct(kind: item.kind, name: item.name, price: 0, image: item.image)
+                opened = OpenedProduct(set: set, product: product, packs: packs)
+            }
+            busy = false
+        }
     }
 }
 
@@ -561,6 +660,7 @@ struct TycoonRip: View {
     // MARK: Steps
 
     private func tear() {
+        SFX.play(.tear)
         guard !torn else { return }
         tearStart = Date()
         UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
@@ -576,6 +676,7 @@ struct TycoonRip: View {
     }
 
     private func nextCard() {
+        SFX.play(.flick, pitch: Float.random(in: 0.92...1.1))
         let count: Int = pack?.cards.count ?? 0
         if gone + 1 < count {
             gone += 1
@@ -594,6 +695,7 @@ struct TycoonRip: View {
         let level: Int = rarityLevel(RarityClass.of(card.rarity, name: card.name, onePiece: onePiece))
         if level >= 2 {
             hitStart = Date()
+            SFX.play(level >= 4 ? .ding : .reveal)
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } else {
             hitStart = nil
@@ -690,6 +792,7 @@ struct TycoonResults: View {
                 Button {
                     for i in packs.indices where !packs[i].decided {
                         tycoon.sell(packs[i])
+                        SFX.play(.coin)
                         packs[i].decided = true
                         packs[i].sold = true
                     }
@@ -734,6 +837,7 @@ private struct PackResultRow: View {
                     .background(Capsule().fill(Color.white.opacity(0.1)))
                     Button("Sell Pack") {
                         tycoon.sell(pack)
+                        SFX.play(.coin)
                         pack.decided = true
                         pack.sold = true
                     }
@@ -832,6 +936,7 @@ struct TycoonCardViewer: View {
                     SplitActionBar(sold: sold, sellTitle: "Sell \(money(tycoon.sellValue(card.price)))",
                                    onSell: {
                                        tycoon.sell(card)
+                                       SFX.play(.coin)
                                        sold = true
                                        UINotificationFeedbackGenerator().notificationOccurred(.success)
                                    }, onKeep: { dismiss() })
@@ -902,10 +1007,22 @@ struct TycoonBinders: View {
                                 Spacer()
                                 Text(money(shelf.value)).font(.system(size: 15, weight: .bold)).foregroundStyle(tycoonGreen)
                             }
-                            Text("\(shelf.unique) / \(shelf.total) collected")
-                                .font(.system(size: 12)).foregroundStyle(Theme.soft)
+                            HStack {
+                                Text("\(shelf.unique) / \(shelf.total) collected")
+                                    .font(.system(size: 12)).foregroundStyle(Theme.soft)
+                                if tycoon.stats.completedSets.contains(shelf.id) {
+                                    Label("COMPLETE", systemImage: "checkmark.seal.fill")
+                                        .font(.system(size: 10, weight: .heavy))
+                                        .foregroundStyle(Color.black)
+                                        .padding(.horizontal, 7).padding(.vertical, 3)
+                                        .background(Capsule().fill(Theme.gold))
+                                } else {
+                                    Text("Finish it: +\(money(TycoonStore.setReward(data.sets.first { $0.id == shelf.id } ?? TycoonView.placeholderSet), cents: false))")
+                                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.gold.opacity(0.8))
+                                }
+                            }
                             ProgressView(value: Double(shelf.unique), total: Double(max(shelf.total, shelf.unique)))
-                                .tint(tycoonGreen)
+                                .tint(tycoon.stats.completedSets.contains(shelf.id) ? Theme.gold : tycoonGreen)
                             HStack(spacing: 6) {
                                 ForEach(shelf.top) { c in
                                     RemoteImage(urls: c.smallImages).frame(width: 46, height: 64)
@@ -914,7 +1031,9 @@ struct TycoonBinders: View {
                         }
                         .padding(14)
                         .background(RoundedRectangle(cornerRadius: 14).fill(tycoonPanel))
-                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(tycoonLine))
+                        .overlay(RoundedRectangle(cornerRadius: 14)
+                            .stroke(tycoon.stats.completedSets.contains(shelf.id) ? Theme.gold : tycoonLine,
+                                    lineWidth: tycoon.stats.completedSets.contains(shelf.id) ? 1.5 : 1))
                     }
                     .buttonStyle(.plain)
                 }

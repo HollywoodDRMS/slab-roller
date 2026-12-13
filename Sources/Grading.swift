@@ -196,6 +196,8 @@ extension TycoonStore {
         balance -= service.fee
         spent += service.fee
         grading.append(job)
+        GradeAlerts.ask()
+        if service == .direct { GradeAlerts.schedule(job) }
         if service == .bulk && inBox >= GradeService.boxSize { shipBox() }
         return true
     }
@@ -207,6 +209,7 @@ extension TycoonStore {
         for i in grading.indices where grading[i].sentAt == nil {
             grading[i].sentAt = now
             grading[i].duration = time
+            GradeAlerts.schedule(grading[i])
         }
     }
 
@@ -219,6 +222,12 @@ extension TycoonStore {
         slab.cert = String(10_000_000 + Int.random(in: 0..<89_999_999))
         grading.removeAll { $0.id == job.id }
         cards.insert(slab, at: 0)
+        GradeAlerts.cancel(job)
+        var next = stats
+        next.graded += 1
+        if job.grade == 10 { next.tens += 1 }
+        next.bestPull = max(next.bestPull, slab.price)
+        stats = next
         return slab
     }
 
@@ -626,6 +635,7 @@ struct GradeReveal: View {
     }
 
     private func reveal() {
+        SFX.play(.thud); SFX.play(job.grade >= 9 ? .ding : .reveal)
         guard revealedAt == nil else { return }
         revealedAt = Date()
         if job.grade >= 9 {

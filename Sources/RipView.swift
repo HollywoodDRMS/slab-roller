@@ -1109,6 +1109,7 @@ struct OpeningView: View {
         after(0.65, run) {
             withAnimation(.linear(duration: 0.42)) { cutProgress = 1 }
             sparkStart = Date()
+            SFX.play(.tear)
             UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
         }
         after(1.12, run) {
@@ -1120,6 +1121,7 @@ struct OpeningView: View {
 
     /// The covered card comes up out of the pack while the pack drops away
     private func rise() {
+        SFX.play(.rise, volume: 0.8)
         let run = token
         coverY = heroRestY
         coverScale = 0.62
@@ -1143,6 +1145,7 @@ struct OpeningView: View {
         showHero = false
         speedAt = nil
         spinStart = Date()
+        SFX.play(.whoosh, volume: 0.7)
         phase = .spin
         after(SpinningCover.duration + 0.05, run) { reveal() }
     }
@@ -1165,6 +1168,7 @@ struct OpeningView: View {
         let lap: CGFloat = 2 * (cardWidth + cardHeight)
         let bigHit = (pull?.price ?? 0) >= tier.price
         revealStart = Date()
+        SFX.play(.reveal); if rarity >= 4 { SFX.play(.ding, volume: 0.8) }
         phase = .reveal
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
         after(0.05, run) {
@@ -1240,6 +1244,7 @@ struct OpeningView: View {
     }
 
     private func sellAll() {
+        SFX.play(.coin)
         let owned = Set(store.pulls.map { $0.id })
         var any = false
         for p in pulls where owned.contains(p.id) {
@@ -1258,6 +1263,7 @@ struct OpeningView: View {
     }
 
     private func sellNow(_ pull: PackPull) {
+        SFX.play(.coin)
         guard !sold else { return }
         store.sell(pull)
         sold = true

@@ -1579,6 +1579,7 @@ struct ForgeRitual: View {
         let run = token
         showHint = false
         vortexStart = Date()
+        SFX.play(.whoosh)
         phase = .vortex
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
@@ -1592,12 +1593,14 @@ struct ForgeRitual: View {
         }
         after(emergeAt, run) {
             coverStart = Date()
+            SFX.play(.rise)
             phase = .emerge
             UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
         }
         after(holdAt, run) { phase = .hold }
         after(dissolveAt, run) {
             dissolveStart = Date()
+            SFX.play(.reveal)
             phase = .dissolve
             UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
         }
@@ -1625,6 +1628,7 @@ struct ForgeRitual: View {
     }
 
     private func sellNow() {
+        SFX.play(.coin)
         guard !sold else { return }
         store.sell(result)
         sold = true

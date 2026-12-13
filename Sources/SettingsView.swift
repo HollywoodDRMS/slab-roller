@@ -2,6 +2,9 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var tycoon: TycoonStore
+    @EnvironmentObject var center: AchievementCenter
+    @AppStorage("soundOn") private var soundOn = true
     @State private var confirmClear = false
     @State private var keyDraft = ""
     @State private var keySaved = false
@@ -11,11 +14,24 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    NavigationLink {
+                        AchievementsView()
+                    } label: {
+                        HStack {
+                            Label("Achievements", systemImage: "trophy.fill")
+                            Spacer()
+                            Text("\(center.unlocked.count)/\(Feats.all.count)").foregroundStyle(Theme.soft)
+                        }
+                    }
                     Button {
                         rolling = true
                     } label: {
                         Label("Free roll & Mystery cert", systemImage: "sparkles")
                     }
+                    Toggle(isOn: $soundOn) {
+                        Label("Sound effects", systemImage: "speaker.wave.2.fill")
+                    }
+                    .tint(Theme.green)
                 }
 
                 Section {
@@ -30,10 +46,10 @@ struct SettingsView: View {
                     HStack {
                         Text("Kept in pocket")
                         Spacer()
-                        Text(money(store.kept)).foregroundStyle(Theme.value)
+                        Text(money(Feats.kept(store, tycoon))).foregroundStyle(Theme.value)
                     }
                 } footer: {
-                    Text("Money you would have spent on real packs. Every roll here is free.")
+                    Text("Money you would have spent on real packs (slab packs, free rolls and Tycoon). Every rip here is free.")
                 }
 
                 Section {

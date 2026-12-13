@@ -114,7 +114,7 @@ struct CollectionView: View {
                         .presentationDragIndicator(.visible)
                 }
                 .fullScreenCover(item: $job) { job in
-                    ForgeRitual(inputs: job.inputs, result: job.result)
+                    ForgeRitual(inputs: job.inputs, result: job.result).holdsPopups()
                 }
                 .alert("No card in that range", isPresented: $noMatch) {
                     Button("OK", role: .cancel) {}

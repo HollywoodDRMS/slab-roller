@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 @main
 struct SlabRollerApp: App {
@@ -7,6 +8,7 @@ struct SlabRollerApp: App {
     @StateObject private var tycoon = TycoonStore()
     @StateObject private var tycoonData = TycoonData()
     @StateObject private var online = Online()
+    @StateObject private var center = AchievementCenter()
     /// Lets the screenshot step open a chosen tab (e.g. launch with "-startTab 1")
     @State private var tab = UserDefaults.standard.integer(forKey: "startTab")
 
@@ -41,8 +43,17 @@ struct SlabRollerApp: App {
             .environmentObject(tycoon)
             .environmentObject(tycoonData)
             .environmentObject(online)
+            .environmentObject(center)
             .preferredColorScheme(.dark)
             .task { await pool.refresh() }
+            // look for new achievements a moment after anything changes (and when a rip closes)
+            .onReceive(store.objectWillChange.merge(with: tycoon.objectWillChange)
+                .debounce(for: .seconds(0.7), scheduler: RunLoop.main)) { _ in
+                center.check(store: store, tycoon: tycoon, data: tycoonData)
+            }
+            .onReceive(center.$holds.removeDuplicates().debounce(for: .seconds(0.5), scheduler: RunLoop.main)) { _ in
+                center.check(store: store, tycoon: tycoon, data: tycoonData)
+            }
             .onAppear {
                 // Used only by the screenshot step: lots of play money so big packs can be filmed
                 let extra: Double = UserDefaults.standard.double(forKey: "ciBalance")
