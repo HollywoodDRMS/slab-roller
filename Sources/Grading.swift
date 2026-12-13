@@ -551,6 +551,7 @@ struct GradeReveal: View {
             ViewerBackdrop(tint: revealedAt == nil ? Color.white : color)
             if let revealedAt {
                 RevealBack(start: revealedAt, color: color, rarity: level, width: width)
+                    .frame(width: 1, height: 1)
                     .offset(y: -60)
             }
             VStack(spacing: 0) {
@@ -573,7 +574,7 @@ struct GradeReveal: View {
                 ZStack {
                     if let slab {
                         TiltView(width: width, aspect: SlabCase.aspect, thickness: width * 0.04, corner: width * 0.045,
-                                 edge: Color(hex: 0xaeb6bf), holo: foilAmount(price: slab.price) * 0.7, glass: true,
+                                 edge: Color(hex: 0xaeb6bf), holo: 0, glass: true,
                                  entrance: opened, startFlipped: true, flipSignal: flips,
                                  onFace: { front in if front { reveal() } }) {
                             SlabCase(facts: slab.slabFacts).frame(width: width, height: width / SlabCase.aspect)
@@ -581,14 +582,20 @@ struct GradeReveal: View {
                             PlainSlabBack(cert: slab.cert ?? "").frame(width: width, height: width / SlabCase.aspect)
                         }
                     }
+                }
+                // the effects hang over the slab without pushing the text off the screen
+                .frame(width: width, height: width / SlabCase.aspect)
+                .overlay {
                     if let revealedAt {
-                        RevealFront(start: revealedAt, color: color, rarity: level, width: width,
-                                    height: width / SlabCase.aspect)
-                            .allowsHitTesting(false)
-                        if job.grade == 10 {
-                            RevealConfetti(start: revealedAt, width: width, height: width / SlabCase.aspect)
-                                .allowsHitTesting(false)
+                        ZStack {
+                            RevealFront(start: revealedAt, color: color, rarity: level, width: width,
+                                        height: width / SlabCase.aspect)
+                            if job.grade == 10 {
+                                RevealConfetti(start: revealedAt, width: width, height: width / SlabCase.aspect)
+                            }
                         }
+                        .frame(width: width, height: width / SlabCase.aspect)
+                        .allowsHitTesting(false)
                     }
                 }
                 Spacer(minLength: 36)

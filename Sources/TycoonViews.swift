@@ -500,6 +500,7 @@ struct TycoonRip: View {
         return ZStack {
             if let hitStart, level >= 2 {
                 RevealBack(start: hitStart, color: Rarity.color(level), rarity: level, width: cardWidth)
+                    .frame(width: 1, height: 1)
             }
             ForEach(Array(cards.enumerated()).reversed(), id: \.element.id) { i, card in
                 let depth: Int = i - gone
@@ -518,6 +519,7 @@ struct TycoonRip: View {
             }
             if let hitStart, level >= 2 {
                 RevealFront(start: hitStart, color: Rarity.color(level), rarity: level, width: cardWidth, height: h)
+                    .frame(width: 1, height: 1)
                     .allowsHitTesting(false)
             }
             VStack {
@@ -792,7 +794,7 @@ struct TycoonCardViewer: View {
                 if card.isSlab {
                     let sw: CGFloat = w * 0.92
                     TiltView(width: sw, aspect: SlabCase.aspect, thickness: sw * 0.04, corner: sw * 0.045,
-                             edge: Color(hex: 0xaeb6bf), holo: foilAmount(price: card.price) * 0.7, glass: true,
+                             edge: Color(hex: 0xaeb6bf), holo: 0, glass: true,
                              entrance: opened) {
                         SlabCase(facts: card.slabFacts).frame(width: sw, height: sw / SlabCase.aspect)
                     } back: {

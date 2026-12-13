@@ -183,11 +183,11 @@ private struct HoloFrame: View {
         case .rainbow:
             HoloBands(colors: HoloBands.rainbow, shift: shift, repeats: 2, angle: 125)
                 .blendMode(.overlay)
-                .opacity(0.85)
+                .opacity(0.6)
         case .holo:
             HoloBands(colors: HoloBands.rainbow, shift: shift * 1.6, repeats: 4, angle: 95)
                 .blendMode(.colorDodge)
-                .opacity(0.55)
+                .opacity(0.45)
         case .vintage:
             HoloBands(colors: HoloBands.rainbow, shift: shift * 1.3, repeats: 3, angle: 135)
                 .blendMode(.colorDodge)
@@ -199,7 +199,7 @@ private struct HoloFrame: View {
         case .fullArt, .radiant:
             HoloBands(colors: HoloBands.rainbow, shift: shift * 1.2, repeats: 3, angle: 120)
                 .blendMode(.colorDodge)
-                .opacity(0.42)
+                .opacity(0.3)
         case .illustration:
             HoloBands(colors: HoloBands.rainbow, shift: shift, repeats: 2, angle: 140)
                 .blendMode(.softLight)
@@ -207,7 +207,7 @@ private struct HoloFrame: View {
         case .special:
             HoloBands(colors: HoloBands.rainbow, shift: shift * 1.2, repeats: 3, angle: 130)
                 .blendMode(.colorDodge)
-                .opacity(0.5)
+                .opacity(0.26)
         case .none:
             Color.clear
         }
@@ -303,8 +303,8 @@ enum HoloTexture {
         case .illustration:
             stars(&ctx, w: w, h: h, tilt: tilt, lightX: lightX, count: 90, seed: 13, size: 1.1, strength: 0.55)
         case .special:
-            ridges(&ctx, w: w, h: h, tilt: tilt, lightX: lightX, spacing: 5, strength: 0.2)
-            stars(&ctx, w: w, h: h, tilt: tilt, lightX: lightX, count: 110, seed: 14, size: 1.4, strength: 0.75)
+            ridges(&ctx, w: w, h: h, tilt: tilt, lightX: lightX, spacing: 5, strength: 0.13)
+            stars(&ctx, w: w, h: h, tilt: tilt, lightX: lightX, count: 110, seed: 14, size: 1.3, strength: 0.5)
         case .rainbow:
             ridges(&ctx, w: w, h: h, tilt: tilt, lightX: lightX, spacing: 4, strength: 0.22)
             stars(&ctx, w: w, h: h, tilt: tilt, lightX: lightX, count: 70, seed: 15, size: 1.3, strength: 0.6)
