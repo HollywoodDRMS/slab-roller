@@ -154,7 +154,7 @@ struct TiltView<Front: View, Back: View>: View {
                 turns = min(max(turns, -1), 1)
                 let target: Double = baseYaw + 180 * turns
                 if turns != 0 {
-                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                    Haptics.impact(.soft)
                 }
                 fromYaw = liveYaw
                 fromPitch = livePitch
@@ -176,7 +176,7 @@ struct TiltView<Front: View, Back: View>: View {
         baseYaw += amount
         onFace?(frontShowing)
         releaseAt = Date()
-        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        Haptics.impact(.soft)
     }
 
     /// Lets the pitch go past the limit only a little, like stretching a rubber band
@@ -884,6 +884,6 @@ struct PullViewer: View {
         guard !sold else { return }
         store.sell(pull)
         sold = true
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        Haptics.notify(.success)
     }
 }

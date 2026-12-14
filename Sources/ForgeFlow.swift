@@ -323,7 +323,7 @@ struct ConfirmForgeSheet: View {
     private func accept() {
         guard !working else { return }
         working = true
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        Haptics.impact(.medium)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { onAccept() }
     }
 }
@@ -1581,7 +1581,7 @@ struct ForgeRitual: View {
         vortexStart = Date()
         SFX.play(.whoosh)
         phase = .vortex
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        Haptics.impact(.medium)
 
         let emergeAt: Double = ForgeTiming.vortex + 0.15
         let holdAt: Double = emergeAt + ForgeTiming.spin
@@ -1589,25 +1589,25 @@ struct ForgeRitual: View {
         let auraAt: Double = dissolveAt + ForgeTiming.dissolve + 0.2
 
         after(ForgeTiming.vortex * 0.5, run) {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.impact(.light)
         }
         after(emergeAt, run) {
             coverStart = Date()
             SFX.play(.rise)
             phase = .emerge
-            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+            Haptics.impact(.heavy)
         }
         after(holdAt, run) { phase = .hold }
         after(dissolveAt, run) {
             dissolveStart = Date()
             SFX.play(.reveal)
             phase = .dissolve
-            UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+            Haptics.impact(.rigid)
         }
         after(auraAt, run) {
             auraStart = Date()
             phase = .aura
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Haptics.notify(.success)
         }
         after(auraAt + ForgeTiming.aura, run) { showResult() }
     }
@@ -1632,6 +1632,6 @@ struct ForgeRitual: View {
         guard !sold else { return }
         store.sell(result)
         sold = true
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        Haptics.notify(.success)
     }
 }

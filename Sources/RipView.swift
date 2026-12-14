@@ -20,6 +20,11 @@ enum Rarity {
 
     /// Which odds band a price falls in. The top band is always gold.
     static func index(for price: Double, in tier: PackTier) -> Int {
+        // the Wife Pack has no bands: colour by value instead (grey under $1 ... gold from $500)
+        if tier.wife {
+            let steps: [Double] = [1, 5, 25, 100, 500]
+            return steps.firstIndex { price < $0 } ?? colors.count - 1
+        }
         let bands = tier.bands
         var found = bands.count - 1
         for (i, band) in bands.enumerated() where price < band.high {
@@ -1097,7 +1102,7 @@ struct OpeningView: View {
         pickedIndex = i
         showHero = true
         phase = .cut
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        Haptics.impact(.light)
 
         DispatchQueue.main.async {
             withAnimation(.spring(response: 0.55, dampingFraction: 0.86)) {
@@ -1111,11 +1116,11 @@ struct OpeningView: View {
             withAnimation(.linear(duration: 0.42)) { cutProgress = 1 }
             sparkStart = Date()
             SFX.play(.tear)
-            UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+            Haptics.impact(.rigid)
         }
         after(1.12, run) {
             withAnimation(.easeOut(duration: 0.4)) { topOff = true }
-            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+            Haptics.impact(.heavy)
         }
         after(1.45, run) { rise() }
     }
@@ -1129,7 +1134,7 @@ struct OpeningView: View {
         beamY = heroRestY - HeroPack.height / 2 + HeroPack.cutY
         riseStart = Date()
         phase = .rise
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        Haptics.impact(.medium)
         DispatchQueue.main.async {
             withAnimation(.easeOut(duration: 0.75)) {
                 coverY = cardY
@@ -1171,7 +1176,8 @@ struct OpeningView: View {
         revealStart = Date()
         SFX.play(.reveal); if rarity >= 4 { SFX.play(.ding, volume: 0.8) }
         phase = .reveal
-        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        Haptics.pull(level: rarity)
+        if let pull { Wishlist.shared.reveal(id: pull.cardID, name: pull.name) }
         after(0.05, run) {
             withAnimation(.easeOut(duration: 0.75)) { ring = true }
         }
@@ -1186,7 +1192,7 @@ struct OpeningView: View {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) { badgeIn = true }
             withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { glowPulse = true }
             withAnimation(.linear(duration: 2.4).repeatForever(autoreverses: false)) { tracePhase = -lap }
-            if bigHit { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+            if bigHit { Haptics.notify(.success) }
         }
         if autoRun {
             after(7, run) { showResult() }
@@ -1226,7 +1232,7 @@ struct OpeningView: View {
         beamY = 430
         riseStart = Date()
         phase = .rise
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        Haptics.impact(.medium)
         DispatchQueue.main.async {
             withAnimation(.spring(response: 0.6, dampingFraction: 0.82)) {
                 coverY = cardY
@@ -1252,7 +1258,7 @@ struct OpeningView: View {
             store.sell(p)
             any = true
         }
-        if any { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+        if any { Haptics.notify(.success) }
     }
 
     private func stageTapped() {
@@ -1268,6 +1274,6 @@ struct OpeningView: View {
         guard !sold else { return }
         store.sell(pull)
         sold = true
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        Haptics.notify(.success)
     }
 }

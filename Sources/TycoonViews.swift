@@ -399,7 +399,7 @@ struct SetShop: View {
         let ready: Bool = set != nil
         return Button {
             guard let set, let product, let packs = tycoon.buy(product, set: set) else { return }
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            Haptics.impact(.medium)
             opened = OpenedProduct(set: set, product: product, packs: packs)
         } label: {
             Text(can ? "Open · \(money(product?.price ?? 0))" : "Not enough tycoon money")
@@ -419,7 +419,7 @@ struct SetShop: View {
         return Button {
             guard let product, tycoon.buySealed(product, set: info) else { return }
             SFX.play(.thud)
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Haptics.notify(.success)
             keptNote = "Added to your sealed vault. Its value follows the real price every day."
         } label: {
             Label("Keep it sealed", systemImage: "lock.fill")
@@ -687,10 +687,10 @@ struct TycoonRip: View {
         SFX.play(.tear)
         guard !torn else { return }
         tearStart = Date()
-        UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        Haptics.impact(.rigid)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
             withAnimation(.easeIn(duration: 0.45)) { torn = true }
-            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+            Haptics.impact(.heavy)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.95) {
             gone = 0
@@ -704,7 +704,7 @@ struct TycoonRip: View {
         let count: Int = pack?.cards.count ?? 0
         if gone + 1 < count {
             gone += 1
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.impact(.light)
             checkHit()
         } else if packIndex + 1 < packs.count {
             withAnimation { stage = .between }
@@ -716,11 +716,12 @@ struct TycoonRip: View {
     /// A big card on top: light it up
     private func checkHit() {
         guard let card = pack?.cards[safe: gone] else { return }
+        Wishlist.shared.reveal(id: Wishlist.key(productID: card.cardID), name: card.name)
         let level: Int = rarityLevel(RarityClass.of(card.rarity, name: card.name, onePiece: onePiece))
         if level >= 2 {
             hitStart = Date()
             SFX.play(level >= 4 ? .ding : .reveal)
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Haptics.pull(level: level)
         } else {
             hitStart = nil
         }
@@ -825,7 +826,7 @@ struct TycoonResults: View {
                         packs[i].decided = true
                         packs[i].sold = true
                     }
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    Haptics.notify(.success)
                 } label: {
                     Text(open.isEmpty ? "All sorted" : "Sell all \(money(tycoon.sellValue(open.reduce(0) { $0 + $1.value })))")
                         .font(.system(size: 17, weight: .bold))
@@ -970,7 +971,7 @@ struct TycoonCardViewer: View {
                                        tycoon.sell(card)
                                        SFX.play(.coin)
                                        sold = true
-                                       UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                       Haptics.notify(.success)
                                    }, onKeep: { dismiss() })
                         .padding(.horizontal, 16)
                 }

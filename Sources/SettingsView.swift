@@ -5,11 +5,15 @@ struct SettingsView: View {
     @EnvironmentObject var tycoon: TycoonStore
     @EnvironmentObject var center: AchievementCenter
     @AppStorage("soundOn") private var soundOn = true
+    @AppStorage("hapticsOn") private var hapticsOn = true
     @State private var confirmClear = false
     @State private var keyDraft = ""
     @State private var keySaved = false
     @State private var rolling = false
     @State private var autoGuess = UserDefaults.standard.bool(forKey: "autoGuess")
+    @State private var autoHL = UserDefaults.standard.bool(forKey: "autoHL")
+    @State private var autoSearch = UserDefaults.standard.string(forKey: "autoSearch") != nil
+    @State private var autoIcons = UserDefaults.standard.bool(forKey: "autoIcons")
 
     var body: some View {
         NavigationStack {
@@ -25,6 +29,16 @@ struct SettingsView: View {
                         }
                     }
                     NavigationLink {
+                        CardSearchView()
+                    } label: {
+                        Label("Card search & wishlist", systemImage: "magnifyingglass")
+                    }
+                    NavigationLink {
+                        HigherLowerView()
+                    } label: {
+                        Label("Higher or lower", systemImage: "arrow.up.arrow.down.circle.fill")
+                    }
+                    NavigationLink {
                         PriceGuessView()
                     } label: {
                         Label("Price check (guess the price)", systemImage: "tag.fill")
@@ -36,6 +50,14 @@ struct SettingsView: View {
                     }
                     Toggle(isOn: $soundOn) {
                         Label("Sound effects", systemImage: "speaker.wave.2.fill")
+                    }
+                    Toggle(isOn: $hapticsOn) {
+                        Label("Vibration on pulls", systemImage: "iphone.radiowaves.left.and.right")
+                    }
+                    NavigationLink {
+                        IconPicker()
+                    } label: {
+                        Label("App icon", systemImage: "app.badge.fill")
                     }
                     .tint(Theme.green)
                 }
@@ -106,6 +128,9 @@ struct SettingsView: View {
             .background(AppBackground())
             .navigationTitle("More")
             .navigationDestination(isPresented: $autoGuess) { PriceGuessView() }
+            .navigationDestination(isPresented: $autoHL) { HigherLowerView() }
+            .navigationDestination(isPresented: $autoSearch) { CardSearchView() }
+            .navigationDestination(isPresented: $autoIcons) { IconPicker() }
             .fullScreenCover(isPresented: $rolling) {
                 ZStack(alignment: .topTrailing) {
                     RollView()
@@ -160,7 +185,7 @@ struct LoveNote: View {
         .contentShape(Rectangle())
         .onTapGesture {
             burst = Date()
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            Haptics.impact(.soft)
         }
     }
 

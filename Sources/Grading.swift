@@ -513,7 +513,7 @@ struct GradeSheet: View {
 
     private func send() {
         if tycoon.sendForGrading(card, service: service, year: year) {
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Haptics.notify(.success)
             onSent()
             dismiss()
         }
@@ -638,11 +638,7 @@ struct GradeReveal: View {
         SFX.play(.thud); SFX.play(job.grade >= 9 ? .ding : .reveal)
         guard revealedAt == nil else { return }
         revealedAt = Date()
-        if job.grade >= 9 {
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
-        } else {
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        }
+        Haptics.pull(level: job.grade >= 10 ? 5 : (job.grade >= 9 ? 4 : 1))
     }
 
     private func resultText(start: Date) -> some View {
@@ -666,7 +662,7 @@ struct GradeReveal: View {
                 guard let slab, !sold else { return }
                 tycoon.sell(slab)
                 sold = true
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                Haptics.notify(.success)
             } label: {
                 Text(sold ? "Sold for \(money(tycoon.sellValue(job.value)))" : "Sell slab · \(money(tycoon.sellValue(job.value)))")
                     .font(.system(size: 18, weight: .heavy))

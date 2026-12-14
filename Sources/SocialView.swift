@@ -272,6 +272,7 @@ struct PlayerView: View {
                             .tint(Theme.green)
                     }
                 }
+                FriendWishlist(items: player.wishlist ?? [])
                 Text("Showcase").font(.system(size: 20, weight: .bold))
                 if player.showcase.isEmpty { Text("Nothing to show yet.").foregroundStyle(Theme.soft) }
                 LazyVGrid(columns: columns, spacing: 12) {
@@ -378,12 +379,12 @@ struct TradeComposer: View {
 
     private func toggleGive(_ id: UUID) {
         if give.contains(id) { give.remove(id) } else { give.insert(id) }
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptics.select()
     }
 
     private func toggleGet(_ id: UUID) {
         if get.contains(id) { get.remove(id) } else { get.insert(id) }
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptics.select()
     }
 
     private func send() {

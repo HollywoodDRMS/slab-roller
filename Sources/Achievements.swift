@@ -99,12 +99,21 @@ final class AchievementCenter: ObservableObject {
     private var showing = false
     private var bestMilestone: Double
 
+    /// The app's one center, so other screens can announce things (like a wishlist hit)
+    static weak var current: AchievementCenter?
+
+    /// Shows a banner right away, even over a pack rip
+    func announce(title: String, detail: String, icon: String) {
+        enqueue(.banner(title: title, detail: detail, icon: icon))
+    }
+
     init() {
         if let data = UserDefaults.standard.data(forKey: "feats-v1"),
            let saved = try? JSONDecoder().decode([String: Date].self, from: data) {
             unlocked = saved
         }
         bestMilestone = UserDefaults.standard.double(forKey: "kept-milestone")
+        AchievementCenter.current = self
     }
 
     private func persist() {
@@ -157,12 +166,12 @@ final class AchievementCenter: ObservableObject {
         switch pop {
         case let .banner(title, detail, icon):
             SFX.play(.unlock)
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Haptics.notify(.success)
             OverlayWindow.show(BannerHost(title: title, detail: detail, icon: icon) { [weak self] in self?.next() },
                                interactive: false)
         case let .milestone(amount):
             SFX.play(.ding)
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Haptics.notify(.success)
             OverlayWindow.show(MilestoneView(amount: amount) { [weak self] in self?.next() }, interactive: true)
         }
     }

@@ -176,7 +176,7 @@ struct RollView: View {
                 let cert = try await store.mysteryRoll()
                 currentCert = cert
                 withAnimation(.spring(response: 0.6, dampingFraction: 0.72)) { showFront = true }
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                Haptics.impact(.medium)
             } catch {
                 certError = (error as? CertError)?.errorDescription ?? "Something went wrong. Try again."
                 current = store.slabs.first
@@ -198,11 +198,11 @@ struct RollView: View {
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             withAnimation(.spring(response: 0.6, dampingFraction: 0.72)) { showFront = true }
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            Haptics.impact(.medium)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
                 rolling = false
                 if slab.card?.tier == .grail {
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    Haptics.notify(.success)
                 }
             }
         }

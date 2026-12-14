@@ -251,7 +251,7 @@ struct CollectionView: View {
     private func openForge() {
         picked = []
         computing = false
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        Haptics.impact(.light)
         withAnimation(.easeOut(duration: 0.2)) { forging = true }
     }
 
@@ -267,10 +267,10 @@ struct CollectionView: View {
         } else if picked.count < Store.forgeMax {
             picked.append(pull.id)
         } else {
-            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            Haptics.notify(.warning)
             return
         }
-        UISelectionFeedbackGenerator().selectionChanged()
+        Haptics.select()
         // a short shimmer while the new value range "works out", like the real thing
         computeToken += 1
         let run = computeToken

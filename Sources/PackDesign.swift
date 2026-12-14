@@ -420,7 +420,7 @@ struct PackCarousel: View {
                         withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) {
                             index = min(max(index + step, 0), Packs.tiers.count - 1)
                         }
-                        UISelectionFeedbackGenerator().selectionChanged()
+                        Haptics.select()
                     }
             )
         }

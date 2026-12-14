@@ -55,6 +55,7 @@ struct Player: Codable, Identifiable, Hashable {
     var race_gain: Double? = nil
     var last_week: String? = nil
     var last_gain: Double? = nil
+    var wishlist: [WishItem]? = nil
 }
 
 struct Trade: Codable, Identifiable, Hashable {
@@ -217,6 +218,7 @@ final class Online: ObservableObject {
         var items: [TradeItem] = store.pulls.map { TradeItem(pull: $0) } + tycoon.cards.map { TradeItem(card: $0) }
         items.sort { $0.price > $1.price }
         mine.showcase = Array(items.prefix(60))
+        mine.wishlist = Wishlist.shared.items
         // Wife Pack pulls are a free gift, so they stay off the leaderboard
         let packValue: Double = store.pulls.filter { $0.tier != Packs.wifePack.name }.reduce(0) { $0 + $1.price }
         mine.collection_value = ((packValue + tycoon.collectionValue) * 100).rounded() / 100

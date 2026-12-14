@@ -89,7 +89,7 @@ struct CountPicker: View {
             ForEach(CountPicker.choices, id: \.self) { n in
                 Button {
                     count = n
-                    UISelectionFeedbackGenerator().selectionChanged()
+                    Haptics.select()
                 } label: {
                     Text("×\(n)")
                         .font(.system(size: 15, weight: .bold))

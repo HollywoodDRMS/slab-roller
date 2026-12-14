@@ -158,11 +158,10 @@ jobs:
             wait $rec || true
             xcrun simctl terminate "$udid" com.slabroller.app || true
           }
-          # 1) the Wife Pack on the Packs page, then opening three of them
-          rec_run wifepage 10 -startTab 0 -startPack 0
-          rec_run wife 50 -startTab 0 -startPack 0 -autoOpen 1 -autoCount 3
-          # 2) a One Piece Tycoon pack with the new odds
-          rec_run onepiece 30 -startTab 4 -autoTycoon 2
+          # 1) card search, the icon picker, and Higher or Lower
+          rec_run search 12 -startTab 3 -autoSearch Gardevoir
+          rec_run icons 8 -startTab 3 -autoIcons 1
+          rec_run higherlower 28 -startTab 3 -autoHL 1
           ls -la shots
 
       - name: Save screenshots to the screenshots branch
