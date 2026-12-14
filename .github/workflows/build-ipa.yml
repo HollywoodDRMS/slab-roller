@@ -162,6 +162,7 @@ jobs:
           rec_run search 12 -startTab 3 -autoSearch Gardevoir
           rec_run icons 8 -startTab 3 -autoIcons 1
           rec_run higherlower 28 -startTab 3 -autoHL 1
+          rec_run mystery 40 -startTab 4 -autoMystery 1
           ls -la shots
 
       - name: Save screenshots to the screenshots branch

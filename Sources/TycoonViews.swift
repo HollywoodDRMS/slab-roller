@@ -61,12 +61,14 @@ struct TycoonView: View {
 
     @EnvironmentObject var cardShop: CardShop
     @State private var autoShop = false
+    @State private var autoMystery = UserDefaults.standard.bool(forKey: "autoMystery")
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     TycoonHeader()
+                    NavigationLink { MysteryBoxView() } label: { MysteryEntryRow() }
                     GradingPanel(revealing: $revealing)
                     SealedVault()
                     NavigationLink { TycoonBinders() } label: { bindersRow }
@@ -105,6 +107,7 @@ struct TycoonView: View {
             .fullScreenCover(item: $revealing) { job in GradeReveal(job: job).holdsPopups() }
             .fullScreenCover(item: $autoCard) { c in TycoonCardViewer(card: c, owned: true) }
             .navigationDestination(isPresented: $autoShop) { ShopFront() }
+            .navigationDestination(isPresented: $autoMystery) { MysteryBoxView() }
             .confirmationDialog("Sell nothing, keep nothing: start the tycoon over?", isPresented: $confirmRestart, titleVisibility: .visible) {
                 Button("Start over", role: .destructive) { tycoon.restart(); cardShop.restart() }
                 Button("Cancel", role: .cancel) {}
