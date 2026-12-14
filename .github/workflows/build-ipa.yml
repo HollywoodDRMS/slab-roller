@@ -157,14 +157,10 @@ jobs:
             wait $rec || true
             xcrun simctl terminate "$udid" com.slabroller.app || true
           }
-          # 1) a raw card in the viewer, with its price history chart under it
-          rec_run viewer 14 -startTab 2 -seedPack 11 -autoTilt 2
-          # 2) a Tycoon rip (achievement banners show up after it)
-          rec_run tycoon 30 -startTab 4 -autoTycoon 1
-          # 3) the card shop: stocked, left alone for an hour, then live customers
-          rec_run shop 40 -startTab 4 -autoShop 1
-          # 4) Price check: 10 rounds of guessing
-          rec_run guess 58 -startTab 3 -autoGuess 1
+          # 1) the Play part of the Friends tab (demo data, nothing goes to the server)
+          rec_run play 12 -startTab 1 -autoPlayTab 1 -demoVersus 1
+          # 2) a trade-up ladder, picking by itself
+          rec_run ladder 26 -startTab 1 -autoPlayTab 1 -demoVersus 1 -autoLadder 1
           ls -la shots
 
       - name: Save screenshots to the screenshots branch

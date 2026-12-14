@@ -49,6 +49,12 @@ struct Player: Codable, Identifiable, Hashable {
     var tycoon_net_worth: Double
     var packs_opened: Int
     var showcase: [TradeItem]
+    // Weekly race (missing on old rows, so optional)
+    var race_week: String? = nil
+    var race_base: Double? = nil
+    var race_gain: Double? = nil
+    var last_week: String? = nil
+    var last_gain: Double? = nil
 }
 
 struct Trade: Codable, Identifiable, Hashable {
@@ -91,7 +97,9 @@ final class Online: ObservableObject {
     @Published private(set) var leaders: [Player] = []
     @Published private(set) var friends: [Player] = []
     @Published private(set) var trades: [Trade] = []
-    @Published private(set) var names: [UUID: String] = [:]
+    @Published var names: [UUID: String] = [:]
+    @Published var battles: [Battle] = []
+    @Published var ladders: [Ladder] = []
     @Published var message = ""
 
     var enabled: Bool { !OnlineConfig.url.isEmpty && !OnlineConfig.key.isEmpty }
@@ -114,7 +122,7 @@ final class Online: ObservableObject {
 
     // MARK: Plumbing
 
-    private func request(_ path: String, method: String = "GET", body: Data? = nil,
+    func request(_ path: String, method: String = "GET", body: Data? = nil,
                          prefer: String? = nil, auth: Bool = true) async throws -> Data {
         guard enabled, let url = URL(string: OnlineConfig.url + path) else { throw OnlineError.off }
         var req = URLRequest(url: url)
@@ -157,7 +165,7 @@ final class Online: ObservableObject {
         return access
     }
 
-    private func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
+    func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
         try JSONDecoder().decode(type, from: data)
     }
 
@@ -204,12 +212,25 @@ final class Online: ObservableObject {
     func sync(store: Store, tycoon: TycoonStore) async {
         guard enabled, var mine = me else { return }
         await settleTrades(store: store, tycoon: tycoon)
+        await settleBattles(tycoon: tycoon)
+        await settleLadders(store: store)
         var items: [TradeItem] = store.pulls.map { TradeItem(pull: $0) } + tycoon.cards.map { TradeItem(card: $0) }
         items.sort { $0.price > $1.price }
         mine.showcase = Array(items.prefix(60))
         mine.collection_value = ((store.pullsValue + tycoon.collectionValue) * 100).rounded() / 100
         mine.tycoon_net_worth = (tycoon.netWorth * 100).rounded() / 100
         mine.packs_opened = store.packsOpened + tycoon.packsOpened
+        // Weekly race: a new week starts from today's net worth
+        let week: String = Race.week()
+        if mine.race_week != week {
+            if let old = mine.race_week, !old.isEmpty {
+                mine.last_week = old
+                mine.last_gain = mine.race_gain ?? 0
+            }
+            mine.race_week = week
+            mine.race_base = mine.tycoon_net_worth
+        }
+        mine.race_gain = ((mine.tycoon_net_worth - (mine.race_base ?? mine.tycoon_net_worth)) * 100).rounded() / 100
         do {
             let body = try JSONEncoder().encode(mine)
             _ = try await request("/rest/v1/players?id=eq.\(mine.id.uuidString)", method: "PATCH", body: body,
@@ -340,6 +361,38 @@ final class Online: ObservableObject {
         await loadTrades()
     }
 
+    // MARK: Screenshot demo (CI only, nothing is sent to the server)
+
+    func demo(pool: PoolStore) async {
+        if pool.cards.isEmpty { await pool.refresh() }
+        let mine = Player(id: UUID(), username: "Hollywood", collection_value: 1234, tycoon_net_worth: 980, packs_opened: 50,
+                          showcase: [], race_week: Race.week(), race_base: 700, race_gain: 280)
+        let her = Player(id: UUID(), username: "Wifey", collection_value: 1500, tycoon_net_worth: 1100, packs_opened: 61,
+                         showcase: [], race_week: Race.week(), race_base: 905, race_gain: 195,
+                         last_week: Race.lastWeek(), last_gain: 140)
+        me = mine
+        friends = [her]
+        names[mine.id] = mine.username
+        names[her.id] = her.username
+        let items: [TradeItem] = (0..<6).compactMap { _ in pool.randomCard(from: 1, to: 40) }
+            .map { TradeItem(pull: PackPull(card: $0, tier: "Battle")) }
+        guard items.count == 6 else { return }
+        let a = Array(items[0..<3]), b = Array(items[3..<6])
+        battles = [
+            Battle(id: UUID(), from_id: her.id, to_id: mine.id, set_id: "demo", set_name: "Prismatic Evolutions",
+                   pack_price: 9.99, pack_image: "", count: 3, status: "open", from_cards: a,
+                   from_value: a.reduce(0) { $0 + $1.price }, to_cards: [], to_value: 0, winner: nil, settled: false),
+            Battle(id: UUID(), from_id: mine.id, to_id: her.id, set_id: "demo", set_name: "Surging Sparks",
+                   pack_price: 5.49, pack_image: "", count: 3, status: "done", from_cards: b,
+                   from_value: b.reduce(0) { $0 + $1.price }, to_cards: a, to_value: a.reduce(0) { $0 + $1.price },
+                   winner: b.reduce(0) { $0 + $1.price } >= a.reduce(0) { $0 + $1.price } ? mine.id : her.id, settled: true),
+        ]
+        if let made = Ladder.make(pool: pool) {
+            ladders = [Ladder(id: UUID(), from_id: her.id, to_id: mine.id, starter: made.0, steps: made.1, status: "open",
+                              from_picks: [2, 1, 0, 1, 2], from_score: 0, to_picks: nil, to_score: 0, winner: nil, settled: false)]
+        }
+    }
+
     // MARK: Moving cards in and out of this phone's collections
 
     static func owns(_ item: TradeItem, store: Store, tycoon: TycoonStore) -> Bool {
@@ -354,10 +407,10 @@ final class Online: ObservableObject {
         }
     }
 
-    static func add(_ item: TradeItem, store: Store, tycoon: TycoonStore) {
-        if item.kind == "pull", let pull = item.pull, !store.pulls.contains(where: { $0.id == pull.id }) {
+    static func add(_ item: TradeItem, store: Store?, tycoon: TycoonStore?) {
+        if item.kind == "pull", let store, let pull = item.pull, !store.pulls.contains(where: { $0.id == pull.id }) {
             store.pulls.insert(pull, at: 0)
-        } else if item.kind == "tycoon", let card = item.tycoonCard, !tycoon.cards.contains(where: { $0.id == card.id }) {
+        } else if item.kind == "tycoon", let tycoon, let card = item.tycoonCard, !tycoon.cards.contains(where: { $0.id == card.id }) {
             tycoon.cards.insert(card, at: 0)
         }
     }

@@ -60,6 +60,66 @@ drop policy if exists "start a trade" on public.trades;
 create policy "start a trade" on public.trades for insert with check (auth.uid() = from_id);
 drop policy if exists "answer a trade" on public.trades;
 create policy "answer a trade" on public.trades for update using (auth.uid() = from_id or auth.uid() = to_id);
+
+-- Weekly race: Tycoon net worth growth since Monday
+alter table public.players add column if not exists race_week text not null default '';
+alter table public.players add column if not exists race_base numeric not null default 0;
+alter table public.players add column if not exists race_gain numeric not null default 0;
+alter table public.players add column if not exists last_week text not null default '';
+alter table public.players add column if not exists last_gain numeric not null default 0;
+
+-- Pack battles: same packs, higher total takes every card
+create table if not exists public.battles (
+  id uuid primary key default gen_random_uuid(),
+  from_id uuid not null references public.players on delete cascade,
+  to_id uuid not null references public.players on delete cascade,
+  set_id text not null,
+  set_name text not null,
+  pack_price numeric not null,
+  pack_image text not null default '',
+  count int not null default 1,
+  status text not null default 'open',
+  from_cards jsonb not null default '[]'::jsonb,
+  from_value numeric not null default 0,
+  to_cards jsonb not null default '[]'::jsonb,
+  to_value numeric not null default 0,
+  winner uuid,
+  settled boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.battles enable row level security;
+drop policy if exists "see my battles" on public.battles;
+create policy "see my battles" on public.battles for select using (auth.uid() = from_id or auth.uid() = to_id);
+drop policy if exists "start a battle" on public.battles;
+create policy "start a battle" on public.battles for insert with check (auth.uid() = from_id);
+drop policy if exists "play a battle" on public.battles;
+create policy "play a battle" on public.battles for update using (auth.uid() = from_id or auth.uid() = to_id);
+
+-- Trade-up ladders: same choices for both, prices hidden, best total wins
+create table if not exists public.ladders (
+  id uuid primary key default gen_random_uuid(),
+  from_id uuid not null references public.players on delete cascade,
+  to_id uuid not null references public.players on delete cascade,
+  starter jsonb not null,
+  steps jsonb not null,
+  status text not null default 'open',
+  from_picks jsonb,
+  from_score numeric not null default 0,
+  to_picks jsonb,
+  to_score numeric not null default 0,
+  winner uuid,
+  settled boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.ladders enable row level security;
+drop policy if exists "see my ladders" on public.ladders;
+create policy "see my ladders" on public.ladders for select using (auth.uid() = from_id or auth.uid() = to_id);
+drop policy if exists "start a ladder" on public.ladders;
+create policy "start a ladder" on public.ladders for insert with check (auth.uid() = from_id);
+drop policy if exists "play a ladder" on public.ladders;
+create policy "play a ladder" on public.ladders for update using (auth.uid() = from_id or auth.uid() = to_id);
+
+notify pgrst, 'reload schema';
 """
 
 

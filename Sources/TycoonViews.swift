@@ -504,6 +504,8 @@ struct SealedVault: View {
 
 struct TycoonRip: View {
     let opened: OpenedProduct
+    /// Pack battles: the cards don't go to your collection; this gets them when you're done
+    var battleDone: (([OwnedCard]) -> Void)? = nil
     @EnvironmentObject var tycoon: TycoonStore
     @Environment(\.dismiss) private var dismiss
 
@@ -532,8 +534,12 @@ struct TycoonRip: View {
             case .cards: cardStage
             case .between: betweenStage
             case .results:
-                TycoonResults(packs: $packs, setName: opened.set.info.name, paid: opened.product.price,
-                              onView: { viewing = $0 }, onDone: { finish() })
+                if battleDone != nil {
+                    BattleRipSummary(packs: packs, onView: { viewing = $0 }, onDone: { finish() })
+                } else {
+                    TycoonResults(packs: $packs, setName: opened.set.info.name, paid: opened.product.price,
+                                  onView: { viewing = $0 }, onDone: { finish() })
+                }
             }
             if stage != .results { topBar }
         }
@@ -740,6 +746,11 @@ struct TycoonRip: View {
 
     /// Leaving: anything not sold is kept, so nothing is ever lost
     private func finish() {
+        if let battleDone {
+            battleDone(packs.flatMap { $0.cards })
+            dismiss()
+            return
+        }
         for p in packs where !p.decided { tycoon.keep(p) }
         dismiss()
     }

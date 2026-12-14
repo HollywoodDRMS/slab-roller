@@ -6,10 +6,11 @@ struct SocialView: View {
     @EnvironmentObject var online: Online
     @EnvironmentObject var store: Store
     @EnvironmentObject var tycoon: TycoonStore
-    @State private var section = Part.leaderboard
+    @EnvironmentObject var pool: PoolStore
+    @State private var section: Part = UserDefaults.standard.bool(forKey: "autoPlayTab") ? .play : .leaderboard
 
     enum Part: String, CaseIterable, Identifiable {
-        case leaderboard = "Leaderboard", friends = "Friends", trades = "Trades"
+        case leaderboard = "Leaders", friends = "Friends", play = "Play", trades = "Trades"
         var id: Self { self }
     }
 
@@ -31,6 +32,7 @@ struct SocialView: View {
                             switch section {
                             case .leaderboard: LeaderboardList()
                             case .friends: FriendsList()
+                            case .play: VersusHub()
                             case .trades: TradesList()
                             }
                             if !online.message.isEmpty {
@@ -45,6 +47,7 @@ struct SocialView: View {
             .background(AppBackground())
             .navigationTitle("Friends")
             .task {
+                if UserDefaults.standard.bool(forKey: "demoVersus") { await online.demo(pool: pool); return }
                 await online.loadMe()
                 await refreshAll()
             }
@@ -56,6 +59,7 @@ struct SocialView: View {
         await online.loadLeaders(by: "collection_value")
         await online.loadFriends()
         await online.loadTrades()
+        await online.loadVersus()
     }
 }
 
