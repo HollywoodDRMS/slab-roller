@@ -157,7 +157,8 @@ struct PackMaker {
 
     /// Premium Boosters (PRB) are built differently from the main sets
     var premium: Bool {
-        set.info.isOnePiece && (set.info.code.uppercased().hasPrefix("PRB") || set.info.name.localizedCaseInsensitiveContains("premium booster"))
+        let info: TycoonSetInfo = self.set.info
+        return info.isOnePiece && (info.code.uppercased().hasPrefix("PRB") || info.name.localizedCaseInsensitiveContains("premium booster"))
     }
 
     static func chance(_ p: Double) -> Bool { Double.random(in: 0..<1) < p }
