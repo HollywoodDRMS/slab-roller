@@ -220,12 +220,7 @@ def japanese_sets():
         except RuntimeError:
             continue
         best, est = best_prices(prices)
-        # (looking for the famous promos: how TCGplayer lists them)
-        for prod in products:
-            if LOOK.search(prod.get("name", "")):
-                rec = [p for p in prices if p["productId"] == prod["productId"]]
-                print(f"JP LOOK: {prod.get('name')} | group {g.get('name')} | number {number_of(prod)!r} | "
-                      f"image {bool(prod.get('imageUrl'))} | prices {[(r.get('subTypeName'), r.get('marketPrice'), r.get('lowPrice'), r.get('midPrice')) for r in rec]}")
+        remember_pictures(products, g.get("name", ""))
         # high-value Japanese singles (promos and trophies too) go in the card list
         year = (g.get("publishedOn") or "0")[:4]
         year = int(year) if year.isdigit() else 0
@@ -244,7 +239,31 @@ def japanese_sets():
     return found
 
 
-LOOK = re.compile(r"illustrator|trophy|topsun|snap|fujishima|ochiai|xime|daisuki|kangaskhan|tamamushi|no rarity|super battle", re.I)
+# Every product with a picture (both languages), for finding pictures by name: ("name | group | number", url)
+IMAGE_INDEX = []
+
+
+def remember_pictures(products, group_name):
+    for prod in products:
+        if prod.get("imageUrl") and prod.get("imageCount", 1) != 0:
+            IMAGE_INDEX.append((f"{prod.get('name', '')} | {group_name} | {number_of(prod)}".lower(), prod["imageUrl"]))
+
+
+def find_picture(words):
+    words = [w.lower() for w in words]
+    return next((url for text, url in IMAGE_INDEX if all(w in text for w in words)), None)
+
+
+def pokemontcg_picture(ptcg):
+    """The Pokémon TCG API picture for a card id like ex8-107, if it loads"""
+    set_id, number = ptcg.rsplit("-", 1)
+    url = f"https://images.pokemontcg.io/{set_id}/{number}_hires.png"
+    try:
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "slab-roller"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return url if r.status == 200 else None
+    except Exception:
+        return None
 
 # Japanese cards worth $250+ (filled in by japanese_sets)
 JP_HIGH = []
@@ -276,11 +295,7 @@ def main(out_path):
             continue
 
         best, est = best_prices(prices)
-        for prod in products:
-            if LOOK.search(prod.get("name", "")):
-                rec = [p for p in prices if p["productId"] == prod["productId"]]
-                print(f"EN LOOK: {prod.get('name')} | group {g.get('name')} | number {number_of(prod)!r} | "
-                      f"image {bool(prod.get('imageUrl'))} | prices {[(r.get('subTypeName'), r.get('marketPrice'), r.get('lowPrice'), r.get('midPrice')) for r in rec]}")
+        remember_pictures(products, g.get("name", ""))
 
         st = make_set("pokemon", g, products, best, est)
         if st:
@@ -339,33 +354,31 @@ def main(out_path):
         grails = json.load(open(os.path.join(os.path.dirname(__file__), "grails.json"), encoding="utf-8"))["cards"]
         real = 0
         for gr in grails:
-            image = "bundle:" + gr["id"]
-            # Japanese promos and trophies: TCGplayer's own picture of that card, found by name
-            if gr.get("match") and not gr.get("ptcg"):
-                words = [w.lower() for w in gr["match"]]
-                hit = next((c for c in sorted(JP_HIGH + cards, key=lambda c: -c[4])
-                            if str(c[5]).startswith("http") and all(w in c[1].lower() for w in words)), None)
-                if hit:
-                    image = hit[5]
-                    real += 1
-                    print(f"picture for {gr['name']}: {hit[1]}")
-                else:
-                    print(f"no TCGplayer match for {gr['name']} ({words})")
-            # English cards: the real picture from the Pokémon TCG API, if it loads
+            image = None
             if gr.get("ptcg"):
-                set_id, number = gr["ptcg"].rsplit("-", 1)
-                url = f"https://images.pokemontcg.io/{set_id}/{number}_hires.png"
-                try:
-                    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "slab-roller"})
-                    with urllib.request.urlopen(req, timeout=15) as r:
-                        if r.status == 200:
-                            image = url
-                            real += 1
-                except Exception:
-                    print(f"no picture for {gr['name']} ({url})")
-            cards.append([gr["id"], gr["name"], gr["set"], gr["year"], gr["price"], image,
+                image = pokemontcg_picture(gr["ptcg"])
+            if not image and gr.get("match"):
+                image = find_picture(gr["match"])
+            if image:
+                real += 1
+            else:
+                print(f"no picture for {gr['name']}")
+            cards.append([gr["id"], gr["name"], gr["set"], gr["year"], gr["price"], image or ("bundle:" + gr["id"]),
                           gr.get("type", ""), "Grail", gr["grade"]])
         print(f"added {len(grails)} grails, {real} with real pictures")
+        # high-end raw cards (tools/highend.json): replace TCGplayer's own row for the same card
+        high = json.load(open(os.path.join(os.path.dirname(__file__), "highend.json"), encoding="utf-8"))["cards"]
+        real = 0
+        for h in high:
+            image = (pokemontcg_picture(h["ptcg"]) if h.get("ptcg") else None) or \
+                    (find_picture(h["match"]) if h.get("match") else None)
+            if image:
+                real += 1
+                if not h.get("ptcg"):
+                    cards = [c for c in cards if c[5] != image]
+            cards.append([h["id"], h["name"], h["set"], h["year"], h["price"], image or ("bundle:" + h["id"]),
+                          h.get("type", ""), "High-end"])
+        print(f"added {len(high)} high-end cards, {real} with real pictures")
     except Exception as e:
         print(f"grails failed: {e}")
     out = {

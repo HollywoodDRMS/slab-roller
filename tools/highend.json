@@ -1,0 +1,702 @@
+{
+ "note": "Raw (ungraded) values of high-end cards, from the price-app screen recordings the user sent on Dec 14 2026.",
+ "cards": [
+  {
+   "id": "high-001",
+   "name": "Raichu (Prerelease)",
+   "set": "Base Set Prerelease Promo",
+   "number": "14/102",
+   "year": 1999,
+   "price": 1335247,
+   "sold": "raw market",
+   "type": "Lightning",
+   "ptcg": "base1-14",
+   "match": null
+  },
+  {
+   "id": "high-002",
+   "name": "Pikachu Illustrator (JP)",
+   "set": "Unnumbered Promos (1997)",
+   "number": "",
+   "year": 1998,
+   "price": 1000000,
+   "sold": "raw market",
+   "type": "Lightning",
+   "ptcg": null,
+   "match": [
+    "pokemon illustrator"
+   ]
+  },
+  {
+   "id": "high-003",
+   "name": "Trophy Pikachu - Silver - 1st Tournament (JP)",
+   "set": "Miscellaneous Promo",
+   "number": "2",
+   "year": 1997,
+   "price": 275000,
+   "sold": "raw market",
+   "type": "Lightning",
+   "ptcg": null,
+   "match": [
+    "trophy pikachu",
+    "silver"
+   ]
+  },
+  {
+   "id": "high-004",
+   "name": "Trophy Pikachu - Gold - 1st Tournament (JP)",
+   "set": "Miscellaneous Promo",
+   "number": "1",
+   "year": 1997,
+   "price": 250000,
+   "sold": "raw market",
+   "type": "Lightning",
+   "ptcg": null,
+   "match": [
+    "trophy pikachu",
+    "gold"
+   ]
+  },
+  {
+   "id": "high-005",
+   "name": "Trophy Pikachu - Bronze - 1st Tournament (JP)",
+   "set": "Miscellaneous Promo",
+   "number": "3",
+   "year": 1997,
+   "price": 350000,
+   "sold": "raw market",
+   "type": "Lightning",
+   "ptcg": null,
+   "match": [
+    "trophy pikachu",
+    "bronze"
+   ]
+  },
+  {
+   "id": "high-006",
+   "name": "Kangaskhan (Family Event Trophy Card)",
+   "set": "Miscellaneous Promo",
+   "number": "115",
+   "year": 1998,
+   "price": 340188,
+   "sold": "raw market",
+   "type": "Colorless",
+   "ptcg": null,
+   "match": [
+    "kangaskhan",
+    "family event"
+   ]
+  },
+  {
+   "id": "high-007",
+   "name": "Pikachu (Y Fujishima) (JP)",
+   "set": "Art Academy (JP)",
+   "number": "",
+   "year": 2015,
+   "price": 65000,
+   "sold": "raw market",
+   "type": "Lightning",
+   "ptcg": null,
+   "match": [
+    "pikachu",
+    "fujishima"
+   ]
+  },
+  {
+   "id": "high-008",
+   "name": "Magikarp (JP)",
+   "set": "Unnumbered Promos (1999)",
+   "number": "129",
+   "year": 1999,
+   "price": 42505,
+   "sold": "raw market",
+   "type": "Water",
+   "ptcg": null,
+   "match": [
+    "magikarp",
+    "unnumbered"
+   ]
+  },
+  {
+   "id": "high-009",
+   "name": "Tropical Wind (JP)",
+   "set": "Unnumbered Promos (1999)",
+   "number": "",
+   "year": 1999,
+   "price": 33333.33,
+   "sold": "raw market",
+   "type": "Colorless",
+   "ptcg": null,
+   "match": [
+    "tropical wind"
+   ]
+  },
+  {
+   "id": "high-010",
+   "name": "Mew ex (CN)",
+   "set": "Chinese Promo",
+   "number": "003/SV-P",
+   "year": 2023,
+   "price": 24999.99,
+   "sold": "raw market",
+   "type": "Psychic",
+   "ptcg": null,
+   "match": [
+    "mew ex",
+    "003/sv-p"
+   ]
+  },
+  {
+   "id": "high-011",
+   "name": "Ishihara GX",
+   "set": "Miscellaneous Promo",
+   "number": "",
+   "year": 2023,
+   "price": 22000,
+   "sold": "raw market",
+   "type": "Colorless",
+   "ptcg": null,
+   "match": [
+    "ishihara"
+   ]
+  },
+  {
+   "id": "high-012",
+   "name": "Mudkip Gold Star (JP)",
+   "set": "Rocket Gang Strikes Back (1st Edition)",
+   "number": "033/084",
+   "year": 2004,
+   "price": 20067.33,
+   "sold": "raw market",
+   "type": "Water",
+   "ptcg": null,
+   "match": [
+    "mudkip",
+    "033/084"
+   ]
+  },
+  {
+   "id": "high-013",
+   "name": "Charizard (1st Edition)",
+   "set": "Base Set (1st Edition & Shadowless)",
+   "number": "4/102",
+   "year": 1999,
+   "price": 16800,
+   "sold": "raw market",
+   "type": "Fire",
+   "ptcg": "base1-4",
+   "match": null
+  },
+  {
+   "id": "high-014",
+   "name": "Rayquaza Gold Star",
+   "set": "EX Deoxys",
+   "number": "107/107",
+   "year": 2005,
+   "price": 15176.19,
+   "sold": "raw market",
+   "type": "Colorless",
+   "ptcg": "ex8-107",
+   "match": null
+  },
+  {
+   "id": "high-015",
+   "name": "Charizard (Secret Rare)",
+   "set": "Skyridge",
+   "number": "146/144",
+   "year": 2003,
+   "price": 13880,
+   "sold": "raw market",
+   "type": "Fire",
+   "ptcg": "ecard3-146",
+   "match": null
+  },
+  {
+   "id": "high-016",
+   "name": "Mew EX [Top Prize]",
+   "set": "League & Championship Promo",
+   "number": "151/165",
+   "year": 2023,
+   "price": 12000,
+   "sold": "raw market",
+   "type": "Psychic",
+   "ptcg": "sv3pt5-151",
+   "match": null
+  },
+  {
+   "id": "high-017",
+   "name": "Umbreon (Daisuki Club 7,200 Pts) (JP)",
+   "set": "L-P Promotional Cards",
+   "number": "054/L-P",
+   "year": 2009,
+   "price": 11500,
+   "sold": "raw market",
+   "type": "Psychic",
+   "ptcg": null,
+   "match": [
+    "umbreon",
+    "054/l-p"
+   ]
+  },
+  {
+   "id": "high-018",
+   "name": "Lugia (Secret Rare)",
+   "set": "Aquapolis",
+   "number": "149/147",
+   "year": 2003,
+   "price": 11094.61,
+   "sold": "raw market",
+   "type": "Colorless",
+   "ptcg": "ecard2-149",
+   "match": null
+  },
+  {
+   "id": "high-019",
+   "name": "Charizard Gold Star (Delta Species)",
+   "set": "EX Dragon Frontiers",
+   "number": "100/101",
+   "year": 2006,
+   "price": 10894.1,
+   "sold": "raw market",
+   "type": "Fire",
+   "ptcg": "ex15-100",
+   "match": null
+  },
+  {
+   "id": "high-020",
+   "name": "Charizard (No Rarity) (JP)",
+   "set": "Expansion Pack (No Rarity)",
+   "number": "",
+   "year": 1996,
+   "price": 10800,
+   "sold": "raw market",
+   "type": "Fire",
+   "ptcg": null,
+   "match": [
+    "charizard",
+    "no rarity"
+   ]
+  },
+  {
+   "id": "high-021",
+   "name": "Torchic Gold Star",
+   "set": "EX Team Rocket Returns",
+   "number": "108/109",
+   "year": 2004,
+   "price": 10617.21,
+   "sold": "raw market",
+   "type": "Fire",
+   "ptcg": "ex7-108",
+   "match": null
+  },
+  {
+   "id": "high-022",
+   "name": "Team Rocket's Mewtwo ex [Top Prize]",
+   "set": "League & Championship Promo",
+   "number": "081/182",
+   "year": 2025,
+   "price": 10500,
+   "sold": "raw market",
+   "type": "Psychic",
+   "ptcg": "sv10-81",
+   "match": null
+  },
+  {
+   "id": "high-023",
+   "name": "Umbreon Gold Star",
+   "set": "POP Series 5",
+   "number": "17/17",
+   "year": 2007,
+   "price": 10100,
+   "sold": "raw market",
+   "type": "Psychic",
+   "ptcg": "pop5-17",
+   "match": null
+  },
+  {
+   "id": "high-024",
+   "name": "Charizard Gold Star (JP)",
+   "set": "EX Dragon Frontiers (Japanese)",
+   "number": "052/068",
+   "year": 2006,
+   "price": 10100,
+   "sold": "raw market",
+   "type": "Fire",
+   "ptcg": null,
+   "match": [
+    "charizard",
+    "052/068"
+   ]
+  },
+  {
+   "id": "high-025",
+   "name": "Mimikyu (JP)",
+   "set": "Sun & Moon Promos (JP)",
+   "number": "289/SM-P",
+   "year": 2018,
+   "price": 10086.35,
+   "sold": "raw market",
+   "type": "Psychic",
+   "ptcg": null,
+   "match": [
+    "mimikyu",
+    "289/sm-p"
+   ]
+  },
+  {
+   "id": "high-026",
+   "name": "Poncho Pikachu Charizard X (JP)",
+   "set": "XY Promos (JP)",
+   "number": "207/XY-P",
+   "year": 2016,
+   "price": 10047.62,
+   "sold": "raw market",
+   "type": "Lightning",
+   "ptcg": null,
+   "match": [
+    "207/xy-p"
+   ]
+  },
+  {
+   "id": "high-027",
+   "name": "Mewtwo Gold Star",
+   "set": "EX Holon Phantoms",
+   "number": "103/110",
+   "year": 2006,
+   "price": 9200,
+   "sold": "raw market",
+   "type": "Psychic",
+   "ptcg": "ex13-103",
+   "match": null
+  },
+  {
+   "id": "high-028",
+   "name": "Lugia (JP)",
+   "set": "L-P Promotional Cards",
+   "number": "066/L-P",
+   "year": 2010,
+   "price": 8500,
+   "sold": "raw market",
+   "type": "Colorless",
+   "ptcg": null,
+   "match": [
+    "lugia",
+    "066/l-p"
+   ]
+  },
+  {
+   "id": "high-029",
+   "name": "Shining Charizard (1st Edition)",
+   "set": "Neo Destiny",
+   "number": "107/105",
+   "year": 2002,
+   "price": 8092,
+   "sold": "raw market",
+   "type": "Fire",
+   "ptcg": "neo4-107",
+   "match": null
+  },
+  {
+   "id": "high-030",
+   "name": "Mario Pikachu Pokemon Center Promo (JP)",
+   "set": "XY Promos (JP)",
+   "number": "294/XY-P",
+   "year": 2016,
+   "price": 7648.38,
+   "sold": "raw market",
+   "type": "Lightning",
+   "ptcg": null,
+   "match": [
+    "294/xy-p"
+   ]
+  },
+  {
+   "id": "high-031",
+   "name": "Arceus (CoroCoro Ichiban! Winner) (JP)",
+   "set": "2009 Pokemon Card Design Contest",
+   "number": "",
+   "year": 2009,
+   "price": 7139,
+   "sold": "raw market",
+   "type": "Colorless",
+   "ptcg": null,
+   "match": [
+    "arceus",
+    "corocoro"
+   ]
+  },
+  {
+   "id": "high-032",
+   "name": "Reshiram [15th Anniversary] (JP)",
+   "set": "Miscellaneous Promo",
+   "number": "055/053",
+   "year": 2011,
+   "price": 6852.5,
+   "sold": "raw market",
+   "type": "Fire",
+   "ptcg": null,
+   "match": [
+    "reshiram",
+    "055/053"
+   ]
+  },
+  {
+   "id": "high-033",
+   "name": "Tropical Tidal Wave",
+   "set": "Nintendo Promos",
+   "number": "36",
+   "year": 2010,
+   "price": 6499.99,
+   "sold": "raw market",
+   "type": "Colorless",
+   "ptcg": null,
+   "match": [
+    "tropical tidal wave"
+   ]
+  },
+  {
+   "id": "high-034",
+   "name": "Gengar (JP) Vending Masaki Promo",
+   "set": "Vending Masaki Promo (JP)",
+   "number": "94",
+   "year": 1998,
+   "price": 6377.02,
+   "sold": "raw market",
+   "type": "Psychic",
+   "ptcg": null,
+   "match": [
+    "gengar",
+    "vending"
+   ]
+  },
+  {
+   "id": "high-035",
+   "name": "Mew ex (JP) PLAY Promo",
+   "set": "PLAY Promotional Cards",
+   "number": "007/PLAY",
+   "year": 2004,
+   "price": 6225.52,
+   "sold": "raw market",
+   "type": "Psychic",
+   "ptcg": null,
+   "match": [
+    "mew ex",
+    "007/play"
+   ]
+  },
+  {
+   "id": "high-036",
+   "name": "Gengar (JP) Pokemon Web 1st Edition",
+   "set": "Pokemon Web",
+   "number": "047/048",
+   "year": 2002,
+   "price": 5997,
+   "sold": "raw market",
+   "type": "Psychic",
+   "ptcg": null,
+   "match": [
+    "gengar",
+    "047/048"
+   ]
+  },
+  {
+   "id": "high-037",
+   "name": "Gengar (JP) Pokemon Web",
+   "set": "Pokemon Web",
+   "number": "047/048",
+   "year": 2002,
+   "price": 5873.18,
+   "sold": "raw market",
+   "type": "Psychic",
+   "ptcg": null,
+   "match": [
+    "gengar",
+    "047/048"
+   ]
+  },
+  {
+   "id": "high-038",
+   "name": "Espeon Gold Star (JP)",
+   "set": "PLAY Promotional Cards",
+   "number": "025/PLAY",
+   "year": 2005,
+   "price": 5750.36,
+   "sold": "raw market",
+   "type": "Psychic",
+   "ptcg": null,
+   "match": [
+    "espeon",
+    "025/play"
+   ]
+  },
+  {
+   "id": "high-039",
+   "name": "Pikachu Gold Star",
+   "set": "EX Holon Phantoms",
+   "number": "104/110",
+   "year": 2006,
+   "price": 5719.05,
+   "sold": "raw market",
+   "type": "Lightning",
+   "ptcg": "ex13-104",
+   "match": null
+  },
+  {
+   "id": "high-040",
+   "name": "Poncho Pikachu Rayquaza X (JP)",
+   "set": "XY Promos (JP)",
+   "number": "231/XY-P",
+   "year": 2016,
+   "price": 5100,
+   "sold": "raw market",
+   "type": "Lightning",
+   "ptcg": null,
+   "match": [
+    "231/xy-p"
+   ]
+  },
+  {
+   "id": "high-041",
+   "name": "Mudkip Gold Star",
+   "set": "EX Team Rocket Returns",
+   "number": "107/109",
+   "year": 2004,
+   "price": 5031.5,
+   "sold": "raw market",
+   "type": "Water",
+   "ptcg": "ex7-107",
+   "match": null
+  },
+  {
+   "id": "high-042",
+   "name": "Poncho Pikachu Rayquaza Y (JP)",
+   "set": "XY Promos (JP)",
+   "number": "230/XY-P",
+   "year": 2016,
+   "price": 5000,
+   "sold": "raw market",
+   "type": "Lightning",
+   "ptcg": null,
+   "match": [
+    "230/xy-p"
+   ]
+  },
+  {
+   "id": "high-043",
+   "name": "Rayquaza Gold Star (JP)",
+   "set": "Clash of Blue Sky",
+   "number": "067/082",
+   "year": 2005,
+   "price": 5000,
+   "sold": "raw market",
+   "type": "Colorless",
+   "ptcg": null,
+   "match": [
+    "rayquaza",
+    "067/082"
+   ]
+  },
+  {
+   "id": "high-044",
+   "name": "Giovanni's Scheme (JP)",
+   "set": "XY Promos (JP)",
+   "number": "277/XY-P",
+   "year": 2016,
+   "price": 5000,
+   "sold": "raw market",
+   "type": "Colorless",
+   "ptcg": null,
+   "match": [
+    "277/xy-p"
+   ]
+  },
+  {
+   "id": "high-045",
+   "name": "Rayquaza EX (KR)",
+   "set": "Miscellaneous Promo",
+   "number": "051",
+   "year": 2015,
+   "price": 5000,
+   "sold": "raw market",
+   "type": "Colorless",
+   "ptcg": null,
+   "match": [
+    "rayquaza ex",
+    "kr"
+   ]
+  },
+  {
+   "id": "high-046",
+   "name": "Pretend Magikarp Pikachu (JP)",
+   "set": "XY Promos (JP)",
+   "number": "150/XY-P",
+   "year": 2015,
+   "price": 4904.49,
+   "sold": "raw market",
+   "type": "Lightning",
+   "ptcg": null,
+   "match": [
+    "150/xy-p"
+   ]
+  },
+  {
+   "id": "high-047",
+   "name": "Zapdos [Phone card] (JP)",
+   "set": "Unnumbered Promos (1999)",
+   "number": "145",
+   "year": 1999,
+   "price": 4826,
+   "sold": "raw market",
+   "type": "Lightning",
+   "ptcg": null,
+   "match": [
+    "zapdos",
+    "phone"
+   ]
+  },
+  {
+   "id": "high-048",
+   "name": "Treecko Gold Star (JP)",
+   "set": "Rocket Gang Strikes Back",
+   "number": "011/084",
+   "year": 2004,
+   "price": 4800,
+   "sold": "raw market",
+   "type": "Grass",
+   "ptcg": null,
+   "match": [
+    "treecko",
+    "011/084"
+   ]
+  },
+  {
+   "id": "high-049",
+   "name": "Budew [Judge]",
+   "set": "Miscellaneous Promo",
+   "number": "004/131",
+   "year": 2018,
+   "price": 4800,
+   "sold": "raw market",
+   "type": "Grass",
+   "ptcg": null,
+   "match": [
+    "budew",
+    "judge"
+   ]
+  },
+  {
+   "id": "high-050",
+   "name": "Pretend Team Skull Pikachu (JP)",
+   "set": "Sun & Moon Promos (JP)",
+   "number": "013/SM-P",
+   "year": 2017,
+   "price": 4681,
+   "sold": "raw market",
+   "type": "Lightning",
+   "ptcg": null,
+   "match": [
+    "013/sm-p"
+   ]
+  }
+ ]
+}

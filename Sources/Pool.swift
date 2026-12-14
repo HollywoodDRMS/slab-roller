@@ -35,7 +35,7 @@ func cardImages(imageID: String, imageURL: String?, large: Bool) -> [URL] {
     }
     if let imageURL, imageURL.hasPrefix("bundle:") { return bundledImage(imageURL).map { [$0] } ?? [] }
     // grails with a real picture still keep our own art as a backup
-    if imageID.hasPrefix("grail-"), let imageURL, !imageURL.isEmpty {
+    if imageID.hasPrefix("grail-") || imageID.hasPrefix("high-"), let imageURL, !imageURL.isEmpty {
         return tcg(imageURL) + (bundledImage("bundle:" + imageID).map { [$0] } ?? [])
     }
     if let imageURL, !imageURL.isEmpty { return tcg(imageURL) }

@@ -95,7 +95,7 @@ def card(c):
     emblem(d, c["type"], W / 2, H * 0.40, 190, light)
     d.ellipse((W / 2 - 250, H * 0.40 - 250, W / 2 + 250, H * 0.40 + 250), outline=(250, 215, 110), width=5)
     # top line
-    d.text((W / 2, 70), "GRAIL", font=font(40), fill=(250, 215, 110), anchor="mm")
+    d.text((W / 2, 70), "GRAIL" if c.get("grade") is not None else "HIGH END", font=font(40), fill=(250, 215, 110), anchor="mm")
     # name
     f = font(50)
     lines = wrap(c["name"], f, W - 120, d)
@@ -106,13 +106,15 @@ def card(c):
     d.text((W / 2, y + 6), f'{c["set"]}', font=font(26), fill=(210, 210, 220), anchor="mm")
     # last sale banner
     d.rounded_rectangle((70, H - 130, W - 70, H - 60), radius=20, fill=(250, 215, 110))
-    d.text((W / 2, H - 95), f'Sold ${c["price"]:,} · {c["sold"]}', font=font(28), fill=(30, 20, 0), anchor="mm")
+    label = f'Sold ${c["price"]:,} · {c["sold"]}' if c.get("grade") is not None else f'Raw ${c["price"]:,.0f}'
+    d.text((W / 2, H - 95), label, font=font(28), fill=(30, 20, 0), anchor="mm")
     return img
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     data = json.load(open(os.path.join(HERE, "grails.json")))
+    data["cards"] += json.load(open(os.path.join(HERE, "highend.json")))["cards"]
     for c in data["cards"]:
         # every grail gets one, so there's always a picture even if the real one can't be found
         card(c).resize((480, 670), Image.LANCZOS).save(os.path.join(OUT, c["id"] + ".jpg"), quality=82, optimize=True)
