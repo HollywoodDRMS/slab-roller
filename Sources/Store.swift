@@ -181,19 +181,24 @@ final class Store: ObservableObject {
 
     // MARK: Packs (play money)
 
-    func canOpen(_ tier: PackTier) -> Bool { balance >= tier.price - 0.0001 }
-    func canOpen(_ tier: PackTier, count: Int) -> Bool { balance >= tier.price * Double(count) - 0.0001 }
+    func canOpen(_ tier: PackTier) -> Bool { tier.free || balance >= tier.price - 0.0001 }
+    func canOpen(_ tier: PackTier, count: Int) -> Bool { tier.free || balance >= tier.price * Double(count) - 0.0001 }
+
+    /// Admin testing: the next pull is this card (once)
+    var forcedNext: PoolCard?
 
     /// Spends play money on a pack and returns what came out of it
     func open(_ tier: PackTier, pool: PoolStore) -> PackPull? {
         guard canOpen(tier) else { return nil }
         guard let card = draw(tier, pool: pool) else { return nil }
-        balance -= tier.price
-        packSpend += tier.price
+        let cost: Double = tier.free ? 0 : tier.price
+        balance -= cost
+        packSpend += cost
         packsOpened += 1
         let pull = PackPull(card: card, tier: tier.name)
         pulls.insert(pull, at: 0)
         Online.brag(pull)
+        Events.shared.pulled(pull.name)
         if pulls.count > 2000 { pulls.removeLast(pulls.count - 2000) }
         return pull
     }
@@ -201,6 +206,10 @@ final class Store: ObservableObject {
     /// Picks the card for one opening: first the value band (the pack's odds),
     /// then a graded slab or a raw card at that value (the pack's slab chance)
     func draw(_ tier: PackTier, pool: PoolStore) -> PoolCard? {
+        if let forced = forcedNext {
+            forcedNext = nil
+            return forced
+        }
         if tier.wife { return WifeCards.shared.draw(pool: pool) }
         let band = tier.rollBand()
         return pool.randomCard(from: band.low, to: band.high, slabChance: pool.slabChance(for: tier))

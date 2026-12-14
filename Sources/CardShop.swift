@@ -219,6 +219,11 @@ final class CardShop: ObservableObject {
         if log.count > 40 { log.removeLast(log.count - 40) }
     }
 
+    /// Admin: time travel (customers who would have come in that time come now)
+    func skip(_ seconds: Double) { lastTick = lastTick.addingTimeInterval(-seconds) }
+    /// Admin: free shop XP
+    func addXP(_ amount: Double) { xp += amount }
+
     /// CI recording only: pretend the shop was left alone for a while
     func rewind(_ seconds: Double) {
         lastTick = Date().addingTimeInterval(-seconds)

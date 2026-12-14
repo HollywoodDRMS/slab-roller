@@ -150,6 +150,11 @@ enum Backlog: String {
 
 // MARK: - The tycoon's grading actions
 
+/// Admin testing: the next card sent to grading gets this grade
+extension TycoonStore {
+    static var forcedGrade: Int?
+}
+
 extension TycoonStore {
     /// Used only by the screenshot step: grading takes seconds, not minutes
     static var quickGrading: Bool { UserDefaults.standard.integer(forKey: "autoGrade") > 0 }
@@ -187,7 +192,8 @@ extension TycoonStore {
     @discardableResult
     func sendForGrading(_ card: OwnedCard, service: GradeService, year: Int) -> Bool {
         guard canGrade(service), card.grade == nil, let i = cards.firstIndex(of: card) else { return false }
-        let grade: Int = GradeOdds.roll(year: year)
+        let grade: Int = TycoonStore.forcedGrade ?? GradeOdds.roll(year: year)
+        TycoonStore.forcedGrade = nil
         let value: Double = SlabPricer.value(raw: card.price, grade: grade, year: year)
         let job = GradingJob(id: UUID(), card: card, service: service,
                              sentAt: service == .direct ? Date() : nil,

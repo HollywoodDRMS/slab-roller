@@ -4,6 +4,7 @@ struct SettingsView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var tycoon: TycoonStore
     @EnvironmentObject var center: AchievementCenter
+    @EnvironmentObject var online: Online
     @AppStorage("soundOn") private var soundOn = true
     @AppStorage("hapticsOn") private var hapticsOn = true
     @State private var confirmClear = false
@@ -14,10 +15,18 @@ struct SettingsView: View {
     @State private var autoHL = UserDefaults.standard.bool(forKey: "autoHL")
     @State private var autoSearch = UserDefaults.standard.string(forKey: "autoSearch") != nil
     @State private var autoIcons = UserDefaults.standard.bool(forKey: "autoIcons")
+    @State private var autoAdmin = UserDefaults.standard.bool(forKey: "demoAdmin")
 
     var body: some View {
         NavigationStack {
             Form {
+                if online.isAdmin {
+                    Section {
+                        NavigationLink { AdminPanel() } label: {
+                            Label("Admin panel", systemImage: "wrench.and.screwdriver.fill").foregroundStyle(Theme.gold)
+                        }
+                    }
+                }
                 Section {
                     NavigationLink {
                         AchievementsView()
@@ -131,6 +140,7 @@ struct SettingsView: View {
             .navigationDestination(isPresented: $autoHL) { HigherLowerView() }
             .navigationDestination(isPresented: $autoSearch) { CardSearchView() }
             .navigationDestination(isPresented: $autoIcons) { IconPicker() }
+            .navigationDestination(isPresented: $autoAdmin) { AdminPanel() }
             .fullScreenCover(isPresented: $rolling) {
                 ZStack(alignment: .topTrailing) {
                     RollView()

@@ -853,7 +853,7 @@ struct OpeningView: View {
             if phase == .result, multi {
                 MultiResult(pulls: pulls, tier: tier, start: resultStart,
                             owned: Set(store.pulls.map { $0.id }),
-                            balance: store.balance, canOpenAgain: store.canOpen(tier, count: count),
+                            balance: store.balance, canOpenAgain: !tier.free && store.canOpen(tier, count: count),
                             sellValue: { store.sellValue($0) },
                             onSellAll: { sellAll() }, onKeep: { dismiss() }, onAgain: { begin() },
                             onOpen: { viewing = $0 })
@@ -861,7 +861,7 @@ struct OpeningView: View {
             } else if phase == .result, let pull {
                 RipResult(pull: pull, tier: tier, start: resultStart, sold: sold,
                           sellValue: store.sellValue(pull), balance: store.balance,
-                          canOpenAgain: store.canOpen(tier),
+                          canOpenAgain: !tier.free && store.canOpen(tier),
                           onSell: { sellNow(pull) }, onKeep: { dismiss() }, onAgain: { begin() })
                     .transition(.opacity)
             }

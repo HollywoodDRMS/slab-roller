@@ -54,7 +54,11 @@ final class PoolStore: ObservableObject {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("pool.json")
     }
 
+    /// The app's card list, for code that isn't on a screen
+    static weak var shared: PoolStore?
+
     init() {
+        defer { PoolStore.shared = self }
         if let data = try? Data(contentsOf: cacheFile), load(data) { return }
         if let url = Bundle.main.url(forResource: "pool", withExtension: "json"),
            let data = try? Data(contentsOf: url) {
@@ -68,7 +72,10 @@ final class PoolStore: ObservableObject {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 30
         guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+              (response as? HTTPURLResponse)?.statusCode == 200 else {
+            ErrorLog.add("Prices", "Couldn't download today's card prices")
+            return
+        }
         if load(data) {
             try? data.write(to: cacheFile)
         }
@@ -213,9 +220,15 @@ struct PackTier: Identifiable {
     let oddsEstimated: Bool
     /// The free Wife Pack: its cards come from WifeCards, not the value bands
     var wife = false
+    /// A free pack from an event drop: costs nothing, same odds
+    var free = false
 
     func rollBand() -> Band {
-        pickWeighted(bands) { $0.percent }
+        // a luck boost event tilts the odds toward the higher bands
+        let luck: Double = Luck.multiplier
+        guard luck > 1.001, bands.count > 1 else { return pickWeighted(bands) { $0.percent } }
+        let n = Double(bands.count - 1)
+        return pickWeighted(Array(bands.enumerated())) { $0.element.percent * pow(luck, Double($0.offset) / n) }.element
     }
 }
 

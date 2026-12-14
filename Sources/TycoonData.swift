@@ -232,9 +232,9 @@ struct PackMaker {
 
     private func has(_ c: RarityClass) -> Bool { !(groups[c]?.isEmpty ?? true) }
 
-    /// Rolls a 1-in-n chance, only if the set has cards of that group
+    /// Rolls a 1-in-n chance, only if the set has cards of that group (a luck boost event makes it likelier)
     private func lucky(_ c: RarityClass, oneIn n: Double) -> Bool {
-        has(c) && Double.random(in: 0..<1) < 1 / n
+        has(c) && Double.random(in: 0..<1) < Luck.multiplier / n
     }
 
     private func pokemonPack() -> [TycoonCard] {
@@ -653,6 +653,7 @@ final class TycoonStore: ObservableObject {
         stats = next
         // share the best card of the lot with friends, if it's a big one
         if let top = packs.flatMap({ $0.cards }).max(by: { $0.price < $1.price }) { Online.brag(top) }
+        for c in packs.flatMap({ $0.cards }) { Events.shared.pulled(c.name) }
         return packs
     }
 

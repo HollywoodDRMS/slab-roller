@@ -10,6 +10,7 @@ struct SlabRollerApp: App {
     @StateObject private var online = Online()
     @StateObject private var center = AchievementCenter()
     @StateObject private var cardShop = CardShop()
+    @ObservedObject private var events = Events.shared
     private let poller = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
     /// Lets the screenshot step open a chosen tab (e.g. launch with "-startTab 1")
     @State private var tab = UserDefaults.standard.integer(forKey: "startTab")
@@ -17,6 +18,7 @@ struct SlabRollerApp: App {
     init() {
         // Keep downloaded card pictures on the phone so they load instantly
         URLCache.shared = URLCache(memoryCapacity: 50_000_000, diskCapacity: 300_000_000)
+        ErrorLog.installCrashCatcher()
     }
 
     var body: some Scene {
@@ -51,8 +53,11 @@ struct SlabRollerApp: App {
             .task {
                 await pool.refresh()
                 // sign back in quietly, so friends' pulls and gifts can show up anywhere in the app
+                Events.shared.tycoon = tycoon
+                if UserDefaults.standard.bool(forKey: "demoAdmin") { await online.demo(pool: pool) }
                 if !UserDefaults.standard.bool(forKey: "demoVersus") {
                     await online.loadMe()
+                    if online.isAdmin && UserDefaults.standard.bool(forKey: "fakeFriendOn") { online.setFakeFriend(true) }
                     await online.loadFriends()
                     await online.poll(store: store, tycoon: tycoon, data: tycoonData)
                 }
@@ -70,6 +75,7 @@ struct SlabRollerApp: App {
                 guard UserDefaults.standard.bool(forKey: "demoVersus") == false else { return }
                 Task { await online.poll(store: store, tycoon: tycoon, data: tycoonData) }
             }
+            .sheet(item: $events.announcement) { e in AnnouncementView(event: e) }
             .fullScreenCover(item: $online.pendingGift, onDismiss: {
                 Task { await online.loadGifts() }
             }) { gift in GiftOpenView(gift: gift).environmentObject(online).environmentObject(store).environmentObject(tycoon) }

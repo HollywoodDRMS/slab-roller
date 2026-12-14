@@ -127,9 +127,9 @@ extension Online {
         guard enabled, me != nil else { return }
         do {
             let b = try await request("/rest/v1/battles?select=*&order=created_at.desc&limit=40")
-            battles = try decode([Battle].self, b)
+            battles = try decode([Battle].self, b).filter { $0.from_id == me?.id || $0.to_id == me?.id }
             let l = try await request("/rest/v1/ladders?select=*&order=created_at.desc&limit=40")
-            ladders = try decode([Ladder].self, l)
+            ladders = try decode([Ladder].self, l).filter { $0.from_id == me?.id || $0.to_id == me?.id }
         } catch {
             message = error.localizedDescription
         }

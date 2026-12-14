@@ -200,6 +200,60 @@ create policy "host a live battle" on public.live_battles for insert with check 
 drop policy if exists "play a live battle" on public.live_battles;
 create policy "play a live battle" on public.live_battles for update using (auth.uid() = host_id or auth.uid() = guest_id);
 
+-- Admin (username Brenden): sees everything, can hide or remove players, runs events
+alter table public.players add column if not exists hidden boolean not null default false;
+alter table public.players add column if not exists updated_at timestamptz not null default now();
+do $$ begin
+  create unique index if not exists players_username_lower on public.players (lower(username));
+exception when others then raise notice 'usernames differ only by capitals; skipping index';
+end $$;
+create or replace function public.is_admin() returns boolean
+  language sql stable security definer set search_path = public as $f$
+  select exists (select 1 from public.players where id = auth.uid() and lower(username) = 'brenden');
+$f$;
+drop policy if exists "admin edits players" on public.players;
+create policy "admin edits players" on public.players for update using (public.is_admin());
+drop policy if exists "admin removes players" on public.players;
+create policy "admin removes players" on public.players for delete using (public.is_admin());
+drop policy if exists "admin sees feed" on public.feed;
+create policy "admin sees feed" on public.feed for select using (public.is_admin());
+drop policy if exists "admin sees trades" on public.trades;
+create policy "admin sees trades" on public.trades for select using (public.is_admin());
+drop policy if exists "admin sees gifts" on public.gifts;
+create policy "admin sees gifts" on public.gifts for select using (public.is_admin());
+drop policy if exists "admin sees battles" on public.battles;
+create policy "admin sees battles" on public.battles for select using (public.is_admin());
+drop policy if exists "admin sees live battles" on public.live_battles;
+create policy "admin sees live battles" on public.live_battles for select using (public.is_admin());
+drop policy if exists "admin sees ladders" on public.ladders;
+create policy "admin sees ladders" on public.ladders for select using (public.is_admin());
+
+-- Gifts can also be money (from the admin)
+alter table public.gifts alter column item drop not null;
+alter table public.gifts add column if not exists money numeric not null default 0;
+alter table public.gifts add column if not exists money_kind text not null default '';
+
+-- Events: announcements, luck boosts, free pack drops, daily challenges
+create table if not exists public.events (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null,
+  title text not null default '',
+  message text not null default '',
+  data jsonb not null default '{}'::jsonb,
+  starts_at timestamptz not null default now(),
+  ends_at timestamptz not null default now() + interval '1 day',
+  created_at timestamptz not null default now()
+);
+alter table public.events enable row level security;
+drop policy if exists "everyone sees events" on public.events;
+create policy "everyone sees events" on public.events for select using (true);
+drop policy if exists "admin makes events" on public.events;
+create policy "admin makes events" on public.events for insert with check (public.is_admin());
+drop policy if exists "admin edits events" on public.events;
+create policy "admin edits events" on public.events for update using (public.is_admin());
+drop policy if exists "admin removes events" on public.events;
+create policy "admin removes events" on public.events for delete using (public.is_admin());
+
 notify pgrst, 'reload schema';
 """
 

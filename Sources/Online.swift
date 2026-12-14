@@ -57,6 +57,8 @@ struct Player: Codable, Identifiable, Hashable {
     var last_gain: Double? = nil
     var wishlist: [WishItem]? = nil
     var shelf: [TradeItem]? = nil
+    var hidden: Bool? = nil
+    var updated_at: String? = nil
 }
 
 struct Trade: Codable, Identifiable, Hashable {
@@ -111,7 +113,12 @@ final class Online: ObservableObject {
     static weak var current: Online?
     var lastFeedSeen: Date = Date()
     @Published var ladders: [Ladder] = []
-    @Published var message = ""
+    @Published var message = "" { didSet { ErrorLog.add("Online", message) } }
+    /// Admin testing: a pretend friend who lives only on this phone
+    @Published var fakeFriend: Player?
+    var fakeFeed: [FeedPost] = []
+    var fakeLive: [LiveBattle] = []
+    var isAdmin: Bool { me?.username.lowercased() == "brenden" }
 
     var enabled: Bool { !OnlineConfig.url.isEmpty && !OnlineConfig.key.isEmpty }
     var signedIn: Bool { session != nil && me != nil }
@@ -231,6 +238,8 @@ final class Online: ObservableObject {
         mine.showcase = Array(items.prefix(60))
         mine.wishlist = Wishlist.shared.items
         mine.shelf = Shelf.items
+        mine.hidden = nil   // only the admin changes this
+        mine.updated_at = ServerDate.string(Date())
         // Wife Pack pulls are a free gift, so they stay off the leaderboard
         let packValue: Double = store.pulls.filter { $0.tier != Packs.wifePack.name }.reduce(0) { $0 + $1.price }
         mine.collection_value = ((packValue + tycoon.collectionValue) * 100).rounded() / 100
@@ -262,7 +271,7 @@ final class Online: ObservableObject {
     func loadLeaders(by column: String) async {
         guard enabled else { return }
         do {
-            let data = try await request("/rest/v1/players?select=*&order=\(column).desc&limit=50")
+            let data = try await request("/rest/v1/players?select=*&hidden=eq.false&order=\(column).desc&limit=50")
             leaders = try decode([Player].self, data)
             for p in leaders { names[p.id] = p.username }
         } catch {
@@ -302,10 +311,11 @@ final class Online: ObservableObject {
             var ids = Set<UUID>()
             for r in rows { ids.insert(r.player_id == me.id ? r.friend_id : r.player_id) }
             ids.remove(me.id)
-            if ids.isEmpty { friends = []; return }
+            if ids.isEmpty { friends = fakeFriend.map { [$0] } ?? []; return }
             let list: String = ids.map { $0.uuidString }.joined(separator: ",")
             let players = try await request("/rest/v1/players?id=in.(\(list))&select=*")
             friends = try decode([Player].self, players).sorted { $0.username.lowercased() < $1.username.lowercased() }
+            if let fakeFriend { friends.append(fakeFriend) }
             for p in friends { names[p.id] = p.username }
         } catch {
             message = error.localizedDescription
@@ -318,7 +328,7 @@ final class Online: ObservableObject {
         guard enabled, me != nil else { return }
         do {
             let data = try await request("/rest/v1/trades?select=*&order=created_at.desc&limit=50")
-            trades = try decode([Trade].self, data)
+            trades = try decode([Trade].self, data).filter { $0.from_id == me?.id || $0.to_id == me?.id }
         } catch {
             message = error.localizedDescription
         }
@@ -377,11 +387,78 @@ final class Online: ObservableObject {
         await loadTrades()
     }
 
+    // MARK: Admin tools that need to change "me" or the friends list
+
+    /// Starts this week's race over from today's net worth
+    func resetRace(store: Store, tycoon: TycoonStore) async {
+        guard var mine = me else { return }
+        mine.race_week = ""
+        me = mine
+        await sync(store: store, tycoon: tycoon)
+    }
+
+    /// Turns the pretend friend on or off
+    func setFakeFriend(_ on: Bool) {
+        if on {
+            let fake = Player(id: UUID(uuidString: "00000000-0000-0000-0000-00000000FA4E") ?? UUID(), username: "TestBuddy",
+                              collection_value: 777, tycoon_net_worth: 555, packs_opened: 12, showcase: [],
+                              race_week: Race.week(), race_base: 400, race_gain: 155)
+            fakeFriend = fake
+            names[fake.id] = fake.username
+            if !friends.contains(where: { $0.id == fake.id }) { friends.append(fake) }
+        } else {
+            if let f = fakeFriend { friends.removeAll { $0.id == f.id } }
+            fakeFriend = nil
+            fakeFeed = []
+            fakeLive = []
+        }
+    }
+
+    /// The pretend friend pulls something good (shows in the feed with a banner)
+    func fakePull(pool: PoolStore) {
+        guard let fake = fakeFriend, let card = pool.randomCard(from: 25, to: 400) else { return }
+        let post = FeedPost(id: UUID(), player_id: fake.id, item: TradeItem(pull: PackPull(card: card, tier: "Gold Pack")),
+                            value: card.price, source: "Gold Pack", created_at: ServerDate.string(Date()))
+        fakeFeed.insert(post, at: 0)
+        feed.insert(post, at: 0)
+        AchievementCenter.current?.announce(title: "\(fake.username) pulled \(card.name)!", detail: "\(money(card.price)) · Gold Pack",
+                                            icon: "sparkles")
+    }
+
+    /// The pretend friend reacts to your newest feed post
+    func fakeReact() {
+        guard let fake = fakeFriend, let post = feed.first(where: { $0.player_id == me?.id }) ?? feed.first else { return }
+        reactions.append(Reaction(feed_id: post.id, player_id: fake.id, emoji: LiveFeed.emojis.randomElement() ?? "🔥"))
+    }
+
+    /// The pretend friend sends you a gift (opens right away)
+    func fakeGift(pool: PoolStore) {
+        guard let fake = fakeFriend, let me, let card = pool.randomCard(from: 5, to: 120) else { return }
+        pendingGift = Gift(id: UUID(), from_id: fake.id, to_id: me.id, item: TradeItem(pull: PackPull(card: card, tier: "Gift")),
+                           note: "A test gift from your pretend friend", opened: false)
+    }
+
+    /// A live battle against the pretend friend, starting in 5 seconds
+    func fakeLiveBattle(pool: PoolStore) -> LiveBattle? {
+        guard let fake = fakeFriend, let me else { return nil }
+        let cards: [TradeItem] = (0..<16).compactMap { _ in pool.randomCard(from: 0.1, to: 30) }
+            .map { TradeItem(pull: PackPull(card: $0, tier: "Live")) }
+        guard cards.count == 16 else { return nil }
+        let a = Array(cards[0..<8]), b = Array(cards[8..<16])
+        let battle = LiveBattle(id: UUID(), host_id: me.id, guest_id: fake.id, set_id: "test", set_name: "Test battle",
+                                pack_price: 0, count: 1, status: "live", host_cards: a, guest_cards: b,
+                                host_value: a.reduce(0) { $0 + $1.price }, guest_value: b.reduce(0) { $0 + $1.price },
+                                start_at: ServerDate.string(Date().addingTimeInterval(5)))
+        fakeLive.insert(battle, at: 0)
+        liveBattles.insert(battle, at: 0)
+        return battle
+    }
+
     // MARK: Screenshot demo (CI only, nothing is sent to the server)
 
     func demo(pool: PoolStore) async {
         if pool.cards.isEmpty { await pool.refresh() }
-        let mine = Player(id: UUID(), username: "Hollywood", collection_value: 1234, tycoon_net_worth: 980, packs_opened: 50,
+        let mine = Player(id: UUID(), username: UserDefaults.standard.bool(forKey: "demoAdmin") ? "Brenden" : "Hollywood", collection_value: 1234, tycoon_net_worth: 980, packs_opened: 50,
                           showcase: [], race_week: Race.week(), race_base: 700, race_gain: 280)
         let her = Player(id: UUID(), username: "Wifey", collection_value: 1500, tycoon_net_worth: 1100, packs_opened: 61,
                          showcase: [], race_week: Race.week(), race_base: 905, race_gain: 195,

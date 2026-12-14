@@ -26,10 +26,20 @@ struct Gift: Codable, Identifiable, Hashable {
     let id: UUID
     let from_id: UUID
     let to_id: UUID
-    let item: TradeItem
+    let item: TradeItem?
     let note: String
     var opened: Bool
+    /// Admin money gifts: an amount, and "tycoon" or "play"
+    var money: Double? = nil
+    var money_kind: String? = nil
+
+    var isMoney: Bool { item == nil && (money ?? 0) > 0 }
+    var value: Double { item?.price ?? money ?? 0 }
+    var title: String { item?.name ?? "\(money_kind == "play" ? "Play money" : "Tycoon cash"): \(cash(money ?? 0))" }
 }
+
+/// money() under another name, for types that have their own "money" property
+func cash(_ value: Double) -> String { money(value) }
 
 struct LiveBattle: Codable, Identifiable, Hashable {
     let id: UUID
@@ -114,6 +124,9 @@ extension Online {
         await loadFeed()
         await loadGifts()
         await loadLive()
+        await Events.shared.load(self)
+        // the pretend friend (admin testing) pulls something now and then
+        if fakeFriend != nil, Double.random(in: 0..<1) < 0.25, let pool = PoolStore.shared { fakePull(pool: pool) }
         // new big pulls from friends
         let fresh = feed.filter { $0.player_id != me.id && $0.date > lastFeedSeen }
         if let top = fresh.max(by: { $0.value < $1.value }) {
@@ -164,7 +177,7 @@ extension Online {
         guard enabled, me != nil else { return }
         do {
             let d = try await request("/rest/v1/feed?select=*&order=created_at.desc&limit=40")
-            feed = try decode([FeedPost].self, d)
+            feed = (try decode([FeedPost].self, d) + fakeFeed).sorted { $0.date > $1.date }
             if !feed.isEmpty {
                 let ids = feed.map { $0.id.uuidString }.joined(separator: ",")
                 let r = try await request("/rest/v1/reactions?feed_id=in.(\(ids))&select=feed_id,player_id,emoji")
@@ -200,7 +213,7 @@ extension Online {
     func loadGifts() async {
         guard enabled, me != nil else { return }
         if let d = try? await request("/rest/v1/gifts?select=*&order=created_at.desc&limit=30"),
-           let list = try? decode([Gift].self, d) { gifts = list }
+           let list = try? decode([Gift].self, d) { gifts = list.filter { $0.from_id == me?.id || $0.to_id == me?.id } }
     }
 
     /// Sends a card: it leaves your collection now
@@ -221,7 +234,11 @@ extension Online {
         let key = "gift-opened-\(gift.id.uuidString)"
         if !UserDefaults.standard.bool(forKey: key) {
             UserDefaults.standard.set(true, forKey: key)
-            Online.add(gift.item, store: store, tycoon: tycoon)
+            if let item = gift.item {
+                Online.add(item, store: store, tycoon: tycoon)
+            } else if let amount = gift.money, amount > 0 {
+                if gift.money_kind == "play" { store.balance += amount } else { tycoon.balance += amount }
+            }
         }
         if let i = gifts.firstIndex(of: gift) { gifts[i].opened = true }
     }
@@ -231,7 +248,9 @@ extension Online {
     func loadLive() async {
         guard enabled, me != nil else { return }
         if let d = try? await request("/rest/v1/live_battles?select=*&order=created_at.desc&limit=20"),
-           let list = try? decode([LiveBattle].self, d) { liveBattles = list }
+           let list = try? decode([LiveBattle].self, d) {
+            liveBattles = list.filter { $0.host_id == me?.id || $0.guest_id == me?.id } + fakeLive
+        }
     }
 
     func fetchLive(_ id: UUID) async -> LiveBattle? {
@@ -294,7 +313,7 @@ extension Online {
     /// Hands out the cards once a battle has played (or been called off), once per phone
     func settleLive(tycoon: TycoonStore) {
         guard let me else { return }
-        for b in liveBattles {
+        for b in liveBattles where b.host_id == me.id || b.guest_id == me.id {
             let key = "live-settled-\(b.id.uuidString)"
             guard !UserDefaults.standard.bool(forKey: key) else { continue }
             let host = b.host_id == me.id
@@ -454,9 +473,15 @@ struct GiftOpenView: View {
                 Text("\(online.names[gift.from_id] ?? "A friend") sent you a gift!")
                     .font(.system(size: 22, weight: .heavy)).multilineTextAlignment(.center)
                 ZStack {
-                    if opened {
-                        RemoteImage(urls: gift.item.pull?.largeImages ?? gift.item.tycoonCard?.largeImages
-                                    ?? (gift.item.imageURL.map { [$0] } ?? []))
+                    if opened, gift.isMoney {
+                        VStack(spacing: 10) {
+                            Image(systemName: "banknote.fill").font(.system(size: 90)).foregroundStyle(Theme.value)
+                            Text(money(gift.money ?? 0)).font(.system(size: 44, weight: .heavy, design: .rounded))
+                        }
+                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                    } else if opened, let item = gift.item {
+                        RemoteImage(urls: item.pull?.largeImages ?? item.tycoonCard?.largeImages
+                                    ?? (item.imageURL.map { [$0] } ?? []))
                             .aspectRatio(63.0 / 88.0, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .shadow(color: Color(hex: 0xff8cc6).opacity(0.7), radius: 30)
@@ -479,8 +504,10 @@ struct GiftOpenView: View {
                 }
                 if opened {
                     VStack(spacing: 6) {
-                        Text(gift.item.name).font(.system(size: 18, weight: .bold))
-                        Text(money(gift.item.price)).font(.system(size: 16, weight: .heavy)).foregroundStyle(Theme.value)
+                        Text(gift.title).font(.system(size: 18, weight: .bold))
+                        if !gift.isMoney {
+                            Text(money(gift.value)).font(.system(size: 16, weight: .heavy)).foregroundStyle(Theme.value)
+                        }
                         if !gift.note.isEmpty {
                             Text("“\(gift.note)”").font(.system(size: 15).italic()).multilineTextAlignment(.center)
                                 .padding(12).background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.08)))
@@ -522,7 +549,7 @@ struct GiftOpenView: View {
         guard !opened else { return }
         openStart = Date()
         SFX.play(.tear)
-        Haptics.pull(level: Haptics.level(price: gift.item.price) + 1)
+        Haptics.pull(level: Haptics.level(price: gift.value) + 1)
         withAnimation(.spring(response: 0.5, dampingFraction: 0.6)) { opened = true }
         Task { await online.openGift(gift, store: store, tycoon: tycoon) }
     }

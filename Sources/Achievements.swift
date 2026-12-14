@@ -122,6 +122,19 @@ final class AchievementCenter: ObservableObject {
         if let data = try? JSONEncoder().encode(unlocked) { UserDefaults.standard.set(data, forKey: "feats-v1") }
     }
 
+    // Admin testing
+    func unlockAll() {
+        for f in Feats.all { unlocked[f.id] = unlocked[f.id] ?? Date() }
+        persist()
+    }
+    func resetAll() {
+        unlocked = [:]
+        bestMilestone = 0
+        UserDefaults.standard.set(0, forKey: "kept-milestone")
+        persist()
+    }
+    func testMilestone(_ amount: Double) { enqueue(.milestone(amount)) }
+
     func hold() { holds += 1 }
     func release() { holds = max(0, holds - 1) }
 

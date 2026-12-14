@@ -158,8 +158,8 @@ jobs:
             wait $rec || true
             xcrun simctl terminate "$udid" com.slabroller.app || true
           }
-          # 1) a Japanese pack in Tycoon
-          rec_run japan 32 -startTab 4 -autoTycoon 3
+          # 1) the admin panel (practice account named Brenden, nothing goes to the server)
+          rec_run admin 14 -startTab 3 -demoVersus 1 -demoAdmin 1
           ls -la shots
 
       - name: Save screenshots to the screenshots branch

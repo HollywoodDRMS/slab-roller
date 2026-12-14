@@ -139,6 +139,7 @@ struct PacksView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
 
+                EventStrip { tier, n in opening = OpenRequest(tier: tier, count: n) }
                 PackCarousel(index: $index)
                     .frame(maxHeight: 400)
 
