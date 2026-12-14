@@ -89,6 +89,7 @@ struct MysteryBoxView: View {
     @State private var spinning: SpinResult?
     @State private var odds = false
     @State private var error = ""
+    @State private var loading = false
 
     struct SpinResult: Identifiable {
         let id = UUID()
@@ -110,13 +111,13 @@ struct MysteryBoxView: View {
                 }
                 if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Color(hex: 0xff6b6b)) }
                 Button(action: spin) {
-                    Text(tycoon.balance >= tier.price ? "Open \(tier.name) · \(money(tier.price))" : "Need \(money(tier.price))")
+                    Text(loading ? "Shuffling packs…" : (tycoon.balance >= tier.price ? "Open \(tier.name) · \(money(tier.price))" : "Need \(money(tier.price))"))
                         .font(.system(size: 18, weight: .bold)).frame(maxWidth: .infinity).padding(.vertical, 16)
                         .background(LinearGradient(colors: tier.colors, startPoint: .leading, endPoint: .trailing),
                                     in: RoundedRectangle(cornerRadius: 14))
                         .foregroundStyle(.white)
                 }
-                .disabled(tycoon.balance < tier.price || currentOdds.entries.isEmpty)
+                .disabled(tycoon.balance < tier.price || currentOdds.entries.isEmpty || loading)
                 .opacity(tycoon.balance >= tier.price ? 1 : 0.5)
                 Text("Tycoon balance: \(money(tycoon.balance)) · play money only")
                     .font(.system(size: 12)).foregroundStyle(Theme.soft)
@@ -167,7 +168,20 @@ struct MysteryBoxView: View {
         var strip: [(TycoonSetInfo, TycoonProduct)] = (0..<44).compactMap { _ in o.roll() }
         let winner = 38
         if strip.count > winner { strip[winner] = (win.info, win.pack) } else { return }
-        spinning = SpinResult(tier: tier, strip: strip, winner: winner)
+        let result = SpinResult(tier: tier, strip: strip, winner: winner)
+        loading = true
+        Task {
+            // load the pack pictures first, so the strip isn't blank while it spins (2.5 s at most)
+            let urls = Array(Set(strip.compactMap { $0.1.imageURLs.first }))
+            await withTaskGroup(of: Void.self) { group in
+                for url in urls { group.addTask { _ = try? await URLSession.shared.data(from: url) } }
+                group.addTask { try? await Task.sleep(nanoseconds: 2_500_000_000) }
+                await group.next()
+                group.cancelAll()
+            }
+            loading = false
+            spinning = result
+        }
     }
 }
 
