@@ -840,6 +840,9 @@ struct PullViewer: View {
                     }
                     .accessibilityLabel("Back")
                     Spacer()
+                    if !sold, store.pulls.contains(where: { $0.id == pull.id }) {
+                        GiftButton(item: TradeItem(pull: pull), onSent: { dismiss() })
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)

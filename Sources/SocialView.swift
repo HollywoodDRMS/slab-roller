@@ -140,6 +140,11 @@ private struct MeCard: View {
                         .font(.system(size: 12)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer()
+                NavigationLink { ShelfEditor() } label: {
+                    Label("Shelf", systemImage: "square.stack.3d.up.fill").font(.system(size: 12, weight: .bold))
+                        .padding(.horizontal, 10).padding(.vertical, 7)
+                        .background(Capsule().fill(Color.white.opacity(0.08)))
+                }
             }
             .padding(14)
             .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
@@ -272,6 +277,7 @@ struct PlayerView: View {
                             .tint(Theme.green)
                     }
                 }
+                if !(player.shelf ?? []).isEmpty { ShelfView(items: player.shelf ?? []) }
                 FriendWishlist(items: player.wishlist ?? [])
                 Text("Showcase").font(.system(size: 20, weight: .bold))
                 if player.showcase.isEmpty { Text("Nothing to show yet.").foregroundStyle(Theme.soft) }

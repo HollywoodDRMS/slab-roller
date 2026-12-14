@@ -120,6 +120,86 @@ create policy "start a ladder" on public.ladders for insert with check (auth.uid
 drop policy if exists "play a ladder" on public.ladders;
 create policy "play a ladder" on public.ladders for update using (auth.uid() = from_id or auth.uid() = to_id);
 
+-- Display shelf: your best slabs on your profile
+alter table public.players add column if not exists shelf jsonb not null default '[]'::jsonb;
+
+-- Live pull feed: big pulls, seen by you and your friends
+create table if not exists public.feed (
+  id uuid primary key default gen_random_uuid(),
+  player_id uuid not null references public.players on delete cascade,
+  item jsonb not null,
+  value numeric not null default 0,
+  source text not null default '',
+  created_at timestamptz not null default now()
+);
+alter table public.feed enable row level security;
+drop policy if exists "see friends pulls" on public.feed;
+create policy "see friends pulls" on public.feed for select using (
+  player_id = auth.uid() or exists (
+    select 1 from public.friends f
+    where (f.player_id = auth.uid() and f.friend_id = feed.player_id)
+       or (f.friend_id = auth.uid() and f.player_id = feed.player_id)));
+drop policy if exists "post my pulls" on public.feed;
+create policy "post my pulls" on public.feed for insert with check (auth.uid() = player_id);
+
+create table if not exists public.reactions (
+  feed_id uuid not null references public.feed on delete cascade,
+  player_id uuid not null references public.players on delete cascade,
+  emoji text not null,
+  created_at timestamptz not null default now(),
+  primary key (feed_id, player_id, emoji)
+);
+alter table public.reactions enable row level security;
+drop policy if exists "see reactions" on public.reactions;
+create policy "see reactions" on public.reactions for select using (true);
+drop policy if exists "react" on public.reactions;
+create policy "react" on public.reactions for insert with check (auth.uid() = player_id);
+drop policy if exists "unreact" on public.reactions;
+create policy "unreact" on public.reactions for delete using (auth.uid() = player_id);
+
+-- Gifts: a card with a note, opened by the other player
+create table if not exists public.gifts (
+  id uuid primary key default gen_random_uuid(),
+  from_id uuid not null references public.players on delete cascade,
+  to_id uuid not null references public.players on delete cascade,
+  item jsonb not null,
+  note text not null default '',
+  opened boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.gifts enable row level security;
+drop policy if exists "see my gifts" on public.gifts;
+create policy "see my gifts" on public.gifts for select using (auth.uid() = from_id or auth.uid() = to_id);
+drop policy if exists "send a gift" on public.gifts;
+create policy "send a gift" on public.gifts for insert with check (auth.uid() = from_id);
+drop policy if exists "open a gift" on public.gifts;
+create policy "open a gift" on public.gifts for update using (auth.uid() = to_id);
+
+-- Live pack battles: both rip at the same time
+create table if not exists public.live_battles (
+  id uuid primary key default gen_random_uuid(),
+  host_id uuid not null references public.players on delete cascade,
+  guest_id uuid not null references public.players on delete cascade,
+  set_id text not null,
+  set_name text not null,
+  pack_price numeric not null,
+  count int not null default 1,
+  status text not null default 'waiting',
+  host_cards jsonb not null default '[]'::jsonb,
+  guest_cards jsonb not null default '[]'::jsonb,
+  host_value numeric not null default 0,
+  guest_value numeric not null default 0,
+  start_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.live_battles enable row level security;
+drop policy if exists "see my live battles" on public.live_battles;
+create policy "see my live battles" on public.live_battles for select using (auth.uid() = host_id or auth.uid() = guest_id);
+drop policy if exists "host a live battle" on public.live_battles;
+create policy "host a live battle" on public.live_battles for insert with check (auth.uid() = host_id);
+drop policy if exists "play a live battle" on public.live_battles;
+create policy "play a live battle" on public.live_battles for update using (auth.uid() = host_id or auth.uid() = guest_id);
+
 notify pgrst, 'reload schema';
 """
 

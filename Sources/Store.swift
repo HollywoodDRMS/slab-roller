@@ -193,6 +193,7 @@ final class Store: ObservableObject {
         packsOpened += 1
         let pull = PackPull(card: card, tier: tier.name)
         pulls.insert(pull, at: 0)
+        Online.brag(pull)
         if pulls.count > 2000 { pulls.removeLast(pulls.count - 2000) }
         return pull
     }

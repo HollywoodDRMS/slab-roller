@@ -924,6 +924,9 @@ struct TycoonCardViewer: View {
                             .background(Circle().fill(Color.white.opacity(0.08)))
                     }
                     Spacer()
+                    if owned && !sold && tycoon.cards.contains(card) {
+                        GiftButton(item: TradeItem(card: card), onSent: { dismiss() })
+                    }
                 }
                 .padding(.horizontal, 16).padding(.top, 8)
                 Spacer(minLength: 8)

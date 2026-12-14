@@ -9,10 +9,13 @@ struct VersusHub: View {
     @State private var newLadder = false
     @State private var prize: Double?
     @State private var playing: Ladder?
+    @State private var newLive = false
+    @State private var watching: LiveBattle?
     @State private var error = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            LiveFeed()
             RaceCard()
             if let prize {
                 Label("You won last week's race! +\(money(prize, cents: false)) Tycoon cash", systemImage: "trophy.fill")
@@ -25,6 +28,26 @@ struct VersusHub: View {
                 bigButton("Trade-up", "Same 3 cards each step. Pick the priciest.", "arrow.up.right.circle.fill", Color(hex: 0x3a6fd8)) { newLadder = true }
             }
             .disabled(online.friends.isEmpty)
+            Button { newLive = true } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "bolt.fill").font(.system(size: 20))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Live pack battle").font(.system(size: 16, weight: .heavy))
+                        Text("Rip at the same time, card by card").font(.system(size: 11)).opacity(0.85)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                }
+                .foregroundStyle(.white).padding(14)
+                .background(LinearGradient(colors: [Color(hex: 0x8a3fd8), Color(hex: 0x4a1f9e)], startPoint: .leading, endPoint: .trailing),
+                            in: RoundedRectangle(cornerRadius: 14))
+            }
+            .buttonStyle(.plain)
+            .disabled(online.friends.isEmpty)
+            if !online.liveBattles.isEmpty {
+                Text("Live battles").font(.system(size: 17, weight: .heavy)).padding(.top, 4)
+                ForEach(online.liveBattles.prefix(8)) { b in LiveBattleCard(battle: b, onOpen: { watching = b }) }
+            }
             if online.friends.isEmpty {
                 Text("Add a friend first (Friends tab) to challenge them.").font(.system(size: 12)).foregroundStyle(Theme.soft)
             }
@@ -42,6 +65,10 @@ struct VersusHub: View {
         .task {
             if UserDefaults.standard.bool(forKey: "demoVersus") {
                 // screenshot step only: open the trade-up by itself
+                if UserDefaults.standard.bool(forKey: "autoLive") {
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    watching = online.liveBattles.first
+                }
                 if UserDefaults.standard.bool(forKey: "autoLadder") {
                     try? await Task.sleep(nanoseconds: 2_500_000_000)
                     playing = online.ladders.first
@@ -49,10 +76,15 @@ struct VersusHub: View {
                 return
             }
             await online.loadVersus()
+            await online.loadFeed()
+            await online.loadLive()
+            online.settleLive(tycoon: tycoon)
             prize = online.claimRace(friends: online.friends, tycoon: tycoon)
         }
         .sheet(isPresented: $newBattle) { NewBattleSheet() }
         .sheet(isPresented: $newLadder) { NewLadderSheet() }
+        .sheet(isPresented: $newLive) { NewLiveSheet() }
+        .fullScreenCover(item: $watching) { b in LiveBattleScreen(battleID: b.id).holdsPopups() }
         .fullScreenCover(item: $playing) { l in LadderPlay(ladder: l).holdsPopups() }
     }
 

@@ -73,6 +73,8 @@ enum Feats {
              progress: { _, _ in Double(UserDefaults.standard.integer(forKey: "ladderWins")) }),
         Feat(id: "race1", title: "Champion of the week", detail: "Win a weekly race", icon: "flag.checkered", reward: 50, goal: 1,
              progress: { _, _ in Double(UserDefaults.standard.integer(forKey: "raceWins")) }),
+        Feat(id: "gift1", title: "Thoughtful", detail: "Gift a card to a friend", icon: "gift.fill", reward: 20, goal: 1,
+             progress: { _, _ in Double(UserDefaults.standard.integer(forKey: "giftsSent")) }),
         Feat(id: "tyhit500", title: "Chase card", detail: "Pull a $500+ card in Tycoon", icon: "diamond.fill", reward: 75, goal: 500,
              progress: { _, t in t.stats.bestPull }),
     ]

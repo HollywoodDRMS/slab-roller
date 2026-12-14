@@ -10,6 +10,7 @@ struct SlabRollerApp: App {
     @StateObject private var online = Online()
     @StateObject private var center = AchievementCenter()
     @StateObject private var cardShop = CardShop()
+    private let poller = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
     /// Lets the screenshot step open a chosen tab (e.g. launch with "-startTab 1")
     @State private var tab = UserDefaults.standard.integer(forKey: "startTab")
 
@@ -47,7 +48,15 @@ struct SlabRollerApp: App {
             .environmentObject(center)
             .environmentObject(cardShop)
             .preferredColorScheme(.dark)
-            .task { await pool.refresh() }
+            .task {
+                await pool.refresh()
+                // sign back in quietly, so friends' pulls and gifts can show up anywhere in the app
+                if !UserDefaults.standard.bool(forKey: "demoVersus") {
+                    await online.loadMe()
+                    await online.loadFriends()
+                    await online.poll(store: store, tycoon: tycoon, data: tycoonData)
+                }
+            }
             // look for new achievements a moment after anything changes (and when a rip closes)
             .onReceive(store.objectWillChange.merge(with: tycoon.objectWillChange)
                 .debounce(for: .seconds(0.7), scheduler: RunLoop.main)) { _ in
@@ -56,6 +65,14 @@ struct SlabRollerApp: App {
             .onReceive(center.$holds.removeDuplicates().debounce(for: .seconds(0.5), scheduler: RunLoop.main)) { _ in
                 center.check(store: store, tycoon: tycoon, data: tycoonData)
             }
+            // friends' pulls, gifts and live battle invites, every 20 seconds while the app is open
+            .onReceive(poller) { _ in
+                guard UserDefaults.standard.bool(forKey: "demoVersus") == false else { return }
+                Task { await online.poll(store: store, tycoon: tycoon, data: tycoonData) }
+            }
+            .fullScreenCover(item: $online.pendingGift, onDismiss: {
+                Task { await online.loadGifts() }
+            }) { gift in GiftOpenView(gift: gift).environmentObject(online).environmentObject(store).environmentObject(tycoon) }
             .onAppear {
                 // Used only by the screenshot step: lots of play money so big packs can be filmed
                 let extra: Double = UserDefaults.standard.double(forKey: "ciBalance")

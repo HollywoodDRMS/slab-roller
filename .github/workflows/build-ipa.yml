@@ -158,11 +158,10 @@ jobs:
             wait $rec || true
             xcrun simctl terminate "$udid" com.slabroller.app || true
           }
-          # 1) card search, the icon picker, and Higher or Lower
-          rec_run search 12 -startTab 3 -autoSearch Gardevoir
-          rec_run icons 8 -startTab 3 -autoIcons 1
-          rec_run higherlower 28 -startTab 3 -autoHL 1
-          rec_run mystery 40 -startTab 4 -autoMystery 1
+          # 1) the online features with practice data (nothing goes to the server)
+          rec_run feed 10 -startTab 1 -autoPlayTab 1 -demoVersus 1
+          rec_run live 26 -startTab 1 -autoPlayTab 1 -demoVersus 1 -autoLive 1
+          rec_run gift 12 -startTab 1 -autoPlayTab 1 -demoVersus 1 -demoGift 1
           ls -la shots
 
       - name: Save screenshots to the screenshots branch

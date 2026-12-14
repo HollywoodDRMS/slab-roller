@@ -539,6 +539,8 @@ final class TycoonStore: ObservableObject {
         if kind == "box" { next.boxes += 1 }
         if set.info.isOnePiece { next.onePiecePacks += count }
         stats = next
+        // share the best card of the lot with friends, if it's a big one
+        if let top = packs.flatMap({ $0.cards }).max(by: { $0.price < $1.price }) { Online.brag(top) }
         return packs
     }
 

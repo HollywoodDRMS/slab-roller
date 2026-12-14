@@ -56,6 +56,7 @@ struct Player: Codable, Identifiable, Hashable {
     var last_week: String? = nil
     var last_gain: Double? = nil
     var wishlist: [WishItem]? = nil
+    var shelf: [TradeItem]? = nil
 }
 
 struct Trade: Codable, Identifiable, Hashable {
@@ -100,6 +101,15 @@ final class Online: ObservableObject {
     @Published private(set) var trades: [Trade] = []
     @Published var names: [UUID: String] = [:]
     @Published var battles: [Battle] = []
+    @Published var feed: [FeedPost] = []
+    @Published var reactions: [Reaction] = []
+    @Published var gifts: [Gift] = []
+    @Published var liveBattles: [LiveBattle] = []
+    /// A gift waiting to be unwrapped (shown over everything)
+    @Published var pendingGift: Gift?
+    /// The app's one connection, so packs can post big pulls to the feed
+    static weak var current: Online?
+    var lastFeedSeen: Date = Date()
     @Published var ladders: [Ladder] = []
     @Published var message = ""
 
@@ -115,6 +125,7 @@ final class Online: ObservableObject {
     }
 
     init() {
+        defer { Online.current = self }
         if let text = Keychain.load(account: "online-session"),
            let saved = try? JSONDecoder().decode(Session.self, from: Data(text.utf8)) {
             session = saved
@@ -219,6 +230,7 @@ final class Online: ObservableObject {
         items.sort { $0.price > $1.price }
         mine.showcase = Array(items.prefix(60))
         mine.wishlist = Wishlist.shared.items
+        mine.shelf = Shelf.items
         // Wife Pack pulls are a free gift, so they stay off the leaderboard
         let packValue: Double = store.pulls.filter { $0.tier != Packs.wifePack.name }.reduce(0) { $0 + $1.price }
         mine.collection_value = ((packValue + tycoon.collectionValue) * 100).rounded() / 100
@@ -391,6 +403,30 @@ final class Online: ObservableObject {
                    from_value: b.reduce(0) { $0 + $1.price }, to_cards: a, to_value: a.reduce(0) { $0 + $1.price },
                    winner: b.reduce(0) { $0 + $1.price } >= a.reduce(0) { $0 + $1.price } ? mine.id : her.id, settled: true),
         ]
+        // live feed, a live battle about to start, a shelf, and (if asked) a gift
+        let now = ServerDate.string(Date())
+        feed = [
+            FeedPost(id: UUID(), player_id: her.id, item: a[2], value: max(a[2].price, 45), source: "Gold Pack", created_at: now),
+            FeedPost(id: UUID(), player_id: mine.id, item: b[1], value: max(b[1].price, 30), source: "Surging Sparks", created_at: now),
+        ]
+        reactions = [Reaction(feed_id: feed[0].id, player_id: mine.id, emoji: "🔥"),
+                     Reaction(feed_id: feed[0].id, player_id: her.id, emoji: "😱")]
+        let more: [TradeItem] = (0..<16).compactMap { _ in pool.randomCard(from: 0.1, to: 30) }
+            .map { TradeItem(pull: PackPull(card: $0, tier: "Live")) }
+        if more.count == 16 {
+            liveBattles = [LiveBattle(id: UUID(), host_id: mine.id, guest_id: her.id, set_id: "demo", set_name: "Prismatic Evolutions",
+                                      pack_price: 9.99, count: 1, status: "live", host_cards: Array(more[0..<8]),
+                                      guest_cards: Array(more[8..<16]),
+                                      host_value: more[0..<8].reduce(0) { $0 + $1.price },
+                                      guest_value: more[8..<16].reduce(0) { $0 + $1.price },
+                                      start_at: ServerDate.string(Date().addingTimeInterval(5)))]
+        }
+        let slabs: [TradeItem] = pool.cards.filter { $0.grade != nil }.shuffled().prefix(5).map { TradeItem(pull: PackPull(card: $0, tier: "Gold Pack")) }
+        Shelf.items = slabs
+        me?.shelf = slabs
+        if UserDefaults.standard.bool(forKey: "demoGift") {
+            pendingGift = Gift(id: UUID(), from_id: her.id, to_id: mine.id, item: a[0], note: "Saw this and thought of you ❤️", opened: false)
+        }
         if let made = Ladder.make(pool: pool) {
             ladders = [Ladder(id: UUID(), from_id: her.id, to_id: mine.id, starter: made.0, steps: made.1, status: "open",
                               from_picks: [2, 1, 0, 1, 2], from_score: 0, to_picks: nil, to_score: 0, winner: nil, settled: false)]
