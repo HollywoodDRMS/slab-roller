@@ -211,8 +211,7 @@ def japanese_sets():
     found = []
     for g in get(f"{base}/groups")["results"]:
         lowered = g.get("name", "").lower()
-        if "promo" in lowered or "deck" in lowered or "starter" in lowered:
-            continue
+        promo_group = "promo" in lowered or "deck" in lowered or "starter" in lowered or "misc" in lowered
         try:
             products = get(f"{base}/{g['groupId']}/products")["results"]
             time.sleep(0.15)
@@ -221,10 +220,26 @@ def japanese_sets():
         except RuntimeError:
             continue
         best, est = best_prices(prices)
+        # high-value Japanese singles (promos and trophies too) go in the card list
+        year = (g.get("publishedOn") or "0")[:4]
+        year = int(year) if year.isdigit() else 0
+        for prod in products:
+            price = best.get(prod["productId"], 0)
+            if price >= 250 and number_of(prod) and prod.get("imageUrl") and prod.get("imageCount", 1) != 0:
+                name = prod.get("name", "")
+                JP_HIGH.append([f"tcg-{prod['productId']}", name if "(jp)" in name.lower() else name + " (JP)",
+                                g.get("name", ""), year, round(price, 2), prod.get("imageUrl", ""), type_of(prod),
+                                field(prod, "Rarity")])
+        if promo_group:
+            continue
         st = make_set("pokemon-jp", g, products, best, est)
         if st:
             found.append(st)
     return found
+
+
+# Japanese cards worth $250+ (filled in by japanese_sets)
+JP_HIGH = []
 
 
 # The Wife Pack: every card of her favourite Pokémon, at any price
@@ -297,12 +312,32 @@ def main(out_path):
     missing = [c[0] for c in CATALOG if c[0] not in catalog_images]
     print(f"backup pictures for {len(catalog_images)} of {len(CATALOG)} classics; no match for: {missing}")
 
-    # grails that never sell on TCGplayer, at their last public sale (tools/grails.json)
+    # Japanese sets first: they also find the high-value Japanese singles and grail pictures
+    try:
+        jp = japanese_sets()
+    except Exception as e:
+        jp = []
+        print(f"Japanese sets failed: {e}")
+    if JP_HIGH:
+        cards += JP_HIGH
+        print(f"added {len(JP_HIGH)} Japanese cards worth $250+")
+    # grails, at their record sale (tools/grails.json)
     try:
         grails = json.load(open(os.path.join(os.path.dirname(__file__), "grails.json"), encoding="utf-8"))["cards"]
         real = 0
         for gr in grails:
             image = "bundle:" + gr["id"]
+            # Japanese promos and trophies: TCGplayer's own picture of that card, found by name
+            if gr.get("match") and not gr.get("ptcg"):
+                words = [w.lower() for w in gr["match"]]
+                hit = next((c for c in sorted(JP_HIGH + cards, key=lambda c: -c[4])
+                            if str(c[5]).startswith("http") and all(w in c[1].lower() for w in words)), None)
+                if hit:
+                    image = hit[5]
+                    real += 1
+                    print(f"picture for {gr['name']}: {hit[1]}")
+                else:
+                    print(f"no TCGplayer match for {gr['name']} ({words})")
             # English cards: the real picture from the Pokémon TCG API, if it loads
             if gr.get("ptcg"):
                 set_id, number = gr["ptcg"].rsplit("-", 1)
@@ -336,12 +371,8 @@ def main(out_path):
         tycoon_sets += one_piece_sets()
     except Exception as e:
         print(f"One Piece failed: {e}")
-    try:
-        jp = japanese_sets()
-        tycoon_sets += jp
-        print(f"{len(jp)} Japanese sets")
-    except Exception as e:
-        print(f"Japanese sets failed: {e}")
+    tycoon_sets += jp
+    print(f"{len(jp)} Japanese sets")
     write_sets(out_dir, tycoon_sets)
     print(f"{requests_made} requests in total")
 

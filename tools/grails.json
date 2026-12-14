@@ -12,7 +12,10 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "illustrator"
+   ]
   },
   {
    "id": "grail-002",
@@ -25,7 +28,11 @@
    "venue": "Fanatics Collect",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "pikachu",
+    "fujishima"
+   ]
   },
   {
    "id": "grail-003",
@@ -38,7 +45,10 @@
    "venue": "Heritage Auctions",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "illustrator"
+   ]
   },
   {
    "id": "grail-004",
@@ -51,7 +61,11 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Water",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "mudkip",
+    "ochiai"
+   ]
   },
   {
    "id": "grail-005",
@@ -64,7 +78,11 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "pikachu",
+    "xime"
+   ]
   },
   {
    "id": "grail-006",
@@ -77,7 +95,11 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "trophy",
+    "gold"
+   ]
   },
   {
    "id": "grail-007",
@@ -90,7 +112,10 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "illustrator"
+   ]
   },
   {
    "id": "grail-008",
@@ -116,7 +141,11 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Water",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "squirtle",
+    "stadium"
+   ]
   },
   {
    "id": "grail-010",
@@ -129,7 +158,10 @@
    "venue": "Alt",
    "language": "Japanese",
    "type": "Psychic",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "points"
+   ]
   },
   {
    "id": "grail-011",
@@ -142,7 +174,11 @@
    "venue": "Alt",
    "language": "Japanese",
    "type": "Psychic",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "umbreon",
+    "gold star"
+   ]
   },
   {
    "id": "grail-012",
@@ -155,7 +191,11 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Psychic",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "espeon",
+    "gold star"
+   ]
   },
   {
    "id": "grail-013",
@@ -168,7 +208,10 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "illustrator"
+   ]
   },
   {
    "id": "grail-014",
@@ -181,7 +224,11 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "trophy",
+    "bronze"
+   ]
   },
   {
    "id": "grail-015",
@@ -207,7 +254,10 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Colorless",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "super battle"
+   ]
   },
   {
    "id": "grail-017",
@@ -233,7 +283,11 @@
    "venue": "Alt",
    "language": "Japanese",
    "type": "Water",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "squirtle",
+    "snap"
+   ]
   },
   {
    "id": "grail-019",
@@ -246,7 +300,11 @@
    "venue": "Alt",
    "language": "Japanese",
    "type": "Fire",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "charmander",
+    "snap"
+   ]
   },
   {
    "id": "grail-020",
@@ -272,7 +330,11 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Fire",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "charizard",
+    "no rarity"
+   ]
   },
   {
    "id": "grail-022",
@@ -285,7 +347,11 @@
    "venue": "Alt",
    "language": "Japanese",
    "type": "Grass",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "bulbasaur",
+    "snap"
+   ]
   },
   {
    "id": "grail-023",
@@ -298,7 +364,10 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "illustrator"
+   ]
   },
   {
    "id": "grail-024",
@@ -311,7 +380,10 @@
    "venue": "Alt",
    "language": "Japanese",
    "type": "Water",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "shining magikarp"
+   ]
   },
   {
    "id": "grail-025",
@@ -324,7 +396,10 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "illustrator"
+   ]
   },
   {
    "id": "grail-026",
@@ -337,7 +412,11 @@
    "venue": "Alt",
    "language": "Japanese",
    "type": "Water",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "magikarp",
+    "tamamushi"
+   ]
   },
   {
    "id": "grail-027",
@@ -376,7 +455,10 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "illustrator"
+   ]
   },
   {
    "id": "grail-030",
@@ -389,7 +471,11 @@
    "venue": "Alt",
    "language": "Japanese",
    "type": "Psychic",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "umbreon",
+    "daisuki"
+   ]
   },
   {
    "id": "grail-031",
@@ -402,7 +488,10 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Psychic",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "gourgeist"
+   ]
   },
   {
    "id": "grail-032",
@@ -415,7 +504,10 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Psychic",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "sableye"
+   ]
   },
   {
    "id": "grail-033",
@@ -428,7 +520,10 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "illustrator"
+   ]
   },
   {
    "id": "grail-034",
@@ -454,7 +549,10 @@
    "venue": "Heritage Auctions",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "illustrator"
+   ]
   },
   {
    "id": "grail-036",
@@ -532,7 +630,10 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "illustrator"
+   ]
   },
   {
    "id": "grail-042",
@@ -571,7 +672,11 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Colorless",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "kangaskhan",
+    "trophy"
+   ]
   },
   {
    "id": "grail-045",
@@ -701,7 +806,11 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Fire",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "charizard",
+    "topsun"
+   ]
   },
   {
    "id": "grail-055",
@@ -779,7 +888,11 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "trophy",
+    "silver"
+   ]
   },
   {
    "id": "grail-062",
@@ -909,7 +1022,11 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "trophy",
+    "bronze"
+   ]
   },
   {
    "id": "grail-072",
@@ -987,7 +1104,11 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "trophy",
+    "silver"
+   ]
   },
   {
    "id": "grail-078",
@@ -1273,7 +1394,11 @@
    "venue": "Goldin",
    "language": "Japanese",
    "type": "Lightning",
-   "ptcg": null
+   "ptcg": null,
+   "match": [
+    "trophy",
+    "gold"
+   ]
   },
   {
    "id": "grail-100",
