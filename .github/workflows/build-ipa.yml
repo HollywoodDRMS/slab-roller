@@ -159,7 +159,7 @@ jobs:
             xcrun simctl terminate "$udid" com.slabroller.app || true
           }
           # 1) searching for the grails, and opening a Grail Pack
-          rec_run grailsearch 14 -startTab 3 -autoSearch Illustrator
+          rec_run grailsearch 14 -startTab 3 -autoSearch Star
           rec_run grailpack 45 -startTab 0 -startPack 14 -autoOpen 1 -ciBalance 300000
           ls -la shots
 

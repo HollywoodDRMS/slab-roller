@@ -34,6 +34,10 @@ func cardImages(imageID: String, imageURL: String?, large: Bool) -> [URL] {
         return (large ? [big, small] : [small, big]).compactMap { $0 }
     }
     if let imageURL, imageURL.hasPrefix("bundle:") { return bundledImage(imageURL).map { [$0] } ?? [] }
+    // grails with a real picture still keep our own art as a backup
+    if imageID.hasPrefix("grail-"), let imageURL, !imageURL.isEmpty {
+        return tcg(imageURL) + (bundledImage("bundle:" + imageID).map { [$0] } ?? [])
+    }
     if let imageURL, !imageURL.isEmpty { return tcg(imageURL) }
     let number = String(imageID.split(separator: "-").last ?? "")
     let setID = imageID.split(separator: "-").dropLast().joined(separator: "-")
@@ -47,7 +51,8 @@ func cardImages(imageID: String, imageURL: String?, large: Bool) -> [URL] {
 /// "bundle:grail-illustrator-10" -> the picture of that name inside the app
 func bundledImage(_ text: String) -> URL? {
     guard text.hasPrefix("bundle:") else { return nil }
-    return Bundle.main.url(forResource: String(text.dropFirst(7)), withExtension: "png")
+    let name = String(text.dropFirst(7))
+    return Bundle.main.url(forResource: name, withExtension: "jpg") ?? Bundle.main.url(forResource: name, withExtension: "png")
 }
 
 /// A picture link that may point inside the app

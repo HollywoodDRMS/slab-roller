@@ -300,10 +300,24 @@ def main(out_path):
     # grails that never sell on TCGplayer, at their last public sale (tools/grails.json)
     try:
         grails = json.load(open(os.path.join(os.path.dirname(__file__), "grails.json"), encoding="utf-8"))["cards"]
+        real = 0
         for gr in grails:
-            cards.append([gr["id"], gr["name"], gr["set"], gr["year"], gr["price"], "bundle:" + gr["id"],
+            image = "bundle:" + gr["id"]
+            # English cards: the real picture from the Pokémon TCG API, if it loads
+            if gr.get("ptcg"):
+                set_id, number = gr["ptcg"].rsplit("-", 1)
+                url = f"https://images.pokemontcg.io/{set_id}/{number}_hires.png"
+                try:
+                    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "slab-roller"})
+                    with urllib.request.urlopen(req, timeout=15) as r:
+                        if r.status == 200:
+                            image = url
+                            real += 1
+                except Exception:
+                    print(f"no picture for {gr['name']} ({url})")
+            cards.append([gr["id"], gr["name"], gr["set"], gr["year"], gr["price"], image,
                           gr.get("type", ""), "Grail", gr["grade"]])
-        print(f"added {len(grails)} grails")
+        print(f"added {len(grails)} grails, {real} with real pictures")
     except Exception as e:
         print(f"grails failed: {e}")
     out = {
