@@ -68,6 +68,7 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add pool.json
+          if [ -f wife.json ]; then git add wife.json; fi
           if [ -d sets ]; then git add sets; fi
           if [ -d history ]; then git add history; fi
           git commit -qm "Card prices $(date +%F)"
@@ -157,10 +158,11 @@ jobs:
             wait $rec || true
             xcrun simctl terminate "$udid" com.slabroller.app || true
           }
-          # 1) the Play part of the Friends tab (demo data, nothing goes to the server)
-          rec_run play 12 -startTab 1 -autoPlayTab 1 -demoVersus 1
-          # 2) a trade-up ladder, picking by itself
-          rec_run ladder 26 -startTab 1 -autoPlayTab 1 -demoVersus 1 -autoLadder 1
+          # 1) the Wife Pack on the Packs page, then opening three of them
+          rec_run wifepage 10 -startTab 0 -startPack 0
+          rec_run wife 50 -startTab 0 -startPack 0 -autoOpen 1 -autoCount 3
+          # 2) a One Piece Tycoon pack with the new odds
+          rec_run onepiece 30 -startTab 4 -autoTycoon 2
           ls -la shots
 
       - name: Save screenshots to the screenshots branch

@@ -74,6 +74,8 @@ struct TycoonSet {
 enum RarityClass: Int, Comparable {
     case common, uncommon, rare, holo, double, ultra, illustration, special, hyper
     case leader, secret, parallel, skip
+    // One Piece only
+    case leaderAlt, sp, treasure, foil
 
     static func < (a: RarityClass, b: RarityClass) -> Bool { a.rawValue < b.rawValue }
 
@@ -82,9 +84,24 @@ enum RarityClass: Int, Comparable {
         let r = rarity.lowercased()
         let n = name.lowercased()
         if onePiece {
-            if r == "p" || r.contains("promo") || r.contains("don") { return .skip }
-            if n.contains("manga") { return .hyper }
-            if n.contains("parallel") || n.contains("alternate art") || r == "sp" || r.contains("special") { return .parallel }
+            // TCGplayer keeps the base rarity (R, SR, SEC, L) and puts the version in the name:
+            // "Nami (Alternate Art)", "Zoro (SP)", "Luffy (Manga)", "Shanks (Wanted Poster)"
+            if r == "p" || r == "pr" || r.contains("promo") || r.contains("don") { return .skip }
+            // Tournament prizes, judge and event cards are never in packs
+            let notInPacks: [String] = ["box topper", "pre-release", "prerelease", "regionals", "championship", "top 64",
+                                        "top 32", "top 16", "top 8", "top 4", "winner", "finalist", "judge", "tournament",
+                                        "treasure cup", "store", "celebration", "event pack", "promo", "flagship"]
+            if notInPacks.contains(where: { n.contains($0) }) { return .skip }
+            // the rarest: manga, super alt arts and gold-stamped signature cards (about 1 in 40 boxes)
+            if n.contains("manga") || n.contains("super alternate art") || n.contains("super-alt") || n.contains("super alt")
+                || n.contains("gold stamped") || n.contains("signature") { return .hyper }
+            if r == "tr" || n.contains("treasure") || n.contains("super leader") { return .treasure }
+            if n.contains("(sp)") || r == "sp" || r.contains("special") || n.contains("wanted poster") || n.contains("(gold)") { return .sp }
+            if n.contains("heroine leader") { return .leaderAlt }
+            if n.contains("parallel") || n.contains("alternate art") || n.contains("alt art") {
+                return r == "l" ? .leaderAlt : .parallel
+            }
+            if n.contains("jolly roger") || n.contains("textured foil") || n.contains("full art") { return .foil }
             switch r {
             case "c": return .common
             case "uc": return .uncommon
@@ -92,7 +109,6 @@ enum RarityClass: Int, Comparable {
             case "sr": return .double
             case "sec": return .secret
             case "l": return .leader
-            case "tr": return .special
             default: return .common
             }
         }
@@ -135,7 +151,25 @@ struct PackMaker {
 
     /// Cards in one pack: 10 for Pokémon, 12 for One Piece (rarest last)
     func pack() -> [TycoonCard] {
-        set.info.isOnePiece ? onePiecePack() : pokemonPack()
+        if premium { return premiumPack() }
+        return set.info.isOnePiece ? onePiecePack(sr: Self.chance(7.0 / 24), leader: Self.chance(4.0 / 24)) : pokemonPack()
+    }
+
+    /// Premium Boosters (PRB) are built differently from the main sets
+    var premium: Bool {
+        set.info.isOnePiece && (set.info.code.uppercased().hasPrefix("PRB") || set.info.name.localizedCaseInsensitiveContains("premium booster"))
+    }
+
+    static func chance(_ p: Double) -> Bool { Double.random(in: 0..<1) < p }
+
+    /// Every pack in a product. A One Piece booster box is packed like a real one:
+    /// exactly 7 packs with a Super Rare and 4 with a Leader, spread at random.
+    func packs(_ count: Int) -> [[TycoonCard]] {
+        guard set.info.isOnePiece, !premium, count >= 24 else { return (0..<count).map { _ in pack() } }
+        let order = Array(0..<count).shuffled()
+        let srPacks = Set(order.prefix(7 * count / 24))
+        let leaderPacks = Set(Array(0..<count).shuffled().prefix(4 * count / 24))
+        return (0..<count).map { onePiecePack(sr: srPacks.contains($0), leader: leaderPacks.contains($0)) }
     }
 
     private func any(_ classes: [RarityClass]) -> TycoonCard? {
@@ -181,28 +215,63 @@ struct PackMaker {
         return cards
     }
 
-    private func onePiecePack() -> [TycoonCard] {
+    /// A main-set (OP) or Extra Booster (EB) pack: 12 cards.
+    /// 7 commons, 3 uncommons, then 2 "rare or better" cards. Rates follow community box and case openings
+    /// of English sets (Bandai doesn't publish odds): per 24-pack box about 7 SR, 4 Leaders, 34 Rares,
+    /// 1.3 alt arts, 0.6 SEC; a Leader alt art 1 in 3 boxes, an SP 1 in 6 boxes, a Treasure Rare 1 in 13
+    /// boxes and a Manga Rare 1 in 40 boxes.
+    private func onePiecePack(sr: Bool, leader: Bool) -> [TycoonCard] {
         var cards: [TycoonCard] = []
         for _ in 0..<7 { if let c = any([.common, .uncommon]) { cards.append(c) } }
         for _ in 0..<3 { if let c = any([.uncommon, .common]) { cards.append(c) } }
-        // the extra slot: a leader, an alt art, or the very rare manga art
-        if lucky(.hyper, oneIn: 600) {
-            if let c = any([.hyper]) { cards.append(c) }
-        } else if lucky(.parallel, oneIn: 9) {
-            if let c = any([.parallel]) { cards.append(c) }
-        } else if lucky(.special, oneIn: 48) {
-            if let c = any([.special]) { cards.append(c) }
-        } else if lucky(.leader, oneIn: 3) {
-            if let c = any([.leader]) { cards.append(c) }
-        } else if let c = any([.common, .uncommon]) {
+        // rare slot: a Rare, sometimes a Super Rare, rarely a Secret Rare
+        if lucky(.secret, oneIn: 40) {
+            if let c = any([.secret]) { cards.append(c) }
+        } else if sr, has(.double), let c = any([.double]) {
+            cards.append(c)
+        } else if let c = any([.rare, .uncommon]) {
             cards.append(c)
         }
-        // the rare slot
-        if lucky(.secret, oneIn: 24) {
-            if let c = any([.secret]) { cards.append(c) }
-        } else if lucky(.double, oneIn: 4) {
-            if let c = any([.double]) { cards.append(c) }
+        // hit slot: usually a Rare or a Leader; this is where the chase cards live
+        if lucky(.hyper, oneIn: 960) {
+            if let c = any([.hyper]) { cards.append(c) }
+        } else if lucky(.treasure, oneIn: 312) {
+            if let c = any([.treasure]) { cards.append(c) }
+        } else if lucky(.sp, oneIn: 144) {
+            if let c = any([.sp]) { cards.append(c) }
+        } else if lucky(.leaderAlt, oneIn: 72) {
+            if let c = any([.leaderAlt]) { cards.append(c) }
+        } else if lucky(.parallel, oneIn: 18) {
+            if let c = any([.parallel]) { cards.append(c) }
+        } else if leader, has(.leader), let c = any([.leader]) {
+            cards.append(c)
         } else if let c = any([.rare, .uncommon]) {
+            cards.append(c)
+        }
+        return cards
+    }
+
+    /// A Premium Booster pack: 10 cards, all reprints and special versions.
+    /// Every pack has a special-foil version (Jolly Roger, textured or full art) and at least one
+    /// Super Rare or better (Bandai's PRB-02 promise); alt arts are much more common than in main sets.
+    private func premiumPack() -> [TycoonCard] {
+        var cards: [TycoonCard] = []
+        for _ in 0..<4 { if let c = any([.common, .uncommon]) { cards.append(c) } }
+        for _ in 0..<3 { if let c = any([.rare, .uncommon]) { cards.append(c) } }
+        if let c = any([.foil, .rare]) { cards.append(c) }
+        if lucky(.rare, oneIn: 3), let c = any([.double]) { cards.append(c) } else if let c = any([.rare]) { cards.append(c) }
+        // the guaranteed Super Rare-or-better slot
+        if lucky(.hyper, oneIn: 700) {
+            if let c = any([.hyper]) { cards.append(c) }
+        } else if lucky(.leaderAlt, oneIn: 300) {
+            if let c = any([.leaderAlt]) { cards.append(c) }
+        } else if lucky(.sp, oneIn: 60) {
+            if let c = any([.sp]) { cards.append(c) }
+        } else if lucky(.secret, oneIn: 10) {
+            if let c = any([.secret]) { cards.append(c) }
+        } else if lucky(.parallel, oneIn: 4) {
+            if let c = any([.parallel]) { cards.append(c) }
+        } else if let c = any([.double, .rare]) {
             cards.append(c)
         }
         return cards
@@ -210,9 +279,9 @@ struct PackMaker {
 }
 
 /// Packs inside each kind of product
-func packsIn(_ kind: String, onePiece: Bool) -> Int {
+func packsIn(_ kind: String, onePiece: Bool, premium: Bool = false) -> Int {
     switch kind {
-    case "box": return onePiece ? 24 : 36
+    case "box": return onePiece ? (premium ? 20 : 24) : 36
     case "etb": return 9
     case "bundle": return 6
     default: return 1
@@ -455,11 +524,11 @@ final class TycoonStore: ObservableObject {
     /// Rips every pack in a product (already paid for)
     private func rip(kind: String, set: TycoonSet) -> [OpenedPack] {
         let maker = PackMaker(set: set)
-        let count: Int = packsIn(kind, onePiece: set.info.isOnePiece)
+        let count: Int = packsIn(kind, onePiece: set.info.isOnePiece, premium: maker.premium)
         var packs: [OpenedPack] = []
         var best: Double = stats.bestPull
-        for n in 0..<count {
-            let pulled: [OwnedCard] = maker.pack().map { OwnedCard(card: $0, set: set.info) }
+        for (n, contents) in maker.packs(count).enumerated() {
+            let pulled: [OwnedCard] = contents.map { OwnedCard(card: $0, set: set.info) }
             for c in pulled { best = max(best, c.price) }
             packs.append(OpenedPack(number: n + 1, cards: pulled))
         }

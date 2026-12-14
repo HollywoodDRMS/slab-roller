@@ -109,12 +109,13 @@ struct PacksView: View {
     @EnvironmentObject var pool: PoolStore
     /// Starts on Basic ($5); the screenshot step can pick another with "-startPack 6"
     @State private var index = UserDefaults.standard.object(forKey: "startPack") == nil
-        ? 2 : min(max(UserDefaults.standard.integer(forKey: "startPack"), 0), Packs.tiers.count - 1)
+        ? 3 : min(max(UserDefaults.standard.integer(forKey: "startPack"), 0), Packs.tiers.count - 1)
     @State private var oddsFor: PackTier?
     @State private var opening: OpenRequest?
     @State private var autoOpened = false
     /// How many packs the Open button opens
     @State private var count = 1
+    @ObservedObject private var wife = WifeCards.shared
 
     private var total: Double { tier.price * Double(count) }
     private var openLabel: String {
@@ -173,11 +174,12 @@ struct PacksView: View {
                     HStack(alignment: .lastTextBaseline) {
                         VStack(alignment: .leading, spacing: 0) {
                             Text("Min Value").font(.system(size: 12)).foregroundStyle(Theme.soft)
-                            Text(money(tier.minValue, cents: tier.minValue < 10))
+                            let low: Double = tier.wife ? wife.cheapest(pool) : tier.minValue
+                            Text(money(low, cents: low < 10))
                                 .font(.system(size: 18, weight: .semibold))
                         }
                         Spacer()
-                        Text(money(tier.maxValue, cents: false))
+                        Text(money(tier.wife ? wife.best(pool) : tier.maxValue, cents: false))
                             .font(.system(size: 30, weight: .bold))
                             .monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.6)
@@ -186,7 +188,7 @@ struct PacksView: View {
                             VStack(alignment: .trailing, spacing: 0) {
                                 Text("Pack odds").font(.system(size: 12)).foregroundStyle(Theme.soft)
                                 HStack(spacing: 2) {
-                                    Text("Normal").font(.system(size: 18, weight: .semibold))
+                                    Text(tier.wife ? "Her faves" : "Normal").font(.system(size: 18, weight: .semibold))
                                     Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
                                 }
                             }
@@ -216,7 +218,10 @@ struct PacksView: View {
                     if pool.cards.isEmpty {
                         Text("Loading cards… check your internet.")
                             .font(.system(size: 13)).foregroundStyle(Theme.soft)
-                    } else if store.balance < Packs.tiers[0].price {
+                    } else if tier.wife {
+                        Text("Free, forever · every Gardevoir, Sylveon, Tinkatink & Tinkaton")
+                            .font(.system(size: 12)).foregroundStyle(Color(hex: 0xffb3d9))
+                    } else if store.balance < Packs.cheapest.price {
                         Button("Out of play money? Reset to \(money(store.startBalance))") { store.resetBalance() }
                             .font(.system(size: 14, weight: .semibold))
                     } else {
@@ -229,6 +234,7 @@ struct PacksView: View {
             }
         }
         .sheet(item: $oddsFor) { t in OddsSheet(tier: t).presentationDetents([.large]) }
+        .task { await wife.refresh() }
         .fullScreenCover(item: $opening) { request in OpeningView(tier: request.tier, count: request.count).holdsPopups() }
         .onAppear {
             // Used only by the screenshot step: "-autoOpen 1" opens a pack on launch
@@ -271,6 +277,7 @@ struct OddsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    if tier.wife { WifeOdds() } else {
                     Text("Estimated payout odds").font(.system(size: 15, weight: .semibold))
                     ForEach(Array(tier.bands.enumerated()), id: \.offset) { i, band in
                         HStack(spacing: 10) {
@@ -297,12 +304,14 @@ struct OddsSheet: View {
                             .font(.system(size: 12)).foregroundStyle(Theme.soft)
                     }
                     slabLine
+                    }
                     Text("Card values are TCGplayer market prices (updated daily), plus PriceCharting slab prices for 28 classics.\(pool.updated.isEmpty ? "" : " Prices from \(pool.updated).")")
                         .font(.system(size: 12)).foregroundStyle(Theme.soft)
 
                     Text("Grails").font(.system(size: 20, weight: .bold)).padding(.top, 8)
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                        ForEach(pool.grails(for: tier)) { card in
+                        ForEach(tier.wife ? Array(WifeCards.shared.list(pool).sorted { $0.price > $1.price }.prefix(6))
+                                          : pool.grails(for: tier)) { card in
                             VStack(alignment: .leading, spacing: 4) {
                                 RemoteImage(urls: card.smallImages)
                                 .frame(height: 170)

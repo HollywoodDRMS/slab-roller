@@ -3,6 +3,7 @@ a free daily copy of TCGplayer's catalog and prices. Runs once a day on GitHub; 
 Usage: python3 tools/make_pool.py out/pool.json
 """
 import json
+import re
 import sys
 import time
 import urllib.request
@@ -171,6 +172,10 @@ def one_piece_sets():
     return found
 
 
+# The Wife Pack: every card of her favourite Pokémon, at any price
+WIFE = re.compile(r"\b(gardevoir|sylveon|tinkatink|tinkaton)\b", re.I)
+
+
 def main(out_path):
     import os
     out_dir = os.path.dirname(out_path) or "."
@@ -178,6 +183,7 @@ def main(out_path):
     groups = get(f"{BASE}/groups")["results"]
     print(f"{len(groups)} sets")
     cards, failed = [], []
+    wife = []
     no_picture = 0
     catalog_images = {}
     for g in groups:
@@ -217,6 +223,9 @@ def main(out_path):
                 no_picture += 1
                 continue
             price = best.get(prod["productId"], 0)
+            if WIFE.search(prod.get("name", "")):
+                wife.append([f"tcg-{prod['productId']}", prod.get("name", ""), g.get("name", ""), year,
+                             round(max(price, 0.05), 2), prod.get("imageUrl", ""), type_of(prod), field(prod, "Rarity")])
             if price < 0.10:
                 continue
             cards.append([
@@ -245,6 +254,9 @@ def main(out_path):
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"wrote {len(cards)} cards to {out_path} using {requests_made} requests")
+    with open(os.path.join(out_dir, "wife.json"), "w", encoding="utf-8") as f:
+        json.dump({"updated": time.strftime("%Y-%m-%d"), "cards": wife}, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"wife pack: {len(wife)} cards")
     try:
         tycoon_sets += one_piece_sets()
     except Exception as e:

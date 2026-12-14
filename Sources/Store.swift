@@ -200,6 +200,7 @@ final class Store: ObservableObject {
     /// Picks the card for one opening: first the value band (the pack's odds),
     /// then a graded slab or a raw card at that value (the pack's slab chance)
     func draw(_ tier: PackTier, pool: PoolStore) -> PoolCard? {
+        if tier.wife { return WifeCards.shared.draw(pool: pool) }
         let band = tier.rollBand()
         return pool.randomCard(from: band.low, to: band.high, slabChance: pool.slabChance(for: tier))
     }
@@ -296,7 +297,7 @@ final class Store: ObservableObject {
     /// and notes how often a slab came out, so the slab odds can be checked against the real code
     func slabReport(pool: PoolStore, draws: Int = 500) -> String {
         var lines: [String] = []
-        for tier in Packs.tiers {
+        for tier in Packs.tiers where !tier.wife {
             let chance: Double = pool.slabChance(for: tier)
             var slabs = 0
             for _ in 0..<draws {

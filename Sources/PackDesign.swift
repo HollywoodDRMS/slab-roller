@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - How each tier's pack looks
 
-enum PackPattern { case wedge, lines, facets, chevrons, streaks }
+enum PackPattern { case wedge, lines, facets, chevrons, streaks, hearts }
 
 struct PackStyle {
     let body: [Color]          // foil colours, top-left to bottom-right
@@ -46,6 +46,9 @@ struct PackStyle {
         case "diamond":
             return PackStyle(body: [Color(hex: 0xffffff), Color(hex: 0x93aec4), Color(hex: 0xdcebf6)], accent: Color(hex: 0xd6e8f6),
                              pattern: .facets, button: [Color(hex: 0x6f8aa6), Color(hex: 0x3b4f66)], lightFoil: true)
+        case "wife":
+            return PackStyle(body: [Color(hex: 0xffb8dc), Color(hex: 0xb0135a), Color(hex: 0xff6fb5)], accent: Color(hex: 0xff9fd0),
+                             pattern: .hearts, button: [Color(hex: 0xff5fa8), Color(hex: 0xc2185b)], lightFoil: false)
         case "master":
             return PackStyle(body: [Color(hex: 0xc4515d), Color(hex: 0x2a0a0e), Color(hex: 0x8e3540)], accent: Color(hex: 0xd46b76),
                              pattern: .chevrons, button: [Color(hex: 0x8e3540), Color(hex: 0x3e1016)], lightFoil: false)
@@ -134,7 +137,7 @@ private struct PackPrint: View {
                 .padding(.top, crimp + h * 0.05)
             Spacer(minLength: 0)
             wordmark
-            PackEmblem(accent: style.accent)
+            PackEmblem(accent: style.accent, heart: tier.wife)
                 .frame(width: w * 0.34, height: w * 0.34)
                 .padding(.top, h * 0.035)
             Spacer(minLength: 0)
@@ -186,6 +189,7 @@ private struct PackPrint: View {
 /// Our own emblem: a ring with a four-point spark
 struct PackEmblem: View {
     let accent: Color
+    var heart = false
 
     var body: some View {
         GeometryReader { geo in
@@ -194,8 +198,14 @@ struct PackEmblem: View {
                 Circle().fill(Color.black.opacity(0.55))
                 Circle().stroke(.white, lineWidth: s * 0.09)
                 Circle().stroke(accent.opacity(0.9), lineWidth: s * 0.03).padding(s * 0.15)
-                Spark().fill(.white).padding(s * 0.27)
-                    .shadow(color: accent, radius: s * 0.08)
+                if heart {
+                    Image(systemName: "heart.fill").resizable().scaledToFit()
+                        .foregroundStyle(.white).padding(s * 0.29)
+                        .shadow(color: accent, radius: s * 0.08)
+                } else {
+                    Spark().fill(.white).padding(s * 0.27)
+                        .shadow(color: accent, radius: s * 0.08)
+                }
             }
             .shadow(color: accent.opacity(0.6), radius: s * 0.12)
         }
@@ -307,6 +317,36 @@ struct PatternLayer: View {
                     let alpha = 0.18 + Double(i % 2) * 0.22
                     glow.stroke(path, with: .color(accent.opacity(alpha)), lineWidth: 5)
                     ctx.stroke(path, with: .color(accent.opacity(alpha + 0.2)), lineWidth: 1.4)
+                }
+            case .hearts:
+                // scattered hearts, big soft ones behind and small bright ones on top
+                func heart(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path {
+                    var p = Path()
+                    p.move(to: CGPoint(x: x, y: y + r * 0.9))
+                    p.addCurve(to: CGPoint(x: x - r, y: y - r * 0.25),
+                               control1: CGPoint(x: x - r * 0.15, y: y + r * 0.55), control2: CGPoint(x: x - r, y: y + r * 0.25))
+                    p.addCurve(to: CGPoint(x: x, y: y - r * 0.45),
+                               control1: CGPoint(x: x - r, y: y - r * 0.95), control2: CGPoint(x: x - r * 0.05, y: y - r * 0.95))
+                    p.addCurve(to: CGPoint(x: x + r, y: y - r * 0.25),
+                               control1: CGPoint(x: x + r * 0.05, y: y - r * 0.95), control2: CGPoint(x: x + r, y: y - r * 0.95))
+                    p.addCurve(to: CGPoint(x: x, y: y + r * 0.9),
+                               control1: CGPoint(x: x + r, y: y + r * 0.25), control2: CGPoint(x: x + r * 0.15, y: y + r * 0.55))
+                    p.closeSubpath()
+                    return p
+                }
+                var soft = ctx
+                soft.addFilter(.blur(radius: 4))
+                for _ in 0..<7 {
+                    soft.fill(heart(rnd() * w, rnd() * h, (0.12 + rnd() * 0.12) * w), with: .color(.white.opacity(0.1 + rnd() * 0.1)))
+                }
+                for _ in 0..<22 {
+                    let r = (0.025 + rnd() * 0.05) * w
+                    let path = heart(rnd() * w, rnd() * h, r)
+                    if rnd() > 0.4 {
+                        ctx.fill(path, with: .color(.white.opacity(0.18 + rnd() * 0.25)))
+                    } else {
+                        ctx.stroke(path, with: .color(accent.opacity(0.7)), lineWidth: 1.2)
+                    }
                 }
             case .streaks:
                 for _ in 0..<9 {

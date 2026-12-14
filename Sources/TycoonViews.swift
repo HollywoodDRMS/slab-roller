@@ -14,8 +14,10 @@ func rarityLevel(_ c: RarityClass) -> Int {
     case .rare, .holo: return 1
     case .double, .leader: return 2
     case .ultra, .illustration: return 3
-    case .special, .secret, .parallel: return 4
-    case .hyper: return 5
+    case .foil: return 1
+    case .parallel: return 3
+    case .special, .secret, .leaderAlt: return 4
+    case .hyper, .sp, .treasure: return 5
     }
 }
 
@@ -378,7 +380,9 @@ struct SetShop: View {
                         }
                         Text(money(p.price)).font(.system(size: 20, weight: .bold)).monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.6)
-                        Text("\(packsIn(p.kind, onePiece: info.isOnePiece)) pack\(packsIn(p.kind, onePiece: info.isOnePiece) == 1 ? "" : "s")")
+                        let n: Int = packsIn(p.kind, onePiece: info.isOnePiece,
+                                             premium: info.isOnePiece && info.code.uppercased().hasPrefix("PRB"))
+                        Text("\(n) pack\(n == 1 ? "" : "s")")
                             .font(.system(size: 12)).foregroundStyle(Theme.soft)
                     }
                     .padding(12)

@@ -211,6 +211,8 @@ struct PackTier: Identifiable {
     let colors: [Color]
     /// True when the video didn't show this tier's odds, so they're copied from the tiers around it
     let oddsEstimated: Bool
+    /// The free Wife Pack: its cards come from WifeCards, not the value bands
+    var wife = false
 
     func rollBand() -> Band {
         pickWeighted(bands) { $0.percent }
@@ -222,7 +224,15 @@ private func bands(_ list: [(Double, Double, Double)]) -> [Band] {
 }
 
 enum Packs {
+    static let wifePack = PackTier(id: "wife", name: "Wife Pack", price: 0, minValue: 0.05, maxValue: 0,
+                                   bands: bands([(0, 1_000_000, 100)]),
+                                   colors: [Color(hex: 0xc2185b), Color(hex: 0xff8cc6)], oddsEstimated: false, wife: true)
+
+    /// The cheapest pack that costs money
+    static var cheapest: PackTier { tiers.first { !$0.wife } ?? tiers[0] }
+
     static let tiers: [PackTier] = [
+        wifePack,
         PackTier(id: "starter", name: "Starter Pack", price: 1, minValue: 0.10, maxValue: 20,
                  bands: bands([(0.10, 1, 60), (1, 2, 29.6), (2, 3, 7.9), (3, 4, 1.9), (4, 20, 0.6)]),
                  colors: [Color(hex: 0x1b1b1d), Color(hex: 0xf26a1b)], oddsEstimated: false),

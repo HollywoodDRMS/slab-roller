@@ -217,7 +217,9 @@ final class Online: ObservableObject {
         var items: [TradeItem] = store.pulls.map { TradeItem(pull: $0) } + tycoon.cards.map { TradeItem(card: $0) }
         items.sort { $0.price > $1.price }
         mine.showcase = Array(items.prefix(60))
-        mine.collection_value = ((store.pullsValue + tycoon.collectionValue) * 100).rounded() / 100
+        // Wife Pack pulls are a free gift, so they stay off the leaderboard
+        let packValue: Double = store.pulls.filter { $0.tier != Packs.wifePack.name }.reduce(0) { $0 + $1.price }
+        mine.collection_value = ((packValue + tycoon.collectionValue) * 100).rounded() / 100
         mine.tycoon_net_worth = (tycoon.netWorth * 100).rounded() / 100
         mine.packs_opened = store.packsOpened + tycoon.packsOpened
         // Weekly race: a new week starts from today's net worth

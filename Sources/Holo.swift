@@ -23,8 +23,10 @@ enum HoloStyle: String {
         let r: String = (rarity ?? "").lowercased()
         let n: String = name.lowercased()
         if onePiece {
-            if n.contains("manga") || r == "sec" { return .gold }
-            if n.contains("parallel") || n.contains("alternate art") || r == "sp" { return .special }
+            if n.contains("manga") || r == "sec" || n.contains("wanted poster") { return .gold }
+            if n.contains("(sp)") || r == "sp" { return .rainbow }
+            if n.contains("parallel") || n.contains("alternate art") || n.contains("textured foil") { return .special }
+            if n.contains("jolly roger") || n.contains("full art") { return .fullArt }
             if r == "sr" { return .fullArt }
             if r == "l" { return .holo }
             if r == "r" { return .reverse }
