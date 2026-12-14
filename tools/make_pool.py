@@ -144,6 +144,10 @@ def make_set(game, g, products, best, est=frozenset()):
             rarity = field(prod, "Rarity")
             if not rarity or prod.get("imageCount", 1) == 0 or not prod.get("imageUrl"):
                 continue
+            # a rare card with no sales and no believable listing has no known value: leave it out
+            # rather than show it as worthless (plain commons can stay at a few cents)
+            if price <= 0 and rarity.lower() not in ("c", "uc", "common", "uncommon", "none"):
+                continue
             kind = field(prod, "Card Type") or field(prod, "CardType")
             colour = field(prod, "Color")
             cards.append([prod["productId"], name, number, rarity, price, prod.get("imageUrl", ""), kind or colour,
