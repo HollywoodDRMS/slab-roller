@@ -158,8 +158,9 @@ jobs:
             wait $rec || true
             xcrun simctl terminate "$udid" com.slabroller.app || true
           }
-          # 1) the admin panel (practice account named Brenden, nothing goes to the server)
-          rec_run admin 14 -startTab 3 -demoVersus 1 -demoAdmin 1
+          # 1) searching for the grails, and opening a Grail Pack
+          rec_run grailsearch 14 -startTab 3 -autoSearch Illustrator
+          rec_run grailpack 45 -startTab 0 -startPack 14 -autoOpen 1 -ciBalance 300000
           ls -la shots
 
       - name: Save screenshots to the screenshots branch

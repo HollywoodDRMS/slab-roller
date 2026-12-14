@@ -10,7 +10,7 @@ struct WishItem: Codable, Hashable, Identifiable {
     let image: String
     let price: Double
 
-    var imageURL: URL? { URL(string: image) }
+    var imageURL: URL? { pictureURL(image) }
 }
 
 @MainActor
@@ -80,7 +80,8 @@ struct CardSearchView: View {
         guard q.count >= 2 else { return [] }
         var seen = Set<String>()
         let all = pool.cards + WifeCards.shared.cards
-        return all.filter { $0.grade == nil && $0.name.localizedCaseInsensitiveContains(q) && seen.insert($0.id).inserted }
+        return all.filter { ($0.grade == nil || $0.id.hasPrefix("grail-")) && $0.name.localizedCaseInsensitiveContains(q)
+            && seen.insert($0.id).inserted }
             .sorted { $0.price > $1.price }
             .prefix(150).map { $0 }
     }

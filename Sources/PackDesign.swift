@@ -46,6 +46,9 @@ struct PackStyle {
         case "diamond":
             return PackStyle(body: [Color(hex: 0xffffff), Color(hex: 0x93aec4), Color(hex: 0xdcebf6)], accent: Color(hex: 0xd6e8f6),
                              pattern: .facets, button: [Color(hex: 0x6f8aa6), Color(hex: 0x3b4f66)], lightFoil: true)
+        case "grail":
+            return PackStyle(body: [Color(hex: 0xfff1b8), Color(hex: 0x3a2a05), Color(hex: 0xd9a72a)], accent: Color(hex: 0xffd86a),
+                             pattern: .facets, button: [Color(hex: 0xc9971c), Color(hex: 0x6a4c08)], lightFoil: true)
         case "wife":
             return PackStyle(body: [Color(hex: 0xffb8dc), Color(hex: 0xb0135a), Color(hex: 0xff6fb5)], accent: Color(hex: 0xff9fd0),
                              pattern: .hearts, button: [Color(hex: 0xff5fa8), Color(hex: 0xc2185b)], lightFoil: false)

@@ -33,6 +33,7 @@ func cardImages(imageID: String, imageURL: String?, large: Bool) -> [URL] {
         let small = URL(string: base)
         return (large ? [big, small] : [small, big]).compactMap { $0 }
     }
+    if let imageURL, imageURL.hasPrefix("bundle:") { return bundledImage(imageURL).map { [$0] } ?? [] }
     if let imageURL, !imageURL.isEmpty { return tcg(imageURL) }
     let number = String(imageID.split(separator: "-").last ?? "")
     let setID = imageID.split(separator: "-").dropLast().joined(separator: "-")
@@ -42,6 +43,15 @@ func cardImages(imageID: String, imageURL: String?, large: Bool) -> [URL] {
     if let backup = CatalogImages.backup[imageID] { list += tcg(backup) }
     return list
 }
+
+/// "bundle:grail-illustrator-10" -> the picture of that name inside the app
+func bundledImage(_ text: String) -> URL? {
+    guard text.hasPrefix("bundle:") else { return nil }
+    return Bundle.main.url(forResource: String(text.dropFirst(7)), withExtension: "png")
+}
+
+/// A picture link that may point inside the app
+func pictureURL(_ text: String) -> URL? { bundledImage(text) ?? URL(string: text) }
 
 /// Loads the card list: newest download from GitHub, else the copy saved on the phone, else the one inside the app
 @MainActor
@@ -97,8 +107,10 @@ final class PoolStore: ObservableObject {
             let image = row.count > 5 ? row[5] as? String : nil
             let element = row.count > 6 ? row[6] as? String : nil
             let rarity = row.count > 7 ? row[7] as? String : nil
+            // grails come graded (their value is a slab's last sale)
+            let grade = row.count > 8 ? (row[8] as? NSNumber)?.intValue : nil
             list.append(PoolCard(id: id, imageID: id, name: name, set: set, year: year, price: price,
-                                 grade: nil, imageURL: image, element: element, rarity: rarity))
+                                 grade: grade, imageURL: image, element: element, rarity: rarity))
         }
         // Add our 28 PriceCharting slabs at grades 7–10, so big packs have big hits
         for card in Catalog.cards {
@@ -285,6 +297,11 @@ enum Packs {
         PackTier(id: "grandmaster", name: "Grandmaster Pack", price: 10_000, minValue: 3_000, maxValue: 198_512,
                  bands: bands([(3_000, 4_000, 22.9), (4_000, 10_000, 27.1), (10_000, 11_250, 16.5), (11_250, 13_000, 13.9), (13_000, 17_500, 15.1), (17_500, 198_512, 4.5)]),
                  colors: [Color(hex: 0x063b2a), Color(hex: 0x1fae7a)], oddsEstimated: false),
+        // the grails: last-sale values of the most expensive cards ever sold (Pikachu Illustrator and friends)
+        PackTier(id: "grail", name: "Grail Pack", price: 100_000, minValue: 20_000, maxValue: 16_500_000,
+                 bands: bands([(20_000, 50_000, 44.45), (50_000, 100_000, 30), (100_000, 300_000, 20),
+                               (300_000, 500_000, 5), (500_000, 1_000_000, 0.5), (1_000_000, 17_000_000, 0.05)]),
+                 colors: [Color(hex: 0x1a1406), Color(hex: 0xf5d36a)], oddsEstimated: true),
     ]
 
     /// The share of pulls that should be graded slabs: almost none from the cheapest packs,

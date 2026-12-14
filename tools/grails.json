@@ -1,0 +1,14 @@
+{
+  "note": "Cards that never sell on TCGplayer, valued at their last public sale. Sources: Wikipedia 'List of most expensive cards from collectible card games' and Sports Illustrated Collectibles (Dec 2026).",
+  "cards": [
+    {"id": "grail-illustrator-10", "name": "Pikachu Illustrator (PSA 10)", "set": "1998 CoroCoro Comic Promo", "year": 1998, "grade": 10, "price": 16492000, "sold": "Feb 2026", "type": "Lightning"},
+    {"id": "grail-illustrator-9", "name": "Pikachu Illustrator (BGS 9)", "set": "1998 CoroCoro Comic Promo", "year": 1998, "grade": 9, "price": 2000000, "sold": "Jul 2026", "type": "Lightning"},
+    {"id": "grail-illustrator-7", "name": "Pikachu Illustrator (PSA 7)", "set": "1998 CoroCoro Comic Promo", "year": 1998, "grade": 7, "price": 900000, "sold": "Feb 2022", "type": "Lightning"},
+    {"id": "grail-topsun-charizard", "name": "Charizard Topsun Blue Back (PSA 10)", "set": "1997 Topsun Promo", "year": 1997, "grade": 10, "price": 493230, "sold": "Jan 2021", "type": "Fire"},
+    {"id": "grail-silver-trainer", "name": "No. 2 Trainer Silver Pikachu (PSA 10)", "set": "1997 Tournament Trophy", "year": 1997, "grade": 10, "price": 444000, "sold": "Sep 2023", "type": "Lightning"},
+    {"id": "grail-1st-charizard", "name": "Charizard 1st Edition (PSA 10)", "set": "Base Set 1st Edition", "year": 1999, "grade": 10, "price": 420000, "sold": "Mar 2022", "type": "Fire"},
+    {"id": "grail-galaxy-blastoise", "name": "Blastoise Galaxy Star Presentation (CGC 8.5)", "set": "1998 Commissioned Test Print", "year": 1998, "grade": 8, "price": 360000, "sold": "Jan 2021", "type": "Water"},
+    {"id": "grail-jp-charizard", "name": "Charizard Japanese 1st Edition (PSA 10)", "set": "Japanese Base Set 1st Edition", "year": 1996, "grade": 10, "price": 324000, "sold": "Apr 2022", "type": "Fire"},
+    {"id": "grail-bronze-trainer", "name": "No. 3 Trainer Bronze Pikachu (PSA 8)", "set": "1997 Tournament Trophy", "year": 1997, "grade": 8, "price": 300000, "sold": "Apr 2023", "type": "Lightning"}
+  ]
+}

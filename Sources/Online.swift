@@ -23,7 +23,7 @@ struct TradeItem: Codable, Hashable, Identifiable {
         name = pull.name
         detail = pull.grade.map { "\(gradeWord($0)) \($0) · \(pull.set)" } ?? pull.set
         price = pull.price
-        image = pull.smallImages.first?.absoluteString ?? ""
+        image = (pull.imageURL?.hasPrefix("bundle:") == true ? pull.imageURL : nil) ?? pull.smallImages.first?.absoluteString ?? ""
         payload = (try? JSONEncoder().encode(pull)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 
@@ -37,7 +37,7 @@ struct TradeItem: Codable, Hashable, Identifiable {
         payload = (try? JSONEncoder().encode(card)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 
-    var imageURL: URL? { URL(string: image) }
+    var imageURL: URL? { pictureURL(image) }
     var pull: PackPull? { try? JSONDecoder().decode(PackPull.self, from: Data(payload.utf8)) }
     var tycoonCard: OwnedCard? { try? JSONDecoder().decode(OwnedCard.self, from: Data(payload.utf8)) }
 }

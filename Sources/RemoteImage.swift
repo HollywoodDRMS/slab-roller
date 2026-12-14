@@ -68,6 +68,15 @@ struct RemoteImage<Placeholder: View>: View {
             return
         }
         for url in urls {
+            // pictures that ship inside the app (our grail cards)
+            if url.isFileURL {
+                if let picture = UIImage(contentsOfFile: url.path) {
+                    PictureCache.memory.setObject(picture, forKey: url as NSURL)
+                    image = picture
+                    return
+                }
+                continue
+            }
             for attempt in 0..<2 {
                 if Task.isCancelled { return }
                 var request = URLRequest(url: url)

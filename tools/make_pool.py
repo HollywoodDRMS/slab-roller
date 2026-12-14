@@ -103,13 +103,12 @@ def set_matches(group_name, wanted):
 
 def sale_price(p):
     """A card's price from what it really sold for (TCGplayer market price).
-    With no recent sales, the cheapest listing is used as an estimate, but only under $1,000:
-    a big asking price with no sales behind it (like a $9,999.99 placeholder) isn't a real value."""
+    With no recent sales, the cheapest listing is used as an estimate. Placeholder asks like $9,999.99 are ignored."""
     market = p.get("marketPrice") or 0
     if market > 0 and round(market, 2) not in PLACEHOLDERS:
         return float(market), False
     asks = [x for x in (p.get("lowPrice") or 0, p.get("midPrice") or 0) if x > 0 and round(x, 2) not in PLACEHOLDERS]
-    if not asks or min(asks) >= 1000:
+    if not asks:
         return 0.0, True
     return float(min(asks)), True
 
@@ -298,6 +297,15 @@ def main(out_path):
     missing = [c[0] for c in CATALOG if c[0] not in catalog_images]
     print(f"backup pictures for {len(catalog_images)} of {len(CATALOG)} classics; no match for: {missing}")
 
+    # grails that never sell on TCGplayer, at their last public sale (tools/grails.json)
+    try:
+        grails = json.load(open(os.path.join(os.path.dirname(__file__), "grails.json"), encoding="utf-8"))["cards"]
+        for gr in grails:
+            cards.append([gr["id"], gr["name"], gr["set"], gr["year"], gr["price"], "bundle:" + gr["id"],
+                          gr.get("type", ""), "Grail", gr["grade"]])
+        print(f"added {len(grails)} grails")
+    except Exception as e:
+        print(f"grails failed: {e}")
     out = {
         "updated": time.strftime("%Y-%m-%d"),
         "source": "TCGplayer market prices via TCGCSV",
