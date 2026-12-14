@@ -47,7 +47,7 @@ struct TycoonSetInfo: Codable, Identifiable, Hashable {
     enum JapaneseKind { case standard, enhanced, highClass }
     var japaneseKind: JapaneseKind {
         let n = name.lowercased()
-        let high = ["shiny treasure", "terastal festival", "vstar universe", "vmax climax", "shiny star v", "dream ex",
+        let high = ["shiny treasure", "terastal fest", "vstar universe", "vmax climax", "shiny star v", "dream ex",
                     "high class", "tag team gx all stars", "gx ultra shiny", "shining legends"]
         if high.contains(where: { n.contains($0) }) { return .highClass }
         if n.contains("151") || n.contains("black bolt") || n.contains("white flare") || n.contains("enhanced") { return .enhanced }
@@ -96,11 +96,15 @@ enum RarityClass: Int, Comparable {
         let r = rarity.lowercased()
         let n = name.lowercased()
         if r.contains("promo") || r.contains("code") || n.contains("jumbo") { return .skip }
+        // cards printed without a rarity: mirror foils are the special ones, the rest are fillers
+        if r == "none" || r.isEmpty { return n.contains("holofoil") || n.contains("mirror") ? .holo : .common }
         if r.contains("ultra rare") || r.contains("hyper") || r == "ur" || r.contains("gold") { return .hyper }
-        if r.contains("special art") || r == "sar" || r.contains("special illustration") { return .special }
+        if r.contains("special art") || r == "sar" || r.contains("special illustration") || r.contains("secret") { return .special }
         if r.contains("super rare") || r == "sr" || r.contains("mega attack") || r.contains("full art") { return .ultra }
         if r.contains("art rare") || r == "ar" || r.contains("character rare") || r.contains("shiny rare")
-            || r.contains("ace spec") || r.contains("illustration") || r == "s" || r == "k" { return .illustration }
+            || r.contains("ace") || r.contains("illustration") || r == "s" || r == "k" || r.contains("kagayaku")
+            || r.contains("amazing") || r.contains("pikachu rare") || r.contains("classic collection")
+            || r.contains("futuristic") || r.contains("rgb") || r.contains("black white") { return .illustration }
         if r.contains("double rare") || r.contains("triple rare") || r == "rr" || r == "rrr" { return .double }
         if r.contains("holo") { return .holo }
         if r == "rare" || r == "r" { return .rare }
@@ -306,7 +310,7 @@ struct PackMaker {
         if kind == .highClass {
             for _ in 0..<6 { if let c = any([.common, .uncommon]) { cards.append(c) } }
             for _ in 0..<2 { if let c = any([.uncommon, .rare, .common]) { cards.append(c) } }
-            if let c = any([.double, .rare]) { cards.append(c) }
+            if let c = any([.double, .rare, .uncommon, .common]) { cards.append(c) }
             if lucky(.hyper, oneIn: 66) {
                 if let c = any([.hyper]) { cards.append(c) }
             } else if lucky(.special, oneIn: 16) {
@@ -315,7 +319,7 @@ struct PackMaker {
                 if let c = any([.ultra]) { cards.append(c) }
             } else if lucky(.illustration, oneIn: 2.5) {
                 if let c = any([.illustration]) { cards.append(c) }
-            } else if let c = any([.rare, .double]) {
+            } else if let c = any([.rare, .double, .uncommon, .common]) {
                 cards.append(c)
             }
             return cards
@@ -334,14 +338,14 @@ struct PackMaker {
                 if let c = any([.hyper]) { cards.append(c) }
             } else if lucky(.special, oneIn: 4) {
                 if let c = any([.special]) { cards.append(c) }
-            } else if let c = any([.ultra, .special, .double, .holo, .rare]) {
+            } else if let c = any([.ultra, .double, .holo, .rare, .uncommon, .common]) {
                 cards.append(c)
             }
         } else if rr, has(.double), let c = any([.double]) {
             cards.append(c)
         } else if lucky(.holo, oneIn: 3), let c = any([.holo]) {
             cards.append(c)
-        } else if let c = any([.rare, .holo, .uncommon]) {
+        } else if let c = any([.rare, .holo, .uncommon, .common]) {
             cards.append(c)
         }
         return cards
