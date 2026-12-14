@@ -87,8 +87,7 @@ jobs:
     name: iPhone app
     needs: pool
     if: github.event_name != 'schedule'
-    # macos-15 (Apple chip) kept getting cancelled for lack of machines on Dec 14, 2026; the Intel Macs have their own queue
-    runs-on: macos-15-intel
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
