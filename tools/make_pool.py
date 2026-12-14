@@ -355,7 +355,9 @@ def main(out_path):
         real = 0
         for gr in grails:
             image = None
-            if gr.get("ptcg"):
+            if gr.get("photo"):
+                image = "bundle:" + gr["photo"]     # cut from the user's own screen recordings
+            if not image and gr.get("ptcg"):
                 image = pokemontcg_picture(gr["ptcg"])
             if not image and gr.get("match"):
                 image = find_picture(gr["match"])
@@ -370,9 +372,10 @@ def main(out_path):
         high = json.load(open(os.path.join(os.path.dirname(__file__), "highend.json"), encoding="utf-8"))["cards"]
         real = 0
         for h in high:
-            image = (pokemontcg_picture(h["ptcg"]) if h.get("ptcg") else None) or \
+            photo = ("bundle:" + h["photo"]) if h.get("photo") else None
+            image = photo or (pokemontcg_picture(h["ptcg"]) if h.get("ptcg") else None) or \
                     (find_picture(h["match"]) if h.get("match") else None)
-            if image:
+            if image and not photo:
                 real += 1
                 if not h.get("ptcg"):
                     cards = [c for c in cards if not (str(c[0]).startswith("tcg-") and c[5] == image)]

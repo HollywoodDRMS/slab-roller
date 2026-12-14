@@ -15,7 +15,8 @@
    "ptcg": null,
    "match": [
     "pokemon illustrator"
-   ]
+   ],
+   "photo": "photo-illustrator"
   },
   {
    "id": "grail-002",
@@ -32,7 +33,8 @@
    "match": [
     "pikachu",
     "fujishima"
-   ]
+   ],
+   "photo": "photo-raincoat-pikachu"
   },
   {
    "id": "grail-003",
@@ -48,7 +50,8 @@
    "ptcg": null,
    "match": [
     "pokemon illustrator"
-   ]
+   ],
+   "photo": "photo-illustrator"
   },
   {
    "id": "grail-004",
@@ -99,7 +102,8 @@
    "match": [
     "trophy",
     "gold"
-   ]
+   ],
+   "photo": "photo-trophy-gold"
   },
   {
    "id": "grail-007",
@@ -115,7 +119,8 @@
    "ptcg": null,
    "match": [
     "pokemon illustrator"
-   ]
+   ],
+   "photo": "photo-illustrator"
   },
   {
    "id": "grail-008",
@@ -195,7 +200,8 @@
    "match": [
     "espeon",
     "gold star"
-   ]
+   ],
+   "photo": "photo-espeon-star-play"
   },
   {
    "id": "grail-013",
@@ -211,7 +217,8 @@
    "ptcg": null,
    "match": [
     "pokemon illustrator"
-   ]
+   ],
+   "photo": "photo-illustrator"
   },
   {
    "id": "grail-014",
@@ -228,7 +235,8 @@
    "match": [
     "trophy",
     "bronze"
-   ]
+   ],
+   "photo": "photo-trophy-bronze"
   },
   {
    "id": "grail-015",
@@ -367,7 +375,8 @@
    "ptcg": null,
    "match": [
     "pokemon illustrator"
-   ]
+   ],
+   "photo": "photo-illustrator"
   },
   {
    "id": "grail-024",
@@ -399,7 +408,8 @@
    "ptcg": null,
    "match": [
     "pokemon illustrator"
-   ]
+   ],
+   "photo": "photo-illustrator"
   },
   {
    "id": "grail-026",
@@ -458,7 +468,8 @@
    "ptcg": null,
    "match": [
     "pokemon illustrator"
-   ]
+   ],
+   "photo": "photo-illustrator"
   },
   {
    "id": "grail-030",
@@ -475,7 +486,8 @@
    "match": [
     "umbreon",
     "daisuki"
-   ]
+   ],
+   "photo": "photo-umbreon-daisuki"
   },
   {
    "id": "grail-031",
@@ -519,7 +531,8 @@
    "ptcg": null,
    "match": [
     "pokemon illustrator"
-   ]
+   ],
+   "photo": "photo-illustrator"
   },
   {
    "id": "grail-034",
@@ -548,7 +561,8 @@
    "ptcg": null,
    "match": [
     "pokemon illustrator"
-   ]
+   ],
+   "photo": "photo-illustrator"
   },
   {
    "id": "grail-036",
@@ -629,7 +643,8 @@
    "ptcg": null,
    "match": [
     "pokemon illustrator"
-   ]
+   ],
+   "photo": "photo-illustrator"
   },
   {
    "id": "grail-042",
@@ -672,7 +687,8 @@
    "match": [
     "kangaskhan",
     "trophy"
-   ]
+   ],
+   "photo": "photo-kangaskhan-trophy"
   },
   {
    "id": "grail-045",
@@ -724,7 +740,8 @@
    "venue": "Goldin",
    "language": "English",
    "type": "Psychic",
-   "ptcg": "pop5-16"
+   "ptcg": "pop5-16",
+   "photo": "photo-espeon-star-play"
   },
   {
    "id": "grail-049",
@@ -888,7 +905,8 @@
    "match": [
     "trophy",
     "silver"
-   ]
+   ],
+   "photo": "photo-trophy-silver"
   },
   {
    "id": "grail-062",
@@ -992,7 +1010,8 @@
    "venue": "Fanatics Collect",
    "language": "English",
    "type": "Psychic",
-   "ptcg": "pop5-16"
+   "ptcg": "pop5-16",
+   "photo": "photo-espeon-star-play"
   },
   {
    "id": "grail-070",
@@ -1022,7 +1041,8 @@
    "match": [
     "trophy",
     "bronze"
-   ]
+   ],
+   "photo": "photo-trophy-bronze"
   },
   {
    "id": "grail-072",
@@ -1104,7 +1124,8 @@
    "match": [
     "trophy",
     "silver"
-   ]
+   ],
+   "photo": "photo-trophy-silver"
   },
   {
    "id": "grail-078",
@@ -1394,7 +1415,8 @@
    "match": [
     "trophy",
     "gold"
-   ]
+   ],
+   "photo": "photo-trophy-gold"
   },
   {
    "id": "grail-100",

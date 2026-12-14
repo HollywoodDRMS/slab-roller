@@ -11,7 +11,8 @@
    "sold": "raw market",
    "type": "Lightning",
    "ptcg": "base1-14",
-   "match": null
+   "match": null,
+   "photo": "photo-raichu-prerelease"
   },
   {
    "id": "high-002",
@@ -25,7 +26,8 @@
    "ptcg": null,
    "match": [
     "pokemon illustrator"
-   ]
+   ],
+   "photo": "photo-illustrator"
   },
   {
    "id": "high-003",
@@ -40,7 +42,8 @@
    "match": [
     "trophy pikachu",
     "silver"
-   ]
+   ],
+   "photo": "photo-trophy-silver"
   },
   {
    "id": "high-004",
@@ -55,7 +58,8 @@
    "match": [
     "trophy pikachu",
     "gold"
-   ]
+   ],
+   "photo": "photo-trophy-gold"
   },
   {
    "id": "high-005",
@@ -70,7 +74,8 @@
    "match": [
     "trophy pikachu",
     "bronze"
-   ]
+   ],
+   "photo": "photo-trophy-bronze"
   },
   {
    "id": "high-006",
@@ -85,7 +90,8 @@
    "match": [
     "kangaskhan",
     "family event"
-   ]
+   ],
+   "photo": "photo-kangaskhan-trophy"
   },
   {
    "id": "high-007",
@@ -100,7 +106,8 @@
    "match": [
     "pikachu",
     "fujishima"
-   ]
+   ],
+   "photo": "photo-raincoat-pikachu"
   },
   {
    "id": "high-008",
@@ -115,7 +122,8 @@
    "match": [
     "magikarp",
     "unnumbered"
-   ]
+   ],
+   "photo": "photo-magikarp-1999"
   },
   {
    "id": "high-009",
@@ -129,7 +137,8 @@
    "ptcg": null,
    "match": [
     "tropical wind"
-   ]
+   ],
+   "photo": "photo-tropical-wind-jp"
   },
   {
    "id": "high-010",
@@ -144,7 +153,8 @@
    "match": [
     "mew ex",
     "003/sv-p"
-   ]
+   ],
+   "photo": "photo-mew-ex-cn"
   },
   {
    "id": "high-011",
@@ -158,7 +168,8 @@
    "ptcg": null,
    "match": [
     "ishihara"
-   ]
+   ],
+   "photo": "photo-ishihara-gx"
   },
   {
    "id": "high-012",
@@ -236,7 +247,8 @@
    "match": [
     "umbreon",
     "054/l-p"
-   ]
+   ],
+   "photo": "photo-umbreon-daisuki"
   },
   {
    "id": "high-018",
@@ -326,7 +338,8 @@
    "match": [
     "charizard",
     "052/068"
-   ]
+   ],
+   "photo": "photo-charizard-star-jp"
   },
   {
    "id": "high-025",
@@ -467,7 +480,8 @@
    "match": [
     "gengar",
     "vending"
-   ]
+   ],
+   "photo": "photo-gengar-vending"
   },
   {
    "id": "high-035",
@@ -527,7 +541,8 @@
    "match": [
     "espeon",
     "025/play"
-   ]
+   ],
+   "photo": "photo-espeon-star-play"
   },
   {
    "id": "high-039",
@@ -652,7 +667,8 @@
    "match": [
     "zapdos",
     "phone"
-   ]
+   ],
+   "photo": "photo-zapdos-phone"
   },
   {
    "id": "high-048",
@@ -682,7 +698,8 @@
    "match": [
     "budew",
     "judge"
-   ]
+   ],
+   "photo": "photo-budew-judge"
   },
   {
    "id": "high-050",
