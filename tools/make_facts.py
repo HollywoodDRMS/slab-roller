@@ -194,6 +194,14 @@ def main(out_dir, cache=None):
         if not number and " - " in row[1]:
             number, group = row[1].rsplit(" - ", 1)[1].split(" ")[0], row[2]
         add(pid, row[1], row[6] if len(row) > 6 else "", group if not str(row[1]).endswith("(JP)") else "", number)
+    # the 28 classic slabs built into the app (Sources/Catalog.swift) use the card data's own ids, like base1-4
+    catalog = open(os.path.join(HERE, "..", "Sources", "Catalog.swift"), encoding="utf-8").read()
+    for cid in re.findall(r'Card\(id: "([a-z0-9]+-[0-9a-z]+)"', catalog):
+        c = ptcg_cards.get(cid)
+        if c:
+            dex = (c.get("nationalPokedexNumbers") or [0])[0]
+            facts[cid] = [artist_id(c.get("artist", "")), dex]
+            set_dates.setdefault(next((s["name"] for s in sets if s["id"] == cid.rsplit("-", 1)[0]), ""), "")
     print(f"facts for {len(facts)} cards ({matched} matched to the card data), {len(artists)} artists")
 
     # the famous cards
