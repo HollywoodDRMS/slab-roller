@@ -585,8 +585,23 @@ final class TycoonStore: ObservableObject {
     static let sellRate: Double = 0.9
 
     @Published var balance: Double = TycoonStore.startMoney { didSet { save() } }
-    @Published var cards: [OwnedCard] = [] { didSet { save() } }
-    @Published var packsOpened = 0 { didSet { save() } }
+    @Published var cards: [OwnedCard] = [] {
+        didSet {
+            save()
+            let known = Set(oldValue.map(\.id))
+            let fresh = cards.filter { !known.contains($0.id) }
+            if !fresh.isEmpty {
+                Album.shared.add(owned: fresh)
+                Journal.shared.add(owned: fresh)
+            }
+        }
+    }
+    @Published var packsOpened = 0 {
+        didSet {
+            save()
+            if packsOpened > oldValue, packsOpened - oldValue < 1000 { Journal.shared.addPacks(packsOpened - oldValue) }
+        }
+    }
     @Published var spent: Double = 0 { didSet { save() } }
     @Published var earned: Double = 0 { didSet { save() } }
     @Published var restarts = 0 { didSet { save() } }

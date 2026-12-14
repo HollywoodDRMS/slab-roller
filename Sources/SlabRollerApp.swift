@@ -14,6 +14,7 @@ struct SlabRollerApp: App {
     private let poller = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
     /// Lets the screenshot step open a chosen tab (e.g. launch with "-startTab 1")
     @State private var tab = UserDefaults.standard.integer(forKey: "startTab")
+    @Environment(\.scenePhase) private var phase
 
     init() {
         // Keep downloaded card pictures on the phone so they load instantly
@@ -51,6 +52,11 @@ struct SlabRollerApp: App {
             .environmentObject(cardShop)
             .preferredColorScheme(.dark)
             .task {
+                // binders and the Pokédex: note every card already in the collection
+                _ = Facts.shared
+                Album.shared.add(pulls: store.pulls)
+                Album.shared.add(owned: tycoon.cards)
+                PlayClock.shared.start()
                 await pool.refresh()
                 // sign back in quietly, so friends' pulls and gifts can show up anywhere in the app
                 Events.shared.tycoon = tycoon
@@ -74,6 +80,10 @@ struct SlabRollerApp: App {
             .onReceive(poller) { _ in
                 guard UserDefaults.standard.bool(forKey: "demoVersus") == false else { return }
                 Task { await online.poll(store: store, tycoon: tycoon, data: tycoonData) }
+            }
+            // time played: counts only while the app is on screen
+            .onChange(of: phase) { now in
+                if now == .active { PlayClock.shared.start() } else { PlayClock.shared.stop() }
             }
             .sheet(item: $events.announcement) { e in AnnouncementView(event: e) }
             .fullScreenCover(item: $online.pendingGift, onDismiss: {

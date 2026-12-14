@@ -11,6 +11,8 @@ import urllib.request
 BASE = "https://tcgcsv.com/tcgplayer/3"   # 3 = Pokémon
 HEADERS = {"User-Agent": "SlabRoller/1.0 (github.com/HollywoodDRMS/slab-roller)"}
 requests_made = 0
+# Set release dates and English card numbers, for the card facts (tools/make_facts.py)
+META = {"groups": {}, "numbers": {}}
 
 
 def get(url):
@@ -221,6 +223,7 @@ def japanese_sets():
             continue
         best, est = best_prices(prices)
         remember_pictures(products, g.get("name", ""))
+        META["groups"][g.get("name", "")] = (g.get("publishedOn") or "")[:10]
         # high-value Japanese singles (promos and trophies too) go in the card list
         year = (g.get("publishedOn") or "0")[:4]
         year = int(year) if year.isdigit() else 0
@@ -296,6 +299,10 @@ def main(out_path):
 
         best, est = best_prices(prices)
         remember_pictures(products, g.get("name", ""))
+        META["groups"][g.get("name", "")] = (g.get("publishedOn") or "")[:10]
+        for prod in products:
+            if number_of(prod):
+                META["numbers"][str(prod["productId"])] = [number_of(prod), g.get("name", "")]
 
         st = make_set("pokemon", g, products, best, est)
         if st:
@@ -393,6 +400,8 @@ def main(out_path):
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"wrote {len(cards)} cards to {out_path} using {requests_made} requests")
+    with open(os.path.join(out_dir, "meta.json"), "w", encoding="utf-8") as f:
+        json.dump(META, f, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(out_dir, "wife.json"), "w", encoding="utf-8") as f:
         json.dump({"updated": time.strftime("%Y-%m-%d"), "cards": wife}, f, ensure_ascii=False, separators=(",", ":"))
     print(f"wife pack: {len(wife)} cards")

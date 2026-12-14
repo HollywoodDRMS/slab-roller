@@ -40,6 +40,9 @@ struct CollectionView: View {
     @State private var failed = false
     @State private var noMatch = false
     @State private var autoStarted = false
+    @State private var openBinders = UserDefaults.standard.integer(forKey: "autoBinder") > 0
+    @State private var openDex = UserDefaults.standard.bool(forKey: "autoDex")
+    @ObservedObject private var album = Album.shared
 
     enum Shelf: Hashable { case pulls, rolls, certs }
 
@@ -143,6 +146,8 @@ struct CollectionView: View {
         }
         .background(AppBackground())
         .navigationTitle("My collection")
+        .navigationDestination(isPresented: $openBinders) { BinderListView() }
+        .navigationDestination(isPresented: $openDex) { PokedexView() }
         .overlay(alignment: .bottomTrailing) { fab }
         .safeAreaInset(edge: .bottom, spacing: 0) { forgeBar }
         .onChange(of: section) { _ in
@@ -156,6 +161,17 @@ struct CollectionView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                NavigationLink { BinderListView() } label: {
+                    AlbumButton(icon: "books.vertical.fill", title: "Set binders",
+                                detail: "\(album.perSet.count) sets started", tint: Theme.value)
+                }
+                NavigationLink { PokedexView() } label: {
+                    AlbumButton(icon: "circle.grid.cross.fill", title: "Pokédex",
+                                detail: "Find all \(Facts.shared.speciesCount)", tint: Color(hex: 0xff6b6b))
+                }
+            }
+            .buttonStyle(.plain)
             HStack(alignment: .firstTextBaseline) {
                 Text(money(shelfValue, cents: false))
                     .font(.system(size: 28, weight: .bold))
@@ -591,5 +607,32 @@ struct PullDetail: View {
             }
             .padding(20)
         }
+    }
+}
+
+/// The Binders and Pokédex buttons at the top of the collection
+private struct AlbumButton: View {
+    let icon: String
+    let title: String
+    let detail: String
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(tint.opacity(0.15)))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 15, weight: .bold))
+                Text(detail).font(.system(size: 11)).foregroundStyle(Theme.soft).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: 1))
     }
 }

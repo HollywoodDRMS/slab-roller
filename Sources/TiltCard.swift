@@ -69,6 +69,7 @@ struct TiltView<Front: View, Back: View>: View {
     @State private var velYaw: Double = 0
     @State private var velPitch: Double = 0
     @State private var born = Date()
+    @State private var motionOn = false
 
     private var height: CGFloat { width / aspect }
 
@@ -85,12 +86,22 @@ struct TiltView<Front: View, Back: View>: View {
             if interactive { flip(by: 180) }
         }
         .onAppear {
+            if interactive && !motionOn {
+                motionOn = true
+                MotionTilt.shared.start()
+            }
             if startFlipped && baseYaw == 0 {
                 baseYaw = 180
                 fromYaw = 180
             }
         }
         .onChange(of: flipSignal) { _ in flip(by: 180) }
+        .onDisappear {
+            if motionOn {
+                motionOn = false
+                MotionTilt.shared.stop()
+            }
+        }
     }
 
     private var frontShowing: Bool { Int((baseYaw / 180).rounded()) % 2 == 0 }
@@ -113,6 +124,11 @@ struct TiltView<Front: View, Back: View>: View {
                 pose.yaw += settle * (6 * sin(life * 0.85) + 1.5 * sin(life * 2.1))
                 pose.pitch += settle * (3.5 * sin(life * 0.65 + 1.3))
             }
+        }
+        if !dragging && interactive {
+            // tilt to shine: lean with the phone
+            pose.yaw += MotionTilt.shared.yaw
+            pose.pitch += MotionTilt.shared.pitch
         }
         if demo {
             let life: Double = date.timeIntervalSince(born)
@@ -820,6 +836,7 @@ struct PullViewer: View {
     @Environment(\.dismiss) private var dismiss
     @State private var sold = false
     @State private var opened = Date()
+    @State private var showFacts = false
 
     private var cardWidth: CGFloat { min(UIScreen.main.bounds.width * 0.56, 260) }
     private var title: String {
@@ -840,8 +857,21 @@ struct PullViewer: View {
                     }
                     .accessibilityLabel("Back")
                     Spacer()
-                    if !sold, store.pulls.contains(where: { $0.id == pull.id }) {
-                        GiftButton(item: TradeItem(pull: pull), onSent: { dismiss() })
+                    HStack(spacing: 8) {
+                        Button { showFacts = true } label: {
+                            Image(systemName: "info")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(Color.white)
+                                .frame(width: 40, height: 40)
+                                .background(Circle().fill(Color.white.opacity(0.08)))
+                        }
+                        .accessibilityLabel("Fun facts")
+                        ShareCardButton(info: ShareInfo(name: pull.name,
+                                                        setLine: "\(String(pull.year)) \(pull.set)",
+                                                        price: pull.price, grade: pull.grade, images: pull.largeImages))
+                        if !sold, store.pulls.contains(where: { $0.id == pull.id }) {
+                            GiftButton(item: TradeItem(pull: pull), onSent: { dismiss() })
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -880,6 +910,16 @@ struct PullViewer: View {
                     .padding(.bottom, 8)
             }
         }
+        .sheet(isPresented: $showFacts) {
+            CardFactsView(cardID: pull.cardID, name: pull.name + (pull.grade.map { " · \(gradeWord($0)) \($0)" } ?? ""),
+                          set: pull.set, year: pull.year, price: pull.price, images: pull.largeImages)
+        }
+        .onAppear { autoFactsIfAsked() }
+    }
+
+    private func autoFactsIfAsked() {
+        guard UserDefaults.standard.bool(forKey: "autoFacts") else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { showFacts = true }
     }
 
     private func sellNow() {

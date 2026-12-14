@@ -20,10 +20,20 @@ final class Store: ObservableObject {
     @Published var perRoll: Double = 5 { didSet { save() } }
     @Published private(set) var lookupsUsed: Int = 0 { didSet { save() } }
     @Published var balance: Double = 50 { didSet { save() } }
-    @Published var pulls: [PackPull] = [] { didSet { save() } }
+    @Published var pulls: [PackPull] = [] {
+        didSet {
+            save()
+            noteNewPulls(oldValue)
+        }
+    }
     /// Real money you would have spent on the packs you opened here
     @Published var packSpend: Double = 0 { didSet { save() } }
-    @Published var packsOpened: Int = 0 { didSet { save() } }
+    @Published var packsOpened: Int = 0 {
+        didSet {
+            save()
+            if !loading, packsOpened > oldValue { Journal.shared.addPacks(packsOpened - oldValue) }
+        }
+    }
     @Published var resets: Int = 0 { didSet { save() } }
     @Published var forgeWins: Int = 0 { didSet { save() } }
     @Published var forgeLosses: Int = 0 { didSet { save() } }
@@ -73,6 +83,16 @@ final class Store: ObservableObject {
             forgeLosses = saved.forgeLosses ?? 0
         }
         loading = false
+    }
+
+    /// New cards go in the binders, the Pokédex and the weekly recap
+    private func noteNewPulls(_ old: [PackPull]) {
+        guard !loading, !pulls.isEmpty else { return }
+        let known = Set(old.map(\.id))
+        let fresh = pulls.filter { !known.contains($0.id) }
+        guard !fresh.isEmpty else { return }
+        Album.shared.add(pulls: fresh)
+        Journal.shared.add(pulls: fresh)
     }
 
     private func save() {

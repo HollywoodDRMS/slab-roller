@@ -7,6 +7,11 @@ struct SettingsView: View {
     @EnvironmentObject var online: Online
     @AppStorage("soundOn") private var soundOn = true
     @AppStorage("hapticsOn") private var hapticsOn = true
+    @AppStorage("tiltShine") private var tiltShine = true
+    @ObservedObject private var clock = PlayClock.shared
+    @State private var autoRecap = UserDefaults.standard.integer(forKey: "autoRecap") > 0
+    @State private var autoTime = UserDefaults.standard.bool(forKey: "autoTime")
+    @State private var autoBacks = UserDefaults.standard.bool(forKey: "autoBacks")
     @State private var confirmClear = false
     @State private var keyDraft = ""
     @State private var keySaved = false
@@ -38,6 +43,20 @@ struct SettingsView: View {
                         }
                     }
                     NavigationLink {
+                        RecapView()
+                    } label: {
+                        Label("Weekly recap", systemImage: "sparkles.rectangle.stack.fill")
+                    }
+                    NavigationLink {
+                        TimePlayedView()
+                    } label: {
+                        HStack {
+                            Label("Time played", systemImage: "clock.fill")
+                            Spacer()
+                            Text("\(PlayClock.words(clock.seconds(on: Date()))) today").foregroundStyle(Theme.soft)
+                        }
+                    }
+                    NavigationLink {
                         CardSearchView()
                     } label: {
                         Label("Card search & wishlist", systemImage: "magnifyingglass")
@@ -62,6 +81,14 @@ struct SettingsView: View {
                     }
                     Toggle(isOn: $hapticsOn) {
                         Label("Vibration on pulls", systemImage: "iphone.radiowaves.left.and.right")
+                    }
+                    Toggle(isOn: $tiltShine) {
+                        Label("Tilt phone to shine", systemImage: "rotate.3d")
+                    }
+                    NavigationLink {
+                        CardBackPicker()
+                    } label: {
+                        Label("Card backs", systemImage: "rectangle.portrait.fill")
                     }
                     NavigationLink {
                         IconPicker()
@@ -141,6 +168,9 @@ struct SettingsView: View {
             .navigationDestination(isPresented: $autoSearch) { CardSearchView() }
             .navigationDestination(isPresented: $autoIcons) { IconPicker() }
             .navigationDestination(isPresented: $autoAdmin) { AdminPanel() }
+            .navigationDestination(isPresented: $autoRecap) { RecapView() }
+            .navigationDestination(isPresented: $autoTime) { TimePlayedView() }
+            .navigationDestination(isPresented: $autoBacks) { CardBackPicker() }
             .fullScreenCover(isPresented: $rolling) {
                 ZStack(alignment: .topTrailing) {
                     RollView()

@@ -27,6 +27,12 @@ jobs:
           fi
           python3 -c "import json; d=json.load(open('out/pool.json')); print(len(d['cards']), 'cards, updated', d['updated'])"
 
+      - name: Card fun facts (artists, Pokédex, stories)
+        continue-on-error: true
+        run: |
+          python3 tools/make_facts.py out || curl -sfL -o out/facts.json "https://raw.githubusercontent.com/${{ github.repository }}/pool/facts.json" || true
+          ls -la out/facts.json || true
+
       - name: Check card pictures load
         continue-on-error: true
         run: python3 tools/check_images.py out/pool.json
@@ -52,7 +58,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: pool
-          path: out/pool.json
+          path: |
+            out/pool.json
+            out/facts.json
 
       - name: Publish the pool for the app
         if: github.ref == 'refs/heads/main'
@@ -69,6 +77,7 @@ jobs:
           git config user.email "github-actions@users.noreply.github.com"
           git add pool.json
           if [ -f wife.json ]; then git add wife.json; fi
+          if [ -f facts.json ]; then git add facts.json; fi
           if [ -d sets ]; then git add sets; fi
           if [ -d history ]; then git add history; fi
           git commit -qm "Card prices $(date +%F)"
@@ -158,9 +167,18 @@ jobs:
             wait $rec || true
             xcrun simctl terminate "$udid" com.slabroller.app || true
           }
-          # 1) searching for the grails, and opening a Grail Pack
-          rec_run grailsearch 14 -startTab 3 -autoSearch Pikachu
-          rec_run grailpack 45 -startTab 0 -startPack 14 -autoOpen 1 -ciBalance 300000
+          # 1) set binders and the Pokédex (filled with test cards)
+          rec_run binders 22 -startTab 2 -demoAlbum 1 -autoBinder 2
+          rec_run pokedex 16 -startTab 2 -demoAlbum 1 -autoDex 1
+          # 2) a card's fun facts, and sharing its picture
+          rec_run facts 14 -startTab 2 -seedPack 9 -autoTilt 1 -autoFacts 1
+          rec_run share 16 -startTab 2 -seedPack 9 -autoTilt 1 -autoShare 1
+          app_data=$(xcrun simctl get_app_container "$udid" com.slabroller.app data 2>/dev/null || true)
+          if [ -f "$app_data/Documents/share-preview.png" ]; then cp "$app_data/Documents/share-preview.png" shots/share-preview.png; fi
+          # 3) weekly recap, time played and card backs
+          rec_run recap 20 -startTab 3 -demoAlbum 1 -autoRecap 1
+          rec_run timeplayed 10 -startTab 3 -autoTime 1
+          rec_run cardbacks 10 -startTab 3 -autoBacks 1
           ls -la shots
 
       - name: Save screenshots to the screenshots branch

@@ -129,27 +129,208 @@ struct StandInCard: View {
     }
 }
 
-/// An original card back design (not the official one)
+/// The card back designs you can pick in More (all original, not the official back)
+enum CardBackStyle: String, CaseIterable, Identifiable {
+    case classic, pink, gold, midnight, rainbow, forest
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .classic: return "Classic blue"
+        case .pink: return "Pink hearts"
+        case .gold: return "Gold rush"
+        case .midnight: return "Midnight"
+        case .rainbow: return "Holo rainbow"
+        case .forest: return "Slab green"
+        }
+    }
+
+    static var current: CardBackStyle {
+        CardBackStyle(rawValue: UserDefaults.standard.string(forKey: "cardBack") ?? "") ?? .classic
+    }
+}
+
+/// An original card back design (not the official one), in the style picked in More
 struct CardBack: View {
+    @AppStorage("cardBack") private var chosen = CardBackStyle.classic.rawValue
+    /// Set to show one style no matter what's picked (the picker uses this)
+    var style: CardBackStyle? = nil
+
     var body: some View {
+        let look: CardBackStyle = style ?? CardBackStyle(rawValue: chosen) ?? .classic
         GeometryReader { geo in
             let w = geo.size.width
             ZStack {
-                RoundedRectangle(cornerRadius: w * 0.05).fill(Color(hex: 0x2b4fa8))
-                RoundedRectangle(cornerRadius: w * 0.03)
-                    .fill(RadialGradient(
-                        colors: [Color(hex: 0x3a6bd8), Color(hex: 0x1c3c8f), Color(hex: 0x2a55b8), Color(hex: 0x152d70)],
-                        center: .center, startRadius: 0, endRadius: w * 0.7))
-                    .padding(w * 0.05)
-                Circle()
-                    .stroke(Color(hex: 0xf1c83b), lineWidth: w * 0.035)
-                    .frame(width: w * 0.42)
-                    .shadow(color: Color(hex: 0xf1c83b).opacity(0.6), radius: w * 0.06)
-                Circle()
-                    .stroke(Color(hex: 0x1a347e), lineWidth: w * 0.04)
-                    .frame(width: w * 0.52)
+                switch look {
+                case .classic: classic(w)
+                case .pink: pink(w)
+                case .gold: gold(w)
+                case .midnight: midnight(w)
+                case .rainbow: rainbow(w)
+                case .forest: forest(w)
+                }
             }
         }
         .aspectRatio(63.0 / 88.0, contentMode: .fit)
+    }
+
+    private func plate(_ w: CGFloat, edge: Color, inner: [Color]) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: w * 0.05).fill(edge)
+            RoundedRectangle(cornerRadius: w * 0.03)
+                .fill(RadialGradient(colors: inner, center: .center, startRadius: 0, endRadius: w * 0.7))
+                .padding(w * 0.05)
+        }
+    }
+
+    @ViewBuilder private func classic(_ w: CGFloat) -> some View {
+        plate(w, edge: Color(hex: 0x2b4fa8),
+              inner: [Color(hex: 0x3a6bd8), Color(hex: 0x1c3c8f), Color(hex: 0x2a55b8), Color(hex: 0x152d70)])
+        Circle()
+            .stroke(Color(hex: 0xf1c83b), lineWidth: w * 0.035)
+            .frame(width: w * 0.42)
+            .shadow(color: Color(hex: 0xf1c83b).opacity(0.6), radius: w * 0.06)
+        Circle()
+            .stroke(Color(hex: 0x1a347e), lineWidth: w * 0.04)
+            .frame(width: w * 0.52)
+    }
+
+    @ViewBuilder private func pink(_ w: CGFloat) -> some View {
+        plate(w, edge: Color(hex: 0xe86aa6),
+              inner: [Color(hex: 0xffb3d6), Color(hex: 0xf06ba8), Color(hex: 0xd94b8f), Color(hex: 0xb83273)])
+        ForEach(0..<6, id: \.self) { i in
+            Image(systemName: "heart.fill")
+                .font(.system(size: w * 0.08))
+                .foregroundStyle(Color.white.opacity(0.22))
+                .offset(x: w * 0.3 * cos(Double(i) * .pi / 3), y: w * 0.42 * sin(Double(i) * .pi / 3))
+        }
+        Image(systemName: "heart.fill")
+            .font(.system(size: w * 0.34))
+            .foregroundStyle(Color.white)
+            .shadow(color: Color(hex: 0xff3d8b).opacity(0.8), radius: w * 0.05)
+    }
+
+    @ViewBuilder private func gold(_ w: CGFloat) -> some View {
+        plate(w, edge: Color(hex: 0xb8860b),
+              inner: [Color(hex: 0xfff1b0), Color(hex: 0xf0c94a), Color(hex: 0xc9971c), Color(hex: 0x8a6410)])
+        Image(systemName: "star.fill")
+            .font(.system(size: w * 0.38))
+            .foregroundStyle(LinearGradient(colors: [Color.white, Color(hex: 0xffe27a)], startPoint: .top, endPoint: .bottom))
+            .shadow(color: Color(hex: 0x7a5200).opacity(0.6), radius: w * 0.03, y: w * 0.01)
+        RoundedRectangle(cornerRadius: w * 0.02)
+            .stroke(Color.white.opacity(0.55), lineWidth: w * 0.012)
+            .padding(w * 0.1)
+    }
+
+    @ViewBuilder private func midnight(_ w: CGFloat) -> some View {
+        plate(w, edge: Color(hex: 0x141a33),
+              inner: [Color(hex: 0x2c3570), Color(hex: 0x161c44), Color(hex: 0x0b0f26), Color(hex: 0x05070f)])
+        ForEach(0..<14, id: \.self) { i in
+            let x: Double = Double((i * 37) % 100) / 100 - 0.5
+            let y: Double = Double((i * 61 + 17) % 100) / 100 - 0.5
+            Circle()
+                .fill(Color.white.opacity(0.5 + 0.4 * Double(i % 3) / 2))
+                .frame(width: w * (i % 4 == 0 ? 0.025 : 0.014))
+                .offset(x: w * 0.78 * x, y: w * 1.15 * y)
+        }
+        Image(systemName: "moon.fill")
+            .font(.system(size: w * 0.32))
+            .foregroundStyle(Color(hex: 0xf4e7b0))
+            .shadow(color: Color(hex: 0xf4e7b0).opacity(0.6), radius: w * 0.07)
+    }
+
+    @ViewBuilder private func rainbow(_ w: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: w * 0.05).fill(Color(hex: 0xdcdce6))
+        RoundedRectangle(cornerRadius: w * 0.03)
+            .fill(AngularGradient(colors: [Color(hex: 0xff6b9a), Color(hex: 0xffd36b), Color(hex: 0x7cf2a0),
+                                           Color(hex: 0x6bc8ff), Color(hex: 0xb07bff), Color(hex: 0xff6b9a)],
+                                  center: .center))
+            .padding(w * 0.05)
+        RoundedRectangle(cornerRadius: w * 0.03)
+            .fill(LinearGradient(colors: [Color.white.opacity(0.45), Color.clear, Color.white.opacity(0.3)],
+                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+            .padding(w * 0.05)
+        Circle()
+            .stroke(Color.white, lineWidth: w * 0.04)
+            .frame(width: w * 0.44)
+        Circle()
+            .fill(Color.white.opacity(0.9))
+            .frame(width: w * 0.12)
+    }
+
+    @ViewBuilder private func forest(_ w: CGFloat) -> some View {
+        plate(w, edge: Color(hex: 0x123d2a),
+              inner: [Color(hex: 0x2fd081), Color(hex: 0x1f9d5a), Color(hex: 0x146b3f), Color(hex: 0x0b3a22)])
+        RoundedRectangle(cornerRadius: w * 0.04)
+            .stroke(Color.white.opacity(0.85), lineWidth: w * 0.03)
+            .frame(width: w * 0.42, height: w * 0.6)
+        RoundedRectangle(cornerRadius: w * 0.015)
+            .fill(Color.white.opacity(0.85))
+            .frame(width: w * 0.3, height: w * 0.07)
+            .offset(y: -w * 0.2)
+    }
+}
+
+/// Pick the back of your cards (More > Card backs)
+struct CardBackPicker: View {
+    @AppStorage("cardBack") private var chosen = CardBackStyle.classic.rawValue
+    private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Shows when a card is flipped over, and while a picture loads.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.soft)
+                LazyVGrid(columns: columns, spacing: 16) {
+                    ForEach(CardBackStyle.allCases) { style in
+                        Button {
+                            chosen = style.rawValue
+                            Haptics.select()
+                        } label: {
+                            VStack(spacing: 6) {
+                                CardBack(style: style)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .stroke(chosen == style.rawValue ? Theme.value : Color.clear, lineWidth: 3)
+                                            .padding(-4)
+                                    )
+                                    .shadow(color: .black.opacity(0.4), radius: 6, y: 4)
+                                Text(style.title)
+                                    .font(.system(size: 12, weight: chosen == style.rawValue ? .bold : .regular))
+                                    .foregroundStyle(chosen == style.rawValue ? Theme.value : Color.white)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.top, 4)
+                HStack {
+                    Spacer()
+                    PullTiltBack(width: 170)
+                    Spacer()
+                }
+                .padding(.top, 10)
+            }
+            .padding(16)
+        }
+        .background(AppBackground())
+        .navigationTitle("Card backs")
+    }
+}
+
+/// A card shown back-side up that you can tilt, to try the chosen back
+private struct PullTiltBack: View {
+    let width: CGFloat
+
+    var body: some View {
+        TiltView(width: width, aspect: 63.0 / 88.0, thickness: 2, corner: width * 0.045,
+                 edge: Color(hex: 0xdedbd2), startFlipped: true) {
+            CardBack().frame(width: width, height: width / (63.0 / 88.0))
+        } back: {
+            CardBack().frame(width: width, height: width / (63.0 / 88.0))
+        }
+        .frame(height: width / (63.0 / 88.0) + 30)
     }
 }

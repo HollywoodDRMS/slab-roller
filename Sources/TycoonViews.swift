@@ -917,6 +917,7 @@ struct TycoonCardViewer: View {
     @State private var sold = false
     @State private var grading = false
     @State private var sentOff = false
+    @State private var showFacts = false
 
     var body: some View {
         ZStack {
@@ -929,8 +930,18 @@ struct TycoonCardViewer: View {
                             .background(Circle().fill(Color.white.opacity(0.08)))
                     }
                     Spacer()
-                    if owned && !sold && tycoon.cards.contains(card) {
-                        GiftButton(item: TradeItem(card: card), onSent: { dismiss() })
+                    HStack(spacing: 8) {
+                        Button { showFacts = true } label: {
+                            Image(systemName: "info").font(.system(size: 16, weight: .bold))
+                                .frame(width: 40, height: 40)
+                                .background(Circle().fill(Color.white.opacity(0.08)))
+                        }
+                        .accessibilityLabel("Fun facts")
+                        ShareCardButton(info: ShareInfo(name: card.name, setLine: "\(card.setDate.map { String($0.prefix(4)) + " " } ?? "")\(card.setName)",
+                                                        price: card.price, grade: card.grade, images: card.largeImages))
+                        if owned && !sold && tycoon.cards.contains(card) {
+                            GiftButton(item: TradeItem(card: card), onSent: { dismiss() })
+                        }
                     }
                 }
                 .padding(.horizontal, 16).padding(.top, 8)
@@ -1001,6 +1012,10 @@ struct TycoonCardViewer: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
+        .background(Color.clear.sheet(isPresented: $showFacts) {
+            CardFactsView(cardID: String(card.cardID), name: card.name, set: card.setName,
+                          year: Int((card.setDate ?? "").prefix(4)) ?? 0, price: card.price, images: card.largeImages)
+        })
         .task {
             // screenshot step only: open the grading sheet by itself
             if TycoonStore.quickGrading && owned && !card.isSlab {

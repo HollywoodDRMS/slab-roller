@@ -162,6 +162,7 @@ struct CardInfoView: View {
     @EnvironmentObject var tycoon: TycoonStore
     @EnvironmentObject var online: Online
     @ObservedObject private var wishlist = Wishlist.shared
+    @State private var showFacts = false
 
     private var key: String { Wishlist.key(card.id) }
     private var mine: Int {
@@ -198,13 +199,26 @@ struct CardInfoView: View {
                     Text(card.name).font(.system(size: 18, weight: .bold)).multilineTextAlignment(.center)
                     Text("\(card.set)\(card.year > 0 ? " · \(card.year)" : "")").font(.system(size: 12)).foregroundStyle(Theme.soft)
                 }
-                Button { wishlist.toggle(card) } label: {
-                    Label(wishlist.contains(card.id) ? "On your wishlist" : "Add to wishlist",
-                          systemImage: wishlist.contains(card.id) ? "star.fill" : "star")
-                        .font(.system(size: 15, weight: .bold))
-                        .padding(.horizontal, 18).padding(.vertical, 10)
-                        .background(Capsule().fill(wishlist.contains(card.id) ? Theme.gold.opacity(0.25) : Theme.panel))
-                        .foregroundStyle(wishlist.contains(card.id) ? Theme.gold : .white)
+                HStack(spacing: 10) {
+                    Button { wishlist.toggle(card) } label: {
+                        Label(wishlist.contains(card.id) ? "On your wishlist" : "Add to wishlist",
+                              systemImage: wishlist.contains(card.id) ? "star.fill" : "star")
+                            .font(.system(size: 15, weight: .bold))
+                            .padding(.horizontal, 18).padding(.vertical, 10)
+                            .background(Capsule().fill(wishlist.contains(card.id) ? Theme.gold.opacity(0.25) : Theme.panel))
+                            .foregroundStyle(wishlist.contains(card.id) ? Theme.gold : .white)
+                    }
+                    Button { showFacts = true } label: {
+                        Label("Fun facts", systemImage: "info.circle.fill")
+                            .font(.system(size: 15, weight: .bold))
+                            .padding(.horizontal, 18).padding(.vertical, 10)
+                            .background(Capsule().fill(Theme.panel))
+                            .foregroundStyle(.white)
+                    }
+                }
+                .sheet(isPresented: $showFacts) {
+                    CardFactsView(cardID: card.id, name: card.name, set: card.set, year: card.year,
+                                  price: card.price, images: card.largeImages)
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     ownRow("person.fill", mine > 0 ? "You own \(mine)" : "You don't own this one", mine > 0)

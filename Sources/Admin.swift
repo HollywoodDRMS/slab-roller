@@ -199,6 +199,14 @@ struct AdminPanel: View {
                 }
             }
 
+            Section("Binders, Pokédex & recap") {
+                Button("Fill binders & Pokédex with test cards") {
+                    Task { await Album.shared.demoFill(data: data, pool: pool, force: true); done() }
+                }
+                Button("Make a test weekly recap") { Journal.shared.demo(pool: pool, force: true); done() }
+                Button("Clear binders & Pokédex", role: .destructive) { Album.shared.wipe(); done() }
+            }
+
             Section("Achievements") {
                 Button("Unlock all (no cash)") { center.unlockAll(); done() }
                 Button("Reset all", role: .destructive) { center.resetAll(); done() }
