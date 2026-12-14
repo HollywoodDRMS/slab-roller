@@ -36,7 +36,8 @@ final class WifeCards: ObservableObject {
               let rows = json["cards"] as? [[Any]] else { return [] }
         var list: [PoolCard] = []
         for row in rows where row.count >= 5 {
-            guard let id = row[0] as? String, let name = row[1] as? String, let set = row[2] as? String else { continue }
+            guard let id = row[0] as? String, let name = row[1] as? String, let set = row[2] as? String,
+                  isHers(name) else { continue }
             let year = (row[3] as? NSNumber)?.intValue ?? 0
             let price = max((row[4] as? NSNumber)?.doubleValue ?? 0.05, 0.05)
             list.append(PoolCard(id: id, imageID: id, name: name, set: set, year: year, price: price, grade: nil,
@@ -48,7 +49,8 @@ final class WifeCards: ObservableObject {
     }
 
     static func isHers(_ name: String) -> Bool {
-        let n = name.lowercased()
+        // the card's own name only, not a note like "(#20 - Sylveon Half Deck)"
+        let n = name.replacingOccurrences(of: "\\(.*?\\)", with: "", options: .regularExpression).lowercased()
         return pokemon.contains { n.contains($0.lowercased()) }
     }
 

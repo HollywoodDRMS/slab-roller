@@ -223,7 +223,8 @@ def main(out_path):
                 no_picture += 1
                 continue
             price = best.get(prod["productId"], 0)
-            if WIFE.search(prod.get("name", "")):
+            # match the card's own name, not a note like "(#20 - Sylveon Half Deck)"
+            if WIFE.search(re.sub(r"\(.*?\)", "", prod.get("name", ""))):
                 wife.append([f"tcg-{prod['productId']}", prod.get("name", ""), g.get("name", ""), year,
                              round(max(price, 0.05), 2), prod.get("imageUrl", ""), type_of(prod), field(prod, "Rarity")])
             if price < 0.10:

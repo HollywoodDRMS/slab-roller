@@ -825,7 +825,8 @@ struct OpeningView: View {
     private var multi: Bool { pulls.count > 1 }
     private var cardHeight: CGFloat { cardWidth / cardAspect }
     private var finalColor: Color { Rarity.color(sequence[sequence.count - 1]) }
-    private var multiple: Double { (pull?.price ?? 0) / max(tier.price, 0.01) }
+    /// The free Wife Pack has no price to compare with, so it gets no "x PULL" badge
+    private var multiple: Double { tier.wife ? 0 : (pull?.price ?? 0) / max(tier.price, 0.01) }
     private var stageScale: CGFloat { UIScreen.main.bounds.height < 740 ? 0.86 : 1 }
     /// Used only by the screenshot step: plays the whole rip by itself
     private var autoRun: Bool { UserDefaults.standard.integer(forKey: "autoOpen") > 0 }
