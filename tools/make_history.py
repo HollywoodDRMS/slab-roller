@@ -89,7 +89,9 @@ def seed(wanted):
                 pid = str(p.get("productId"))
                 if pid not in wanted:
                     continue
-                value = max(p.get("marketPrice") or 0, p.get("midPrice") or 0)
+                value = p.get("marketPrice") or 0   # real sales only
+                if round(value, 2) in (999.99, 9999.99, 99999.99):
+                    value = 0
                 if value:
                     found[pid] = max(found.get(pid, 0), int(round(value * 100)))
         if not found:

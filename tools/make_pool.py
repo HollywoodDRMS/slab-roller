@@ -101,7 +101,38 @@ def set_matches(group_name, wanted):
     return wanted.lower() in g and "japanese" not in g
 
 
-def make_set(game, g, products, best):
+def sale_price(p):
+    """A card's price from what it really sold for (TCGplayer market price).
+    With no recent sales, the cheapest listing is used as an estimate, but only under $1,000:
+    a big asking price with no sales behind it (like a $9,999.99 placeholder) isn't a real value."""
+    market = p.get("marketPrice") or 0
+    if market > 0 and round(market, 2) not in PLACEHOLDERS:
+        return float(market), False
+    asks = [x for x in (p.get("lowPrice") or 0, p.get("midPrice") or 0) if x > 0 and round(x, 2) not in PLACEHOLDERS]
+    if not asks or min(asks) >= 1000:
+        return 0.0, True
+    return float(min(asks)), True
+
+
+PLACEHOLDERS = {999.99, 9999.99, 99999.99, 999999.99}
+
+
+def best_prices(prices):
+    """Each product's price (the highest of its printings, e.g. normal and foil) and which ones are estimates"""
+    best, est = {}, set()
+    for p in prices:
+        value, guessed = sale_price(p)
+        pid = p["productId"]
+        if value and value > best.get(pid, 0):
+            best[pid] = value
+            if guessed:
+                est.add(pid)
+            else:
+                est.discard(pid)
+    return best, est
+
+
+def make_set(game, g, products, best, est=frozenset()):
     """One set's file for the tycoon: its cards (with rarity) and its sealed products"""
     year = (g.get("publishedOn") or "")[:10]
     cards, sealed = [], {}
@@ -115,7 +146,8 @@ def make_set(game, g, products, best):
                 continue
             kind = field(prod, "Card Type") or field(prod, "CardType")
             colour = field(prod, "Color")
-            cards.append([prod["productId"], name, number, rarity, price, prod.get("imageUrl", ""), kind or colour])
+            cards.append([prod["productId"], name, number, rarity, price, prod.get("imageUrl", ""), kind or colour,
+                          1 if prod["productId"] in est else 0])
         else:
             kind = product_kind(name, japanese=(game == "pokemon-jp"))
             if kind and price > 0 and (kind not in sealed or sealed[kind]["price"] > price):
@@ -163,12 +195,8 @@ def one_piece_sets():
             time.sleep(0.15)
         except RuntimeError:
             continue
-        best = {}
-        for p in prices:
-            value = p.get("marketPrice") or p.get("midPrice") or 0
-            if value and value > best.get(p["productId"], 0):
-                best[p["productId"]] = float(value)
-        st = make_set("onepiece", g, products, best)
+        best, est = best_prices(prices)
+        st = make_set("onepiece", g, products, best, est)
         if st:
             found.append(st)
     return found
@@ -189,12 +217,8 @@ def japanese_sets():
             time.sleep(0.15)
         except RuntimeError:
             continue
-        best = {}
-        for p in prices:
-            value = p.get("marketPrice") or p.get("midPrice") or 0
-            if value and value > best.get(p["productId"], 0):
-                best[p["productId"]] = float(value)
-        st = make_set("pokemon-jp", g, products, best)
+        best, est = best_prices(prices)
+        st = make_set("pokemon-jp", g, products, best, est)
         if st:
             found.append(st)
     return found
@@ -225,13 +249,9 @@ def main(out_path):
             failed.append(g.get("name", str(gid)))
             continue
 
-        best = {}
-        for p in prices:
-            value = p.get("marketPrice") or p.get("midPrice") or 0
-            if value and value > best.get(p["productId"], 0):
-                best[p["productId"]] = float(value)
+        best, est = best_prices(prices)
 
-        st = make_set("pokemon", g, products, best)
+        st = make_set("pokemon", g, products, best, est)
         if st:
             tycoon_sets.append(st)
         # Jumbo (oversize) cards aren't real pack pulls: keep them out of the slab packs too

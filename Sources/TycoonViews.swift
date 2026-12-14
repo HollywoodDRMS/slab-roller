@@ -956,6 +956,10 @@ struct TycoonCardViewer: View {
                 }
                 Spacer(minLength: 40)
                 Text(money(card.price)).font(.system(size: 38, weight: .bold)).monospacedDigit()
+                if card.estimated == true && !card.isSlab {
+                    Text("Estimate: no recent sales, so this is the cheapest listing")
+                        .font(.system(size: 11)).foregroundStyle(.orange)
+                }
                 Text(card.name + (card.grade.map { " · \(gradeName($0)) \($0)" } ?? ""))
                     .font(.system(size: 16, weight: .medium)).multilineTextAlignment(.center).lineLimit(2)
                 Text("\(card.setName) · \(card.number) · \(card.rarity)")

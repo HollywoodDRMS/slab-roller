@@ -70,6 +70,8 @@ struct TycoonCard: Identifiable, Hashable {
     let image: String
     let kind: String
     var onePiece: Bool = false
+    /// No recent sales: the price is the cheapest listing instead
+    var estimated: Bool = false
 
     var smallImages: [URL] { tycoonImages(image: image, number: number, name: name, onePiece: onePiece, large: false) }
     var largeImages: [URL] { tycoonImages(image: image, number: number, name: name, onePiece: onePiece, large: true) }
@@ -478,8 +480,10 @@ final class TycoonData: ObservableObject {
             let raw: Double = (row[4] as? NSNumber)?.doubleValue ?? 0
             let image: String = row[5] as? String ?? ""
             let kind: String = row.count > 6 ? (row[6] as? String ?? "") : ""
+            let estimated: Bool = row.count > 7 ? ((row[7] as? NSNumber)?.intValue ?? 0) == 1 : false
             cards.append(TycoonCard(id: id, name: name, number: number, rarity: rarity,
-                                    price: max(raw, 0.03), image: image, kind: kind, onePiece: info.isOnePiece))
+                                    price: max(raw, 0.03), image: image, kind: kind, onePiece: info.isOnePiece,
+                                    estimated: estimated))
         }
         return TycoonSet(info: info, cards: cards)
     }
@@ -505,6 +509,8 @@ struct OwnedCard: Codable, Identifiable, Hashable {
     var grade: Int? = nil
     var cert: String? = nil
     var rawPrice: Double? = nil
+    /// The price came from listings, not sales
+    var estimated: Bool? = nil
 
     init(card: TycoonCard, set: TycoonSetInfo) {
         id = UUID()
@@ -519,6 +525,7 @@ struct OwnedCard: Codable, Identifiable, Hashable {
         game = set.game
         date = Date()
         setDate = set.date
+        estimated = card.estimated ? true : nil
     }
 
     var isSlab: Bool { grade != nil }
