@@ -200,6 +200,9 @@ def main(out_path):
         st = make_set("pokemon", g, products, best)
         if st:
             tycoon_sets.append(st)
+        # Jumbo (oversize) cards aren't real pack pulls: keep them out of the slab packs too
+        if "jumbo" in g.get("name", "").lower():
+            continue
         year = (g.get("publishedOn") or "0")[:4]
         year = int(year) if year.isdigit() else 0
         for prod in products:
