@@ -94,7 +94,9 @@ struct Ladder: Codable, Identifiable, Hashable {
         func card(_ low: Double, _ high: Double, avoid: Set<String>) -> PoolCard? {
             for _ in 0..<20 {
                 if let c = pool.cards(from: low, to: high).randomElement(),
-                   c.grade == nil, c.imageURL != nil, !avoid.contains(c.id) { return c }
+                   c.grade == nil, c.imageURL != nil, !avoid.contains(c.id),
+                   !c.set.localizedCaseInsensitiveContains("championship"),
+                   !c.name.contains("[Staff]"), !c.name.localizedCaseInsensitiveContains("prerelease") { return c }
             }
             return nil
         }
