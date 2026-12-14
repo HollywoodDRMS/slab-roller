@@ -158,10 +158,8 @@ jobs:
             wait $rec || true
             xcrun simctl terminate "$udid" com.slabroller.app || true
           }
-          # 1) the online features with practice data (nothing goes to the server)
-          rec_run feed 10 -startTab 1 -autoPlayTab 1 -demoVersus 1
-          rec_run live 26 -startTab 1 -autoPlayTab 1 -demoVersus 1 -autoLive 1
-          rec_run gift 12 -startTab 1 -autoPlayTab 1 -demoVersus 1 -demoGift 1
+          # 1) a Japanese pack in Tycoon
+          rec_run japan 32 -startTab 4 -autoTycoon 3
           ls -la shots
 
       - name: Save screenshots to the screenshots branch

@@ -98,7 +98,19 @@ struct HoloSpec: Equatable {
 
     init(card: OwnedCard) {
         let y: Int = Int((card.setDate ?? "2024").prefix(4)) ?? 2024
-        style = HoloStyle.of(rarity: card.rarity, name: card.name, year: y, onePiece: card.game == "onepiece", price: card.price)
+        // Japanese rarity names, said the English way
+        var rarity: String = card.rarity
+        if card.game == "pokemon-jp" {
+            switch RarityClass.japanese(card.rarity, name: card.name) {
+            case .hyper: rarity = "Hyper Rare"
+            case .special: rarity = "Special Illustration Rare"
+            case .ultra: rarity = "Ultra Rare"
+            case .illustration: rarity = "Illustration Rare"
+            case .double: rarity = "Double Rare"
+            default: break
+            }
+        }
+        style = HoloStyle.of(rarity: rarity, name: card.name, year: y, onePiece: card.game == "onepiece", price: card.price)
         year = y
         onePiece = card.game == "onepiece"
     }

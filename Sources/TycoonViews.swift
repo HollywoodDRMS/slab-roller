@@ -141,6 +141,7 @@ struct TycoonView: View {
                 if TycoonView.auto > 0, shopping == nil {
                     try? await Task.sleep(nanoseconds: 1_500_000_000)
                     if TycoonView.auto == 2 { game = "onepiece" }
+                    if TycoonView.auto == 3 { game = "pokemon-jp" }
                     shopping = shown.first
                 }
             }
@@ -187,6 +188,7 @@ struct TycoonView: View {
             Picker("Game", selection: $game) {
                 Text("Pokémon").tag("pokemon")
                 Text("One Piece").tag("onepiece")
+                Text("Japan").tag("pokemon-jp")
             }
             .pickerStyle(.segmented)
             Picker("Era", selection: $era) {
@@ -383,8 +385,7 @@ struct SetShop: View {
                         }
                         Text(money(p.price)).font(.system(size: 20, weight: .bold)).monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.6)
-                        let n: Int = packsIn(p.kind, onePiece: info.isOnePiece,
-                                             premium: info.isOnePiece && info.code.uppercased().hasPrefix("PRB"))
+                        let n: Int = packsIn(p.kind, set: info)
                         Text("\(n) pack\(n == 1 ? "" : "s")")
                             .font(.system(size: 12)).foregroundStyle(Theme.soft)
                     }
@@ -531,6 +532,10 @@ struct TycoonRip: View {
     private var pack: OpenedPack? { packIndex < packs.count ? packs[packIndex] : nil }
     private var cardWidth: CGFloat { min(UIScreen.main.bounds.width * 0.62, 260) }
     private var onePiece: Bool { opened.set.info.isOnePiece }
+    private func rarityClass(_ c: OwnedCard) -> RarityClass {
+        opened.set.info.isJapanese ? RarityClass.japanese(c.rarity, name: c.name)
+                                   : RarityClass.of(c.rarity, name: c.name, onePiece: onePiece)
+    }
 
     var body: some View {
         ZStack {
@@ -621,7 +626,7 @@ struct TycoonRip: View {
         let cards: [OwnedCard] = pack?.cards ?? []
         let h: CGFloat = cardWidth / (63.0 / 88.0)
         let top: OwnedCard? = gone < cards.count ? cards[gone] : nil
-        let level: Int = top.map { rarityLevel(RarityClass.of($0.rarity, name: $0.name, onePiece: onePiece)) } ?? 0
+        let level: Int = top.map { rarityLevel(rarityClass($0)) } ?? 0
         let shownValue: Double = cards.prefix(gone + 1).reduce(0) { $0 + $1.price }
         return ZStack {
             if let hitStart, level >= 2 {
@@ -720,7 +725,7 @@ struct TycoonRip: View {
     private func checkHit() {
         guard let card = pack?.cards[safe: gone] else { return }
         Wishlist.shared.reveal(id: Wishlist.key(productID: card.cardID), name: card.name)
-        let level: Int = rarityLevel(RarityClass.of(card.rarity, name: card.name, onePiece: onePiece))
+        let level: Int = rarityLevel(rarityClass(card))
         if level >= 2 {
             hitStart = Date()
             SFX.play(level >= 4 ? .ding : .reveal)

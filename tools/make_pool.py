@@ -41,10 +41,10 @@ def field(product, name):
     return ""
 
 
-def product_kind(name):
+def product_kind(name, japanese=False):
     """What kind of sealed product this is, from its name (None = not one we sell in the tycoon)"""
     n = name.lower()
-    if "case" in n or "japanese" in n or "code card" in n:
+    if "case" in n or ("japanese" in n and not japanese) or "code card" in n:
         return None
     if "sleeved booster" in n or "blister" in n:
         return None
@@ -55,6 +55,8 @@ def product_kind(name):
     if "booster bundle" in n:
         return "bundle"
     if n.endswith("booster pack") or n.endswith("booster pack (6 cards)"):
+        return "pack"
+    if japanese and ("booster pack" in n or n.endswith(" pack")) and "deck" not in n and "starter" not in n:
         return "pack"
     return None
 
@@ -115,7 +117,7 @@ def make_set(game, g, products, best):
             colour = field(prod, "Color")
             cards.append([prod["productId"], name, number, rarity, price, prod.get("imageUrl", ""), kind or colour])
         else:
-            kind = product_kind(name)
+            kind = product_kind(name, japanese=(game == "pokemon-jp"))
             if kind and price > 0 and (kind not in sealed or sealed[kind]["price"] > price):
                 sealed[kind] = {"kind": kind, "name": name, "price": price, "image": prod.get("imageUrl", "")}
     if "pack" not in sealed or len(cards) < 20:
@@ -167,6 +169,32 @@ def one_piece_sets():
             if value and value > best.get(p["productId"], 0):
                 best[p["productId"]] = float(value)
         st = make_set("onepiece", g, products, best)
+        if st:
+            found.append(st)
+    return found
+
+
+def japanese_sets():
+    """Every Japanese Pokémon booster set (TCGCSV category 85). TCGplayer has no Japanese One Piece."""
+    base = "https://tcgcsv.com/tcgplayer/85"
+    found = []
+    for g in get(f"{base}/groups")["results"]:
+        lowered = g.get("name", "").lower()
+        if "promo" in lowered or "deck" in lowered or "starter" in lowered:
+            continue
+        try:
+            products = get(f"{base}/{g['groupId']}/products")["results"]
+            time.sleep(0.15)
+            prices = get(f"{base}/{g['groupId']}/prices")["results"]
+            time.sleep(0.15)
+        except RuntimeError:
+            continue
+        best = {}
+        for p in prices:
+            value = p.get("marketPrice") or p.get("midPrice") or 0
+            if value and value > best.get(p["productId"], 0):
+                best[p["productId"]] = float(value)
+        st = make_set("pokemon-jp", g, products, best)
         if st:
             found.append(st)
     return found
@@ -262,6 +290,12 @@ def main(out_path):
         tycoon_sets += one_piece_sets()
     except Exception as e:
         print(f"One Piece failed: {e}")
+    try:
+        jp = japanese_sets()
+        tycoon_sets += jp
+        print(f"{len(jp)} Japanese sets")
+    except Exception as e:
+        print(f"Japanese sets failed: {e}")
     write_sets(out_dir, tycoon_sets)
     print(f"{requests_made} requests in total")
 

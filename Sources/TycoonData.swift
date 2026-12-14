@@ -41,6 +41,18 @@ struct TycoonSetInfo: Codable, Identifiable, Hashable {
     var pack: TycoonProduct? { products.first { $0.kind == "pack" } }
     var year: String { String(date.prefix(4)) }
     var isOnePiece: Bool { game == "onepiece" }
+    var isJapanese: Bool { game == "pokemon-jp" }
+
+    /// Japanese pack types: standard (5 cards, 30 packs), enhanced (7 cards, 20 packs), high class (10 cards, 10 packs)
+    enum JapaneseKind { case standard, enhanced, highClass }
+    var japaneseKind: JapaneseKind {
+        let n = name.lowercased()
+        let high = ["shiny treasure", "terastal festival", "vstar universe", "vmax climax", "shiny star v", "dream ex",
+                    "high class", "tag team gx all stars", "gx ultra shiny", "shining legends"]
+        if high.contains(where: { n.contains($0) }) { return .highClass }
+        if n.contains("151") || n.contains("black bolt") || n.contains("white flare") || n.contains("enhanced") { return .enhanced }
+        return .standard
+    }
 }
 
 struct TycoonIndex: Codable {
@@ -78,6 +90,25 @@ enum RarityClass: Int, Comparable {
     case leaderAlt, sp, treasure, foil
 
     static func < (a: RarityClass, b: RarityClass) -> Bool { a.rawValue < b.rawValue }
+
+    /// Japanese rarity names: AR = illustration rare, SR = full art, SAR = special illustration, UR = gold
+    static func japanese(_ rarity: String, name: String) -> RarityClass {
+        let r = rarity.lowercased()
+        let n = name.lowercased()
+        if r.contains("promo") || r.contains("code") || n.contains("jumbo") { return .skip }
+        if r.contains("ultra rare") || r.contains("hyper") || r == "ur" || r.contains("gold") { return .hyper }
+        if r.contains("special art") || r == "sar" || r.contains("special illustration") { return .special }
+        if r.contains("super rare") || r == "sr" || r.contains("mega attack") || r.contains("full art") { return .ultra }
+        if r.contains("art rare") || r == "ar" || r.contains("character rare") || r.contains("shiny rare")
+            || r.contains("ace spec") || r.contains("illustration") || r == "s" || r == "k" { return .illustration }
+        if r.contains("double rare") || r.contains("triple rare") || r == "rr" || r == "rrr" { return .double }
+        if r.contains("holo") { return .holo }
+        if r == "rare" || r == "r" { return .rare }
+        if r.contains("uncommon") || r == "u" { return .uncommon }
+        if r.contains("common") || r == "c" { return .common }
+        if r.contains("rare") { return .rare }
+        return .common
+    }
 
     /// Turns TCGplayer's rarity text into a group
     static func of(_ rarity: String, name: String, onePiece: Bool) -> RarityClass {
@@ -142,7 +173,8 @@ struct PackMaker {
         self.set = set
         var g: [RarityClass: [TycoonCard]] = [:]
         for card in set.cards {
-            let c = RarityClass.of(card.rarity, name: card.name, onePiece: set.info.isOnePiece)
+            let c = set.info.isJapanese ? RarityClass.japanese(card.rarity, name: card.name)
+                                        : RarityClass.of(card.rarity, name: card.name, onePiece: set.info.isOnePiece)
             if c == .skip { continue }
             g[c, default: []].append(card)
         }
@@ -152,6 +184,10 @@ struct PackMaker {
     /// Cards in one pack: 10 for Pokémon, 12 for One Piece (rarest last)
     func pack() -> [TycoonCard] {
         if premium { return premiumPack() }
+        if set.info.isJapanese {
+            let n: Double = Double(packsIn("box", set: set.info))
+            return japanesePack(ar: Self.chance(3 / 30), rr: Self.chance(4 / 30), srPlus: Self.chance(1 / max(n, 1)))
+        }
         return set.info.isOnePiece ? onePiecePack(sr: Self.chance(7.0 / 24), leader: Self.chance(4.0 / 24)) : pokemonPack()
     }
 
@@ -166,6 +202,15 @@ struct PackMaker {
     /// Every pack in a product. A One Piece booster box is packed like a real one:
     /// exactly 7 packs with a Super Rare and 4 with a Leader, spread at random.
     func packs(_ count: Int) -> [[TycoonCard]] {
+        // A Japanese box (not high class) is packed like a real one: 3 Art Rares, about 4 Double Rares
+        // and one Super Rare or better, spread at random
+        if set.info.isJapanese, set.info.japaneseKind != .highClass, count >= 20 {
+            let order = Array(0..<count)
+            let ar = Set(order.shuffled().prefix(3 * count / 30))
+            let rr = Set(order.shuffled().prefix(max(3, 4 * count / 30)))
+            let sr = Set(order.shuffled().prefix(1))
+            return (0..<count).map { japanesePack(ar: ar.contains($0), rr: rr.contains($0), srPlus: sr.contains($0)) }
+        }
         guard set.info.isOnePiece, !premium, count >= 24 else { return (0..<count).map { _ in pack() } }
         let order = Array(0..<count).shuffled()
         let srPacks = Set(order.prefix(7 * count / 24))
@@ -252,6 +297,56 @@ struct PackMaker {
         return cards
     }
 
+    /// A Japanese pack. Collector-reported box contents (not official): 3 Art Rares, about 4 Double Rares and
+    /// one Super Rare or better per 30-pack box; a Special Art Rare about 1 box in 4, a gold Ultra Rare about 1 in 10.
+    /// High class packs (10 cards) have a Double Rare in every pack and far more hits.
+    private func japanesePack(ar: Bool, rr: Bool, srPlus: Bool) -> [TycoonCard] {
+        var cards: [TycoonCard] = []
+        let kind = set.info.japaneseKind
+        if kind == .highClass {
+            for _ in 0..<6 { if let c = any([.common, .uncommon]) { cards.append(c) } }
+            for _ in 0..<2 { if let c = any([.uncommon, .rare, .common]) { cards.append(c) } }
+            if let c = any([.double, .rare]) { cards.append(c) }
+            if lucky(.hyper, oneIn: 66) {
+                if let c = any([.hyper]) { cards.append(c) }
+            } else if lucky(.special, oneIn: 16) {
+                if let c = any([.special]) { cards.append(c) }
+            } else if lucky(.ultra, oneIn: 8) {
+                if let c = any([.ultra]) { cards.append(c) }
+            } else if lucky(.illustration, oneIn: 2.5) {
+                if let c = any([.illustration]) { cards.append(c) }
+            } else if let c = any([.rare, .double]) {
+                cards.append(c)
+            }
+            return cards
+        }
+        let filler: Int = kind == .enhanced ? 5 : 3
+        for i in 0..<filler { if let c = any(i == filler - 1 ? [.uncommon, .common] : [.common, .uncommon]) { cards.append(c) } }
+        // the mirror slot: a reverse foil, or an Art Rare
+        if ar, has(.illustration), let c = any([.illustration]) {
+            cards.append(c)
+        } else if let c = any([.common, .uncommon]) {
+            cards.append(c)
+        }
+        // the rare slot
+        if srPlus {
+            if lucky(.hyper, oneIn: 10) {
+                if let c = any([.hyper]) { cards.append(c) }
+            } else if lucky(.special, oneIn: 4) {
+                if let c = any([.special]) { cards.append(c) }
+            } else if let c = any([.ultra, .special, .double, .holo, .rare]) {
+                cards.append(c)
+            }
+        } else if rr, has(.double), let c = any([.double]) {
+            cards.append(c)
+        } else if lucky(.holo, oneIn: 3), let c = any([.holo]) {
+            cards.append(c)
+        } else if let c = any([.rare, .holo, .uncommon]) {
+            cards.append(c)
+        }
+        return cards
+    }
+
     /// A Premium Booster pack: 10 cards, all reprints and special versions.
     /// Every pack has a special-foil version (Jolly Roger, textured or full art) and at least one
     /// Super Rare or better (Bandai's PRB-02 promise); alt arts are much more common than in main sets.
@@ -280,6 +375,19 @@ struct PackMaker {
 }
 
 /// Packs inside each kind of product
+/// Packs in a product, for any set (Japanese boxes vary by type)
+func packsIn(_ kind: String, set info: TycoonSetInfo) -> Int {
+    if info.isJapanese && kind == "box" {
+        switch info.japaneseKind {
+        case .standard: return 30
+        case .enhanced: return 20
+        case .highClass: return 10
+        }
+    }
+    let premium = info.isOnePiece && info.code.uppercased().hasPrefix("PRB")
+    return packsIn(kind, onePiece: info.isOnePiece, premium: premium)
+}
+
 func packsIn(_ kind: String, onePiece: Bool, premium: Bool = false) -> Int {
     switch kind {
     case "box": return onePiece ? (premium ? 20 : 24) : 36
@@ -414,7 +522,7 @@ struct OwnedCard: Codable, Identifiable, Hashable {
     /// What its slab label shows
     var slabFacts: SlabFacts {
         let year: String = String((setDate ?? "").prefix(4))
-        let maker: String = game == "onepiece" ? "ONE PIECE" : "POKEMON"
+        let maker: String = game == "onepiece" ? "ONE PIECE" : (game == "pokemon-jp" ? "POKEMON JAPANESE" : "POKEMON")
         return SlabFacts(name: name, setLine: "\(year) \(maker) \(setName.uppercased())", note: rarity,
                          number: number, grade: grade ?? 0, cert: cert ?? certNumber(for: id),
                          small: smallImages, large: largeImages, holo: HoloSpec(card: self))
@@ -525,7 +633,7 @@ final class TycoonStore: ObservableObject {
     /// Rips every pack in a product (already paid for)
     private func rip(kind: String, set: TycoonSet) -> [OpenedPack] {
         let maker = PackMaker(set: set)
-        let count: Int = packsIn(kind, onePiece: set.info.isOnePiece, premium: maker.premium)
+        let count: Int = packsIn(kind, set: set.info)
         var packs: [OpenedPack] = []
         var best: Double = stats.bestPull
         for (n, contents) in maker.packs(count).enumerated() {
