@@ -220,6 +220,12 @@ def japanese_sets():
         except RuntimeError:
             continue
         best, est = best_prices(prices)
+        # (looking for the famous promos: how TCGplayer lists them)
+        for prod in products:
+            if LOOK.search(prod.get("name", "")):
+                rec = [p for p in prices if p["productId"] == prod["productId"]]
+                print(f"JP LOOK: {prod.get('name')} | group {g.get('name')} | number {number_of(prod)!r} | "
+                      f"image {bool(prod.get('imageUrl'))} | prices {[(r.get('subTypeName'), r.get('marketPrice'), r.get('lowPrice'), r.get('midPrice')) for r in rec]}")
         # high-value Japanese singles (promos and trophies too) go in the card list
         year = (g.get("publishedOn") or "0")[:4]
         year = int(year) if year.isdigit() else 0
@@ -237,6 +243,8 @@ def japanese_sets():
             found.append(st)
     return found
 
+
+LOOK = re.compile(r"illustrator|trophy|topsun|snap|fujishima|ochiai|xime|daisuki|kangaskhan|tamamushi|no rarity|super battle", re.I)
 
 # Japanese cards worth $250+ (filled in by japanese_sets)
 JP_HIGH = []
@@ -268,6 +276,11 @@ def main(out_path):
             continue
 
         best, est = best_prices(prices)
+        for prod in products:
+            if LOOK.search(prod.get("name", "")):
+                rec = [p for p in prices if p["productId"] == prod["productId"]]
+                print(f"EN LOOK: {prod.get('name')} | group {g.get('name')} | number {number_of(prod)!r} | "
+                      f"image {bool(prod.get('imageUrl'))} | prices {[(r.get('subTypeName'), r.get('marketPrice'), r.get('lowPrice'), r.get('midPrice')) for r in rec]}")
 
         st = make_set("pokemon", g, products, best, est)
         if st:
