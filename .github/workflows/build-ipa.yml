@@ -42,11 +42,6 @@ jobs:
           "
           du -sh out/sets
 
-      - name: Look for promo pictures (one-off)
-        continue-on-error: true
-        timeout-minutes: 8
-        run: python3 tools/find_pictures.py
-
       - name: Price history for the charts
         continue-on-error: true
         run: |

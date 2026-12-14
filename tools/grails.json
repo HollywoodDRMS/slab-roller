@@ -489,9 +489,7 @@
    "language": "Japanese",
    "type": "Psychic",
    "ptcg": null,
-   "match": [
-    "gourgeist"
-   ]
+   "match": null
   },
   {
    "id": "grail-032",
@@ -505,9 +503,7 @@
    "language": "Japanese",
    "type": "Psychic",
    "ptcg": null,
-   "match": [
-    "sableye"
-   ]
+   "match": null
   },
   {
    "id": "grail-033",
