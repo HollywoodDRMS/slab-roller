@@ -42,6 +42,13 @@ jobs:
           "
           du -sh out/sets
 
+      - name: Price history for the charts
+        continue-on-error: true
+        run: |
+          command -v 7z >/dev/null || sudo apt-get install -y -q p7zip-full
+          python3 tools/make_history.py out
+          du -sh out/history || true
+
       - uses: actions/upload-artifact@v4
         with:
           name: pool
@@ -50,12 +57,19 @@ jobs:
       - name: Publish the pool for the app
         if: github.ref == 'refs/heads/main'
         run: |
+          # if today's run couldn't make the sets or the history, keep yesterday's instead of losing them
+          if [ ! -d out/sets ] || [ ! -f out/history/0.json ]; then
+            git clone -q --depth 1 --branch pool "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" /tmp/oldpool || true
+            if [ ! -d out/sets ] && [ -d /tmp/oldpool/sets ]; then cp -R /tmp/oldpool/sets out/sets; fi
+            if [ ! -f out/history/0.json ] && [ -d /tmp/oldpool/history ]; then rm -rf out/history; cp -R /tmp/oldpool/history out/history; fi
+          fi
           cd out
           git init -q -b pool
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add pool.json
           if [ -d sets ]; then git add sets; fi
+          if [ -d history ]; then git add history; fi
           git commit -qm "Card prices $(date +%F)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pool
 
@@ -131,79 +145,26 @@ jobs:
           mkdir -p shots
           shot() { xcrun simctl io "$udid" screenshot "shots/$1.png"; }
           # Screenshots are too slow here to catch each step, so record videos instead
-          # 1) a whole forge: pick 8 cards, confirm, watch it play
-          xcrun simctl io "$udid" recordVideo --codec h264 --force shots/forge.mp4 &
-          rec=$!
-          sleep 3
-          xcrun simctl launch "$udid" com.slabroller.app -startTab 2 -autoForge 8
-          sleep 40
-          kill -INT $rec
-          wait $rec || true
-          shot forge-result
-          xcrun simctl terminate "$udid" com.slabroller.app || true
-          # 2) the 3D viewer: a slab, then a raw card, tilting and flipping by themselves
-          for n in 1 2; do
-            xcrun simctl io "$udid" recordVideo --codec h264 --force shots/tilt$n.mp4 &
+          rec_run() {  # name, seconds, launch args...
+            name=$1; secs=$2; shift 2
+            xcrun simctl io "$udid" recordVideo --codec h264 --force shots/$name.mp4 &
             rec=$!
             sleep 3
-            xcrun simctl launch "$udid" com.slabroller.app -startTab 2 -seedPack 11 -autoTilt $n
-            sleep 16
+            xcrun simctl launch "$udid" com.slabroller.app "$@"
+            sleep $secs
+            shot $name-end
             kill -INT $rec
             wait $rec || true
-            shot tilt$n
             xcrun simctl terminate "$udid" com.slabroller.app || true
-          done
-          # 2b) three Gold packs at once
-          xcrun simctl io "$udid" recordVideo --codec h264 --force shots/multi.mp4 &
-          rec=$!
-          sleep 3
-          xcrun simctl launch "$udid" com.slabroller.app -startTab 0 -startPack 6 -autoOpen 1 -autoCount 3 -ciBalance 5000
-          sleep 52
-          kill -INT $rec
-          wait $rec || true
-          shot multi-result
-          xcrun simctl terminate "$udid" com.slabroller.app || true
-          # 2c) Tycoon: rip a real Pokémon pack and a real One Piece pack
-          for n in 1 2; do
-            xcrun simctl io "$udid" recordVideo --codec h264 --force shots/tycoon$n.mp4 &
-            rec=$!
-            sleep 3
-            xcrun simctl launch "$udid" com.slabroller.app -startTab 4 -autoTycoon $n
-            sleep 26
-            kill -INT $rec
-            wait $rec || true
-            shot tycoon$n-results
-            xcrun simctl terminate "$udid" com.slabroller.app || true
-          done
-          # 2d) Grading: send a card off, wait for it, turn the slab over
-          xcrun simctl io "$udid" recordVideo --codec h264 --force shots/grading.mp4 &
-          rec=$!
-          sleep 3
-          xcrun simctl launch "$udid" com.slabroller.app -startTab 4 -autoGrade 1
-          sleep 40
-          kill -INT $rec
-          wait $rec || true
-          shot grading-result
-          xcrun simctl terminate "$udid" com.slabroller.app || true
-          # 3) slabs: eight free pulls from the Bronze, Gold and Diamond packs, to see the mix
-          for n in 5 7 11; do
-            xcrun simctl launch "$udid" com.slabroller.app -startTab 2 -seedPack $n -slabReport 1
-            sleep 14
-            shot slabs-pack$n
-            xcrun simctl terminate "$udid" com.slabroller.app || true
-          done
-          # the app also opened every pack 500 times for free and counted the slabs
-          data=$(xcrun simctl get_app_container "$udid" com.slabroller.app data)
-          cp "$data/Documents/slab-check.txt" shots/slab-check.txt || true
-          cat shots/slab-check.txt || true
-          # 4) a pack rip, as before
-          xcrun simctl io "$udid" recordVideo --codec h264 --force shots/rip.mp4 &
-          rec=$!
-          sleep 3
-          xcrun simctl launch "$udid" com.slabroller.app -startTab 0 -autoOpen 1
-          sleep 38
-          kill -INT $rec
-          wait $rec || true
+          }
+          # 1) a raw card in the viewer, with its price history chart under it
+          rec_run viewer 14 -startTab 2 -seedPack 11 -autoTilt 2
+          # 2) a Tycoon rip (achievement banners show up after it)
+          rec_run tycoon 30 -startTab 4 -autoTycoon 1
+          # 3) the card shop: stocked, left alone for an hour, then live customers
+          rec_run shop 40 -startTab 4 -autoShop 1
+          # 4) Price check: 10 rounds of guessing
+          rec_run guess 58 -startTab 3 -autoGuess 1
           ls -la shots
 
       - name: Save screenshots to the screenshots branch

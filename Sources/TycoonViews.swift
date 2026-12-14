@@ -57,6 +57,9 @@ struct TycoonView: View {
         return f.string(from: past)
     }
 
+    @EnvironmentObject var cardShop: CardShop
+    @State private var autoShop = false
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -66,6 +69,7 @@ struct TycoonView: View {
                     SealedVault()
                     NavigationLink { TycoonBinders() } label: { bindersRow }
                     NavigationLink { TycoonSlabs() } label: { slabsRow }
+                    NavigationLink { ShopFront() } label: { ShopEntryRow() }
                     shopControls
                     if data.sets.isEmpty {
                         Text(data.failed ? "Couldn't load the sets. Check your internet and pull down to retry."
@@ -98,8 +102,9 @@ struct TycoonView: View {
             .sheet(item: $shopping) { s in SetShop(info: s).presentationDetents([.large]) }
             .fullScreenCover(item: $revealing) { job in GradeReveal(job: job).holdsPopups() }
             .fullScreenCover(item: $autoCard) { c in TycoonCardViewer(card: c, owned: true) }
+            .navigationDestination(isPresented: $autoShop) { ShopFront() }
             .confirmationDialog("Sell nothing, keep nothing: start the tycoon over?", isPresented: $confirmRestart, titleVisibility: .visible) {
-                Button("Start over", role: .destructive) { tycoon.restart() }
+                Button("Start over", role: .destructive) { tycoon.restart(); cardShop.restart() }
                 Button("Cancel", role: .cancel) {}
             }
             .task {
@@ -117,6 +122,15 @@ struct TycoonView: View {
                     autoCard = nil
                     try? await Task.sleep(nanoseconds: 1_000_000_000)
                     revealing = tycoon.grading.first
+                }
+                // used only by the screenshot step: stock the card shop and open it
+                if UserDefaults.standard.bool(forKey: "autoShop"), let first = data.sets.first(where: { $0.game == "pokemon" }),
+                   let set = await data.load(first) {
+                    let picks = set.cards.filter { $0.price >= 1 && $0.price <= 25 }.shuffled().prefix(8)
+                    for c in picks { tycoon.cards.insert(OwnedCard(card: c, set: first), at: 0) }
+                    cardShop.rewind(3600)
+                    try? await Task.sleep(nanoseconds: 800_000_000)
+                    autoShop = true
                 }
                 // used only by the screenshot step: open the newest set's shop by itself
                 if TycoonView.auto > 0, shopping == nil {
@@ -894,7 +908,7 @@ struct TycoonCardViewer: View {
                 }
                 .padding(.horizontal, 16).padding(.top, 8)
                 Spacer(minLength: 8)
-                let w: CGFloat = min(UIScreen.main.bounds.width * 0.66, 300)
+                let w: CGFloat = min(UIScreen.main.bounds.width * 0.56, 260)
                 if card.isSlab {
                     let sw: CGFloat = w * 0.92
                     TiltView(width: sw, aspect: SlabCase.aspect, thickness: sw * 0.04, corner: sw * 0.045,
@@ -920,7 +934,10 @@ struct TycoonCardViewer: View {
                 Text("\(card.setName) · \(card.number) · \(card.rarity)")
                     .font(.system(size: 12)).foregroundStyle(Theme.soft).multilineTextAlignment(.center)
                     .padding(.top, 4).padding(.horizontal, 24)
-                Spacer(minLength: 14)
+                PriceChart(productID: card.isSlab ? nil : card.cardID)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+                Spacer(minLength: 10)
                 if owned && !card.isSlab && !sold {
                     Button { grading = true } label: {
                         Label("Grade this card", systemImage: "seal.fill")

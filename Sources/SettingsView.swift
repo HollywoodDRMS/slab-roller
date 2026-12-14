@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var keyDraft = ""
     @State private var keySaved = false
     @State private var rolling = false
+    @State private var autoGuess = UserDefaults.standard.bool(forKey: "autoGuess")
 
     var body: some View {
         NavigationStack {
@@ -22,6 +23,11 @@ struct SettingsView: View {
                             Spacer()
                             Text("\(center.unlocked.count)/\(Feats.all.count)").foregroundStyle(Theme.soft)
                         }
+                    }
+                    NavigationLink {
+                        PriceGuessView()
+                    } label: {
+                        Label("Price check (guess the price)", systemImage: "tag.fill")
                     }
                     Button {
                         rolling = true
@@ -99,6 +105,7 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(AppBackground())
             .navigationTitle("More")
+            .navigationDestination(isPresented: $autoGuess) { PriceGuessView() }
             .fullScreenCover(isPresented: $rolling) {
                 ZStack(alignment: .topTrailing) {
                     RollView()

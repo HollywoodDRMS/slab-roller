@@ -9,6 +9,7 @@ struct SlabRollerApp: App {
     @StateObject private var tycoonData = TycoonData()
     @StateObject private var online = Online()
     @StateObject private var center = AchievementCenter()
+    @StateObject private var cardShop = CardShop()
     /// Lets the screenshot step open a chosen tab (e.g. launch with "-startTab 1")
     @State private var tab = UserDefaults.standard.integer(forKey: "startTab")
 
@@ -44,6 +45,7 @@ struct SlabRollerApp: App {
             .environmentObject(tycoonData)
             .environmentObject(online)
             .environmentObject(center)
+            .environmentObject(cardShop)
             .preferredColorScheme(.dark)
             .task { await pool.refresh() }
             // look for new achievements a moment after anything changes (and when a rip closes)

@@ -821,7 +821,7 @@ struct PullViewer: View {
     @State private var sold = false
     @State private var opened = Date()
 
-    private var cardWidth: CGFloat { min(UIScreen.main.bounds.width * 0.66, 300) }
+    private var cardWidth: CGFloat { min(UIScreen.main.bounds.width * 0.56, 260) }
     private var title: String {
         pull.name + (pull.grade.map { " · \(gradeWord($0)) \($0)" } ?? "")
     }
@@ -846,7 +846,7 @@ struct PullViewer: View {
                 Spacer(minLength: 8)
                 PullTilt(pull: pull, width: cardWidth, entrance: opened,
                          demo: UserDefaults.standard.integer(forKey: "autoTilt") > 0)
-                Spacer(minLength: 40)
+                Spacer(minLength: 30)
                 Text(money(pull.price))
                     .font(.system(size: 38, weight: .bold))
                     .monospacedDigit()
@@ -863,7 +863,10 @@ struct PullViewer: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, 4)
                     .padding(.horizontal, 24)
-                Spacer(minLength: 14)
+                PriceChart(productID: PriceHistory.productID(from: pull.cardID))
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+                Spacer(minLength: 10)
                 SplitActionBar(sold: sold, sellTitle: "Sell \(money(store.sellValue(pull)))",
                                onSell: { sellNow() }, onKeep: { dismiss() })
                     .padding(.horizontal, 16)
