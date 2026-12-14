@@ -375,7 +375,7 @@ def main(out_path):
             if image:
                 real += 1
                 if not h.get("ptcg"):
-                    cards = [c for c in cards if c[5] != image]
+                    cards = [c for c in cards if not (str(c[0]).startswith("tcg-") and c[5] == image)]
             cards.append([h["id"], h["name"], h["set"], h["year"], h["price"], image or ("bundle:" + h["id"]),
                           h.get("type", ""), "High-end"])
         print(f"added {len(high)} high-end cards, {real} with real pictures")
