@@ -182,7 +182,7 @@ private struct SlabARContainer: UIViewRepresentable {
             var glass = PhysicallyBasedMaterial()
             glass.baseColor = .init(tint: UIColor(white: 1, alpha: 1))
             glass.roughness = 0.05
-            glass.metallic = 0
+            glass.metallic = 0.0
             glass.blending = .transparent(opacity: .init(floatLiteral: 0.22))
             let caseBox = ModelEntity(mesh: .generateBox(width: 0.083, height: 0.137, depth: 0.007, cornerRadius: 0.004),
                                       materials: [glass])
