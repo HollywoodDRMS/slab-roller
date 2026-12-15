@@ -13,6 +13,7 @@ final class ScreenSweep: XCTestCase {
 
     static let screens: [Screen] = [
         Screen(name: "packs", args: ["-startTab", "0"]),
+        Screen(name: "card-of-day", args: ["-startTab", "0", "-autoDaily", "1"], wait: 10, pages: 3),
         Screen(name: "pack-wife", args: ["-startTab", "0", "-startPack", "0"], pages: 2),
         Screen(name: "pack-grail", args: ["-startTab", "0", "-startPack", "14"], pages: 2),
         Screen(name: "rip", args: ["-startTab", "0", "-startPack", "5", "-autoOpen", "1", "-ciBalance", "5000"], wait: 22, pages: 2),
@@ -24,6 +25,7 @@ final class ScreenSweep: XCTestCase {
         Screen(name: "gift", args: ["-startTab", "1", "-demoGift", "1"], wait: 10, pages: 1),
         Screen(name: "collection", args: ["-startTab", "2", "-seedPack", "9"]),
         Screen(name: "card-viewer", args: ["-startTab", "2", "-seedPack", "9", "-autoTilt", "1"], wait: 9, pages: 1),
+        Screen(name: "ar-slab", args: ["-startTab", "2", "-seedPack", "9", "-autoTilt", "1", "-autoAR", "1"], wait: 14, pages: 1),
         Screen(name: "fun-facts", args: ["-startTab", "2", "-seedPack", "9", "-autoTilt", "1", "-autoFacts", "1"], wait: 12, pages: 2),
         Screen(name: "forge", args: ["-startTab", "2", "-seedPack", "9", "-autoForge", "1"], wait: 10),
         Screen(name: "binders", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBinder", "1"], wait: 12),

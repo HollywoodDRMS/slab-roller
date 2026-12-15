@@ -46,6 +46,7 @@ final class Wishlist: ObservableObject {
         if let i = items.firstIndex(where: { $0.id == k }) {
             items.remove(at: i)
         } else {
+            if items.isEmpty { PriceAlerts.askPermission() }
             items.insert(WishItem(id: k, name: card.name, set: card.set, image: card.imageURL ?? "", price: card.price), at: 0)
             Haptics.select()
         }
@@ -93,6 +94,7 @@ struct CardSearchView: View {
                     Text("Search any card by name. Tap the star on a card to add it to your wishlist.")
                         .foregroundStyle(Theme.soft).listRowBackground(Color.clear)
                 } else {
+                    PriceAlertsSection()
                     Section("Your wishlist") {
                         ForEach(wishlist.items) { item in
                             NavigationLink {

@@ -793,6 +793,11 @@ struct OpeningView: View {
     @State private var heroScale: CGFloat = 1
     @State private var heroOpacity: Double = 1
     @State private var cutProgress: CGFloat = 0
+    /// Swipe to rip: waiting for a finger to drag across the pack
+    @State private var waitingForTear = false
+    @State private var tearStartX: CGFloat?
+    @State private var tearTicks = 0
+    @State private var tearSound = false
     @State private var topOff = false
     @State private var sparkStart: Date?
     @State private var riseStart: Date?
@@ -871,6 +876,11 @@ struct OpeningView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture { stageTapped() }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 6)
+                .onChanged { v in tearDragged(v.location.x) }
+                .onEnded { _ in tearEnded() }
+        )
         .onAppear { begin() }
         .fullScreenCover(item: $viewing) { p in PullViewer(pull: p) }
     }
@@ -989,6 +999,12 @@ struct OpeningView: View {
                 Text("Tap a pack to open it").padding(.top, 78)
             }
             Spacer()
+            if phase == .cut && waitingForTear && cutProgress < 0.05 {
+                VStack(spacing: 8) {
+                    SwipeHint()
+                    Text("Swipe across the pack to rip it open")
+                }
+            }
             if phase == .spin {
                 Text("Tap to speed up")
             }
@@ -1051,6 +1067,10 @@ struct OpeningView: View {
         heroOpacity = 1
         cutProgress = 0
         topOff = false
+        waitingForTear = false
+        tearStartX = nil
+        tearTicks = 0
+        tearSound = false
         sparkStart = nil
         spinStart = nil
         speedAt = nil
@@ -1112,17 +1132,64 @@ struct OpeningView: View {
                 rowOpacity = 0
             }
         }
-        after(0.65, run) {
-            withAnimation(.linear(duration: 0.42)) { cutProgress = 1 }
-            sparkStart = Date()
-            SFX.play(.tear)
-            Haptics.impact(.rigid)
+        // swipe across the pack to rip it (or tap); the screenshot step and multi-pack opening rip by themselves
+        if autoRun || UserDefaults.standard.object(forKey: "swipeToRip") as? Bool == false {
+            after(0.65, run) { finishCut() }
+        } else {
+            after(0.6, run) { waitingForTear = true }
         }
-        after(1.12, run) {
+    }
+
+    /// The finger moved across the pack: the tear follows it, with a click every bit of the way
+    private func tearDragged(_ x: CGFloat) {
+        guard phase == .cut, waitingForTear else { return }
+        if tearStartX == nil { tearStartX = x }
+        let p: CGFloat = min(1, max(cutProgress, (x - (tearStartX ?? x)) / (HeroPack.width * 0.85)))
+        guard p > cutProgress else { return }
+        if !tearSound && p > 0.04 {
+            tearSound = true
+            SFX.play(.tear)
+            sparkStart = Date()
+        }
+        cutProgress = p
+        let ticks = Int(p * 12)
+        if ticks > tearTicks {
+            tearTicks = ticks
+            Haptics.impact(.light, intensity: 0.5 + 0.5 * p)
+        }
+        if p >= 0.97 { finishCut() }
+    }
+
+    /// The finger let go: far enough rips it the rest of the way, otherwise it springs back
+    private func tearEnded() {
+        guard phase == .cut, waitingForTear else { return }
+        tearStartX = nil
+        if cutProgress >= 0.55 {
+            finishCut()
+        } else {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { cutProgress = 0 }
+            tearTicks = 0
+            tearSound = false
+        }
+    }
+
+    /// Finishes the tear, pops the top off and starts the card rising
+    private func finishCut() {
+        guard phase == .cut, !topOff else { return }
+        waitingForTear = false
+        let run = token
+        let left: Double = 0.42 * Double(1 - cutProgress)
+        withAnimation(.linear(duration: max(0.08, left))) { cutProgress = 1 }
+        if !tearSound {
+            SFX.play(.tear)
+            sparkStart = Date()
+        }
+        Haptics.impact(.rigid)
+        after(left + 0.05, run) {
             withAnimation(.easeOut(duration: 0.4)) { topOff = true }
             Haptics.impact(.heavy)
         }
-        after(1.45, run) { rise() }
+        after(left + 0.38, run) { rise() }
     }
 
     /// The covered card comes up out of the pack while the pack drops away
@@ -1154,6 +1221,13 @@ struct OpeningView: View {
         SFX.play(.whoosh, volume: 0.7)
         phase = .spin
         after(SpinningCover.duration + 0.05, run) { reveal() }
+        // little clicks you can feel, slowing down as the spin slows (they stop if you tap to speed up)
+        var t = 0.05, gap = 0.055
+        while t < SpinningCover.duration - 0.15 {
+            after(t, run) { Haptics.impact(.soft, intensity: 0.6) }
+            t += gap
+            gap *= 1.14
+        }
     }
 
     /// Tapping during the spin makes the rest of it run three times faster
@@ -1262,7 +1336,9 @@ struct OpeningView: View {
     }
 
     private func stageTapped() {
-        if phase == .spin {
+        if phase == .cut && waitingForTear {
+            finishCut()
+        } else if phase == .spin {
             speedUp()
         } else if phase == .reveal && revealed {
             showResult()
@@ -1275,5 +1351,26 @@ struct OpeningView: View {
         store.sell(pull)
         sold = true
         Haptics.notify(.success)
+    }
+}
+
+
+/// A finger sliding left to right, for "swipe to rip"
+private struct SwipeHint: View {
+    @State private var go = false
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Capsule()
+                .fill(LinearGradient(colors: [Color.white.opacity(0), Color.white.opacity(0.35)], startPoint: .leading, endPoint: .trailing))
+                .frame(width: 150, height: 4)
+            Image(systemName: "hand.point.up.left.fill")
+                .font(.system(size: 26))
+                .foregroundStyle(Color.white.opacity(0.9))
+                .offset(x: go ? 130 : -10, y: 12)
+        }
+        .frame(width: 160, height: 44)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: false)) { go = true }
+        }
     }
 }

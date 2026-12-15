@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 // Friends, trades and the leaderboard, through a small Supabase database.
 // Sign-in is just a username: the phone gets its own hidden account the first time,
@@ -59,6 +60,9 @@ struct Player: Codable, Identifiable, Hashable {
     var shelf: [TradeItem]? = nil
     var hidden: Bool? = nil
     var updated_at: String? = nil
+    // for the Home Screen widget
+    var latest_pull: PullStamp? = nil
+    var best_pull: PullStamp? = nil
 }
 
 struct Trade: Codable, Identifiable, Hashable {
@@ -238,6 +242,14 @@ final class Online: ObservableObject {
         mine.showcase = Array(items.prefix(60))
         mine.wishlist = Wishlist.shared.items
         mine.shelf = Shelf.items
+        // the Home Screen widget shows my newest and best pull (only cards with a picture on the internet)
+        func stamp(_ p: PackPull) -> PullStamp? {
+            guard let url = p.smallImages.first(where: { !$0.isFileURL }) else { return nil }
+            return PullStamp(name: p.name, set: p.set, price: p.price, grade: p.grade, image: url.absoluteString,
+                             date: ServerDate.string(p.date))
+        }
+        mine.latest_pull = store.pulls.max(by: { $0.date < $1.date }).flatMap(stamp)
+        mine.best_pull = store.pulls.filter { $0.tier != Packs.wifePack.name }.max(by: { $0.price < $1.price }).flatMap(stamp)
         mine.hidden = nil   // only the admin changes this
         mine.updated_at = ServerDate.string(Date())
         // Wife Pack pulls are a free gift, so they stay off the leaderboard
@@ -260,6 +272,9 @@ final class Online: ObservableObject {
             let body = try JSONEncoder().encode(mine)
             _ = try await request("/rest/v1/players?id=eq.\(mine.id.uuidString)", method: "PATCH", body: body,
                                   prefer: "return=minimal")
+            if me?.latest_pull != mine.latest_pull || me?.best_pull != mine.best_pull {
+                WidgetCenter.shared.reloadTimelines(ofKind: "PlayerPull")
+            }
             me = mine
         } catch {
             message = error.localizedDescription

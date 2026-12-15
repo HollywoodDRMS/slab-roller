@@ -33,6 +33,10 @@ jobs:
           python3 tools/make_facts.py out || curl -sfL -o out/facts.json "https://raw.githubusercontent.com/${{ github.repository }}/pool/facts.json" || true
           ls -la out/facts.json || true
 
+      - name: Card of the day list
+        continue-on-error: true
+        run: python3 tools/make_daily.py out
+
       - name: Check card pictures load
         continue-on-error: true
         run: python3 tools/check_images.py out/pool.json
@@ -61,6 +65,7 @@ jobs:
           path: |
             out/pool.json
             out/facts.json
+            out/daily.json
 
       - name: Publish the pool for the app
         if: github.ref == 'refs/heads/main'
@@ -78,6 +83,7 @@ jobs:
           git add pool.json
           if [ -f wife.json ]; then git add wife.json; fi
           if [ -f facts.json ]; then git add facts.json; fi
+          if [ -f daily.json ]; then git add daily.json; fi
           if [ -d sets ]; then git add sets; fi
           if [ -d history ]; then git add history; fi
           git commit -qm "Card prices $(date +%F)"

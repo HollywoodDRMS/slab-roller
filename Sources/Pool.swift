@@ -93,6 +93,11 @@ final class PoolStore: ObservableObject {
         }
         if load(data) {
             try? data.write(to: cacheFile)
+            // wishlist price alerts: compare today's prices with last time
+            var prices: [String: Double] = [:]
+            let wanted = Set(Wishlist.shared.items.map(\.id))
+            for c in cards where wanted.contains(c.id) { prices[c.id] = c.price }
+            PriceAlerts.shared.check(prices)
         }
     }
 

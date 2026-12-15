@@ -68,6 +68,9 @@ alter table public.players add column if not exists race_gain numeric not null d
 alter table public.players add column if not exists last_week text not null default '';
 alter table public.players add column if not exists last_gain numeric not null default 0;
 alter table public.players add column if not exists wishlist jsonb not null default '[]'::jsonb;
+-- Home Screen widget: each player's newest and best pull
+alter table public.players add column if not exists latest_pull jsonb;
+alter table public.players add column if not exists best_pull jsonb;
 
 -- Pack battles: same packs, higher total takes every card
 create table if not exists public.battles (

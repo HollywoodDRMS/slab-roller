@@ -7,8 +7,10 @@ struct SettingsView: View {
     @EnvironmentObject var online: Online
     @AppStorage("soundOn") private var soundOn = true
     @AppStorage("hapticsOn") private var hapticsOn = true
+    @AppStorage("swipeToRip") private var swipeToRip = true
     @AppStorage("tiltShine") private var tiltShine = true
     @ObservedObject private var clock = PlayClock.shared
+    @ObservedObject private var alerts = PriceAlerts.shared
     @State private var autoRecap = UserDefaults.standard.integer(forKey: "autoRecap") > 0
     @State private var autoTime = UserDefaults.standard.bool(forKey: "autoTime")
     @State private var autoBacks = UserDefaults.standard.bool(forKey: "autoBacks")
@@ -59,7 +61,16 @@ struct SettingsView: View {
                     NavigationLink {
                         CardSearchView()
                     } label: {
-                        Label("Card search & wishlist", systemImage: "magnifyingglass")
+                        HStack {
+                            Label("Card search & wishlist", systemImage: "magnifyingglass")
+                            Spacer()
+                            if alerts.unseen > 0 {
+                                Text("\(alerts.unseen)")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .padding(.horizontal, 8).padding(.vertical, 2)
+                                    .background(Capsule().fill(Color(hex: 0xff4d4d)))
+                            }
+                        }
                     }
                     NavigationLink {
                         HigherLowerView()
@@ -78,6 +89,9 @@ struct SettingsView: View {
                     }
                     Toggle(isOn: $soundOn) {
                         Label("Sound effects", systemImage: "speaker.wave.2.fill")
+                    }
+                    Toggle(isOn: $swipeToRip) {
+                        Label("Swipe to rip packs", systemImage: "hand.draw.fill")
                     }
                     Toggle(isOn: $hapticsOn) {
                         Label("Vibration on pulls", systemImage: "iphone.radiowaves.left.and.right")

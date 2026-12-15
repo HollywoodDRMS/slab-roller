@@ -20,6 +20,8 @@ struct SlabRollerApp: App {
         // Keep downloaded card pictures on the phone so they load instantly
         URLCache.shared = URLCache(memoryCapacity: 50_000_000, diskCapacity: 300_000_000)
         ErrorLog.installCrashCatcher()
+        // wishlist price alerts in the background (must be set up before the app finishes launching)
+        PriceAlerts.register()
     }
 
     var body: some Scene {
@@ -84,6 +86,8 @@ struct SlabRollerApp: App {
             // time played: counts only while the app is on screen
             .onChange(of: phase) { now in
                 if now == .active { PlayClock.shared.start() } else { PlayClock.shared.stop() }
+                // wishlist price alerts: let iPhone check prices now and then while the app is closed
+                if now == .background { PriceAlerts.schedule() }
             }
             .sheet(item: $events.announcement) { e in AnnouncementView(event: e) }
             .fullScreenCover(item: $online.pendingGift, onDismiss: {

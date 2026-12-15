@@ -10,8 +10,19 @@ targets:
     sources:
       - Sources
       - Resources
+      - Shared
+    dependencies:
+      - target: SlabWidget
+        embed: true
+    info:
+      path: Generated/Info.plist
+      properties:
+        # wishlist price alerts check prices in the background now and then
+        BGTaskSchedulerPermittedIdentifiers: [com.slabroller.app.prices]
+        UIBackgroundModes: [fetch]
     settings:
       base:
+        INFOPLIST_KEY_NSCameraUsageDescription: "Slab Roller uses the camera to show your slab on a real table (AR)."
         PRODUCT_BUNDLE_IDENTIFIER: com.slabroller.app
         PRODUCT_NAME: SlabRoller
         GENERATE_INFOPLIST_FILE: YES
@@ -43,4 +54,33 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.slabroller.uitests
         TEST_TARGET_NAME: SlabRoller
         SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: NO
+  SlabWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - Widget
+      - Shared
+      - path: Sources/OnlineConfig.swift
+      - path: Resources/Grails
+        includes: ["photo-*.jpg"]
+        buildPhase: resources
+      - path: Resources/daily.json
+        optional: true
+        buildPhase: resources
+    info:
+      path: Generated/Widget-Info.plist
+      properties:
+        CFBundleDisplayName: Slab Roller
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.slabroller.app.widget
+        GENERATE_INFOPLIST_FILE: YES
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        SKIP_INSTALL: YES
         CODE_SIGNING_ALLOWED: NO

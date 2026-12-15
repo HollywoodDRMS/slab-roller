@@ -837,6 +837,7 @@ struct PullViewer: View {
     @State private var sold = false
     @State private var opened = Date()
     @State private var showFacts = false
+    @State private var showAR = UserDefaults.standard.bool(forKey: "autoAR")
 
     private var cardWidth: CGFloat { min(UIScreen.main.bounds.width * 0.56, 260) }
     private var title: String {
@@ -866,6 +867,14 @@ struct PullViewer: View {
                                 .background(Circle().fill(Color.white.opacity(0.08)))
                         }
                         .accessibilityLabel("Fun facts")
+                        Button { showAR = true } label: {
+                            Image(systemName: "arkit")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(Color.white)
+                                .frame(width: 40, height: 40)
+                                .background(Circle().fill(Color.white.opacity(0.08)))
+                        }
+                        .accessibilityLabel("See it on your table")
                         ShareCardButton(info: ShareInfo(name: pull.name,
                                                         setLine: "\(String(pull.year)) \(pull.set)",
                                                         price: pull.price, grade: pull.grade, images: pull.largeImages))
@@ -909,6 +918,10 @@ struct PullViewer: View {
                     .padding(.top, 10)
                     .padding(.bottom, 8)
             }
+        }
+        .fullScreenCover(isPresented: $showAR) {
+            ARSlabView(name: pull.name, setLine: "\(String(pull.year)) \(pull.set)", price: pull.price,
+                       grade: pull.grade, images: pull.largeImages)
         }
         .sheet(isPresented: $showFacts) {
             CardFactsView(cardID: pull.cardID, name: pull.name + (pull.grade.map { " · \(gradeWord($0)) \($0)" } ?? ""),
