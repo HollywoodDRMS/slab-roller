@@ -27,3 +27,20 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         CODE_SIGNING_ALLOWED: NO
+    scheme:
+      testTargets:
+        - SlabRollerUITests
+  SlabRollerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: SlabRoller
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.slabroller.uitests
+        TEST_TARGET_NAME: SlabRoller
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: NO

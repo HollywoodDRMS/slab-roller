@@ -1,0 +1,105 @@
+import XCTest
+
+/// Opens every screen of the app on the test iPhone, scrolls each one down, takes screenshots, and checks:
+/// - every button fits inside the screen's width (nothing pokes off the side)
+/// - Apple's own layout audit: text that's cut off, and buttons too small to tap
+final class ScreenSweep: XCTestCase {
+    struct Screen {
+        let name: String
+        let args: [String]
+        var wait: UInt32 = 6
+        var pages = 4
+    }
+
+    static let screens: [Screen] = [
+        Screen(name: "packs", args: ["-startTab", "0"]),
+        Screen(name: "pack-wife", args: ["-startTab", "0", "-startPack", "0"], pages: 2),
+        Screen(name: "pack-grail", args: ["-startTab", "0", "-startPack", "14"], pages: 2),
+        Screen(name: "rip", args: ["-startTab", "0", "-startPack", "5", "-autoOpen", "1", "-ciBalance", "5000"], wait: 22, pages: 2),
+        Screen(name: "roll", args: ["-startTab", "0", "-autoRoll", "1"], wait: 10, pages: 2),
+        Screen(name: "friends", args: ["-startTab", "1", "-demoVersus", "1"]),
+        Screen(name: "friends-live", args: ["-startTab", "1", "-demoVersus", "1", "-autoLive", "1"], wait: 10),
+        Screen(name: "ladder", args: ["-startTab", "1", "-demoVersus", "1", "-autoLadder", "1"], wait: 10),
+        Screen(name: "friends-play", args: ["-startTab", "1", "-autoPlayTab", "1"]),
+        Screen(name: "gift", args: ["-startTab", "1", "-demoGift", "1"], wait: 10, pages: 1),
+        Screen(name: "collection", args: ["-startTab", "2", "-seedPack", "9"]),
+        Screen(name: "card-viewer", args: ["-startTab", "2", "-seedPack", "9", "-autoTilt", "1"], wait: 9, pages: 1),
+        Screen(name: "fun-facts", args: ["-startTab", "2", "-seedPack", "9", "-autoTilt", "1", "-autoFacts", "1"], wait: 12, pages: 2),
+        Screen(name: "forge", args: ["-startTab", "2", "-seedPack", "9", "-autoForge", "1"], wait: 10),
+        Screen(name: "binders", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBinder", "1"], wait: 12),
+        Screen(name: "binder-page", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBinder", "2"], wait: 16, pages: 2),
+        Screen(name: "pokedex", args: ["-startTab", "2", "-demoAlbum", "1", "-autoDex", "1"], wait: 12, pages: 2),
+        Screen(name: "more", args: ["-startTab", "3"]),
+        Screen(name: "search", args: ["-startTab", "3", "-autoSearch", "Pikachu"], wait: 10, pages: 2),
+        Screen(name: "higher-lower", args: ["-startTab", "3", "-autoHL", "1"], wait: 9, pages: 2),
+        Screen(name: "guess", args: ["-startTab", "3", "-autoGuess", "1"], wait: 9, pages: 2),
+        Screen(name: "icons", args: ["-startTab", "3", "-autoIcons", "1"], pages: 2),
+        Screen(name: "recap", args: ["-startTab", "3", "-demoAlbum", "1", "-autoRecap", "1"], wait: 9, pages: 1),
+        Screen(name: "time-played", args: ["-startTab", "3", "-autoTime", "1"], pages: 2),
+        Screen(name: "card-backs", args: ["-startTab", "3", "-autoBacks", "1"], pages: 2),
+        Screen(name: "admin", args: ["-startTab", "3", "-demoAdmin", "1"], wait: 8, pages: 6),
+        Screen(name: "tycoon", args: ["-startTab", "4"]),
+        Screen(name: "tycoon-shop", args: ["-startTab", "4", "-autoShop", "1"], wait: 9),
+        Screen(name: "mystery", args: ["-startTab", "4", "-autoMystery", "1"], wait: 9, pages: 2),
+        Screen(name: "tycoon-open", args: ["-startTab", "4", "-autoTycoon", "1", "-ciBalance", "5000"], wait: 16, pages: 2),
+        Screen(name: "tycoon-japan", args: ["-startTab", "4", "-autoTycoon", "3", "-ciBalance", "5000"], wait: 16, pages: 2),
+        Screen(name: "grading", args: ["-startTab", "4", "-autoGrade", "1"], wait: 12, pages: 2),
+    ]
+
+    func testEveryScreen() throws {
+        continueAfterFailure = true
+        var problems: [String] = []
+        let only = ProcessInfo.processInfo.environment["SWEEP_ONLY"].map { Set($0.split(separator: ",").map(String.init)) }
+        for screen in Self.screens where only == nil || only!.contains(screen.name) {
+            let app = XCUIApplication()
+            app.launchArguments = screen.args
+            app.launch()
+            sleep(screen.wait)
+            let width = app.windows.firstMatch.frame.width
+            let height = app.windows.firstMatch.frame.height
+            var lastLook = ""
+            for page in 0..<screen.pages {
+                // stop when scrolling didn't move anything
+                let look = app.staticTexts.allElementsBoundByIndex.prefix(12).map { "\($0.label)@\(Int($0.frame.minY))" }.joined(separator: "|")
+                if page > 0 && look == lastLook { break }
+                lastLook = look
+                let shot = XCTAttachment(screenshot: app.screenshot())
+                shot.name = "\(screen.name)-\(page)"
+                shot.lifetime = .keepAlways
+                add(shot)
+                for b in app.buttons.allElementsBoundByIndex.prefix(160) {
+                    let f = b.frame
+                    if f.isEmpty || f.maxY < 0 || f.minY > height { continue }
+                    if f.minX < -1 || f.maxX > width + 1 {
+                        problems.append("\(screen.name) p\(page): button '\(b.label)' goes off the side (x \(Int(f.minX)) to \(Int(f.maxX)), screen \(Int(width)))")
+                    }
+                }
+                if #available(iOS 17.0, *) {
+                    do {
+                        try app.performAccessibilityAudit(for: [.textClipped, .hitRegion]) { issue in
+                            let kind = issue.auditType == .textClipped ? "text cut off" : "too small to tap"
+                            let label = issue.element?.label ?? ""
+                            let frame = issue.element.map { "x \(Int($0.frame.minX))-\(Int($0.frame.maxX)) y \(Int($0.frame.minY))" } ?? ""
+                            problems.append("\(screen.name) p\(page): \(kind): '\(label)' \(frame)")
+                            return true
+                        }
+                    } catch {
+                        problems.append("\(screen.name) p\(page): audit didn't run (\(error.localizedDescription))")
+                    }
+                }
+                if page < screen.pages - 1 {
+                    app.swipeUp()
+                    sleep(1)
+                }
+            }
+            app.terminate()
+        }
+        print("SWEEP-REPORT-START")
+        for p in problems { print("SWEEP: \(p)") }
+        print("SWEEP-REPORT-END (\(problems.count) problems)")
+        let report = XCTAttachment(string: problems.joined(separator: "\n"))
+        report.name = "report"
+        report.lifetime = .keepAlways
+        add(report)
+    }
+}
