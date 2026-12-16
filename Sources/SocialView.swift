@@ -126,6 +126,7 @@ private struct JoinView: View {
 
 private struct MeCard: View {
     @EnvironmentObject var online: Online
+    @State private var renaming = false
 
     var body: some View {
         if let me = online.me {
@@ -135,7 +136,16 @@ private struct MeCard: View {
                     .frame(width: 48, height: 48)
                     .background(Circle().fill(Theme.green))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(me.username).font(.system(size: 18, weight: .bold))
+                    Button { renaming = true } label: {
+                        HStack(spacing: 5) {
+                            Text(me.username).font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
+                            Image(systemName: "pencil").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.soft)
+                        }
+                        .frame(minHeight: 30)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Change username")
                     Text("Collection \(money(me.collection_value)) · Tycoon \(money(me.tycoon_net_worth))")
                         .font(.system(size: 12)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.7)
                 }
@@ -148,6 +158,7 @@ private struct MeCard: View {
             }
             .padding(14)
             .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+            .sheet(isPresented: $renaming) { RenameView().environmentObject(online) }
         }
     }
 }

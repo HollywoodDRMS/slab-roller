@@ -12,6 +12,8 @@ struct SlabRollerApp: App {
     @StateObject private var cardShop = CardShop()
     @ObservedObject private var events = Events.shared
     @ObservedObject private var updates = Updates.shared
+    @ObservedObject private var cloud = CloudSave.shared
+    @State private var showRestore = false
     private let poller = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
     /// Lets the screenshot step open a chosen tab (e.g. launch with "-startTab 1")
     @State private var tab = UserDefaults.standard.integer(forKey: "startTab")
@@ -70,6 +72,9 @@ struct SlabRollerApp: App {
                     await online.loadMe()
                     if online.isAdmin && UserDefaults.standard.bool(forKey: "fakeFriendOn") { online.setFakeFriend(true) }
                     await online.loadFriends()
+                    // moved data waiting from an old phone? otherwise keep the cloud save fresh
+                    await cloud.checkWaiting(online: online)
+                    await cloud.upload(online: online)
                     await online.poll(store: store, tycoon: tycoon, data: tycoonData)
                 }
             }
@@ -84,7 +89,10 @@ struct SlabRollerApp: App {
             // friends' pulls, gifts and live battle invites, every 20 seconds while the app is open
             .onReceive(poller) { _ in
                 guard UserDefaults.standard.bool(forKey: "demoVersus") == false else { return }
-                Task { await online.poll(store: store, tycoon: tycoon, data: tycoonData) }
+                Task {
+                    await online.poll(store: store, tycoon: tycoon, data: tycoonData)
+                    await cloud.upload(online: online)   // only every few minutes, and only if something changed
+                }
             }
             // time played: counts only while the app is on screen
             .onChange(of: phase) { now in
@@ -96,10 +104,23 @@ struct SlabRollerApp: App {
                     PlayClock.shared.stop()
                 }
                 // wishlist price alerts: let iPhone check prices now and then while the app is closed
-                if now == .background { PriceAlerts.schedule() }
+                if now == .background {
+                    PriceAlerts.schedule()
+                    // leaving the app: save to the cloud right away (iPhone gives a few seconds for it)
+                    let task = UIApplication.shared.beginBackgroundTask(withName: "cloud-save")
+                    Task {
+                        await cloud.upload(online: online, now: true)
+                        UIApplication.shared.endBackgroundTask(task)
+                    }
+                }
             }
             .sheet(item: $events.announcement) { e in AnnouncementView(event: e) }
             .overlay(alignment: .top) { UpdateBanner() }
+            .onReceive(cloud.$waiting) { from in if from != nil { showRestore = true } }
+            .sheet(isPresented: $showRestore) {
+                RestoreWaitingView(from: cloud.waiting ?? "your old account")
+                    .environmentObject(online)
+            }
             .sheet(item: $updates.newBuild) { release in
                 NewBuildView(release: release)
                     .presentationDetents([.large])

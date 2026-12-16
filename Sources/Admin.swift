@@ -119,6 +119,7 @@ struct AdminPanel: View {
                 NavigationLink { AdminPlayersView() } label: { Label("All players", systemImage: "person.3.fill") }
                 NavigationLink { AdminActivityView() } label: { Label("All activity", systemImage: "list.bullet.rectangle.portrait") }
                 NavigationLink { AdminEventsView() } label: { Label("Events & announcements", systemImage: "megaphone.fill") }
+                NavigationLink { AdminTransferView() } label: { Label("Move a player's data", systemImage: "arrow.right.arrow.left.circle.fill") }
             }
 
             Section("Money") {
@@ -441,6 +442,8 @@ struct AdminPlayerDetail: View {
     @State private var picking = false
     @State private var status = ""
     @State private var confirmDelete = false
+    @State private var renaming = false
+    @State private var newName = ""
 
     var body: some View {
         List {
@@ -483,6 +486,8 @@ struct AdminPlayerDetail: View {
                         catch { status = error.localizedDescription }
                     }
                 }
+                Button("Rename…") { newName = player.username; renaming = true }
+                NavigationLink("Move their data to a new account…") { AdminTransferView(from: player.username) }
                 Button("Remove this player…", role: .destructive) { confirmDelete = true }
             }
             Section {
@@ -503,6 +508,18 @@ struct AdminPlayerDetail: View {
                     }
                 }
             }
+        }
+        .alert("Rename \(player.username)", isPresented: $renaming) {
+            TextField("New username", text: $newName)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Rename") {
+                Task {
+                    do { try await online.adminRename(player, to: newName); status = "Renamed to \(newName)"; onChange() }
+                    catch { status = error.localizedDescription }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
         }
         .confirmationDialog("Remove \(player.username)? Their friends, trades and battles go too. Their phone can sign up again.",
                             isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -715,8 +732,10 @@ struct BackupView: View {
     /// Saved settings and progress that belong in a backup (the online sign-in stays out on purpose)
     static let keys: [String] = ["slab-roller-v1", "feats-v1", "kept-milestone", "wishlist-v1", "wishlist-got", "shelf-v1",
                                  "guessBest", "guessGames", "hlBest", "soundOn", "hapticsOn", "shopSales", "shopLevel",
-                                 "battleWins", "ladderWins", "raceWins", "giftsSent", "error-log-v1"]
-    static let files: [String] = ["tycoon.json", "shop.json"]
+                                 "battleWins", "ladderWins", "raceWins", "giftsSent", "error-log-v1",
+                                 "play-clock-v1", "journal-v1", "price-alerts", "priceAlertsOn", "cardBack", "swipeToRip",
+                                 "tiltShine", "dexShowAll"]
+    static let files: [String] = ["tycoon.json", "shop.json", "album.json"]
     static var docs: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
 
     var body: some View {
@@ -748,16 +767,36 @@ struct BackupView: View {
         }
     }
 
-    private func make() {
+    /// Everything worth keeping, as one file (also what the cloud save uploads)
+    static func snapshot(stamped: Bool = true) -> Data? {
         var dict: [String: Any] = [:]
         var defaults: [String: Any] = [:]
-        for k in BackupView.keys { if let v = UserDefaults.standard.object(forKey: k) { defaults[k] = v } }
+        for k in keys { if let v = UserDefaults.standard.object(forKey: k) { defaults[k] = v } }
         dict["defaults"] = defaults
-        var files: [String: Data] = [:]
-        for f in BackupView.files { if let d = try? Data(contentsOf: BackupView.docs.appendingPathComponent(f)) { files[f] = d } }
-        dict["files"] = files
-        dict["made"] = Date()
-        guard let data = try? PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0) else {
+        var found: [String: Data] = [:]
+        for f in files { if let d = try? Data(contentsOf: docs.appendingPathComponent(f)) { found[f] = d } }
+        dict["files"] = found
+        if stamped { dict["made"] = Date() }
+        return try? PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0)
+    }
+
+    /// Puts a snapshot back on this phone. The app needs a restart afterwards.
+    @discardableResult
+    static func apply(_ data: Data) -> Bool {
+        guard let dict = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return false }
+        if let defaults = dict["defaults"] as? [String: Any] {
+            for (k, v) in defaults where keys.contains(k) { UserDefaults.standard.set(v, forKey: k) }
+        }
+        if let found = dict["files"] as? [String: Data] {
+            for (name, d) in found where files.contains(name) {
+                try? d.write(to: docs.appendingPathComponent(name), options: .atomic)
+            }
+        }
+        return true
+    }
+
+    private func make() {
+        guard let data = BackupView.snapshot() else {
             status = "Couldn't make the backup."
             return
         }
@@ -776,18 +815,9 @@ struct BackupView: View {
     private func restore(_ url: URL) {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url),
-              let dict = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
+        guard let data = try? Data(contentsOf: url), BackupView.apply(data) else {
             status = "That isn't a Slab Roller backup."
             return
-        }
-        if let defaults = dict["defaults"] as? [String: Any] {
-            for (k, v) in defaults where BackupView.keys.contains(k) { UserDefaults.standard.set(v, forKey: k) }
-        }
-        if let files = dict["files"] as? [String: Data] {
-            for (name, d) in files where BackupView.files.contains(name) {
-                try? d.write(to: BackupView.docs.appendingPathComponent(name), options: .atomic)
-            }
         }
         status = "Restored. Close and reopen the app to see it."
         restored = true

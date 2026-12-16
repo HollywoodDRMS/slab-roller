@@ -112,6 +112,11 @@ struct SettingsView: View {
                         Label("App icon", systemImage: "app.badge.fill")
                     }
                     NavigationLink {
+                        CloudSaveView()
+                    } label: {
+                        Label("Account & cloud save", systemImage: "icloud.fill")
+                    }
+                    NavigationLink {
                         UpdatesView()
                     } label: {
                         HStack {
