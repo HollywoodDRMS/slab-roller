@@ -1,0 +1,15 @@
+name: Check the online server
+
+# Run by hand: a read-only look that the server's tables and admin tools are set up
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 tools/check_server.py
