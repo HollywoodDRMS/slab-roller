@@ -322,6 +322,8 @@ struct PokedexView: View {
     @EnvironmentObject var pool: PoolStore
     @ObservedObject private var album = Album.shared
     @ObservedObject private var facts = Facts.shared
+    @ObservedObject private var dex = Dex.shared
+    @AppStorage("dexShowAll") private var showAll = false
     @State private var gen = 0
     @State private var caught: [Int: AlbumCard] = [:]
     @State private var picked: DexPick?
@@ -329,8 +331,10 @@ struct PokedexView: View {
     static let gens: [ClosedRange<Int>] = [1...151, 152...251, 252...386, 387...493, 494...649,
                                            650...721, 722...809, 810...905, 906...1025]
 
+    private func name(_ n: Int) -> String { dex.mon(n)?.name ?? facts.speciesName(n) }
+
     private var range: [Int] {
-        let top = facts.speciesCount
+        let top = dex.ready ? dex.mons.count : facts.speciesCount
         if gen == 0 { return Array(1...max(1, top)) }
         let r = PokedexView.gens[gen - 1]
         return Array(r.lowerBound...min(r.upperBound, top))
@@ -345,8 +349,15 @@ struct PokedexView: View {
                     Text("\(caught.count)")
                         .font(.system(size: 34, weight: .bold))
                         .monospacedDigit()
-                    Text("of \(facts.speciesCount) Pokémon found")
+                    Text("of \(dex.ready ? dex.mons.count : facts.speciesCount) Pokémon found")
                         .foregroundStyle(Theme.soft)
+                    Spacer()
+                    Toggle(isOn: $showAll) {
+                        Text("Show all").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.soft)
+                    }
+                    .toggleStyle(.switch)
+                    .tint(Color(hex: 0xff5a5a))
+                    .fixedSize()
                 }
                 ProgressView(value: Double(caught.count), total: Double(max(1, facts.speciesCount)))
                     .tint(Color(hex: 0xff5a5a))
@@ -360,12 +371,12 @@ struct PokedexView: View {
                         }
                     }
                 }
-                if !facts.ready {
+                if !facts.ready && !dex.ready {
                     ProgressView().frame(maxWidth: .infinity)
                 }
                 LazyVGrid(columns: columns, spacing: 8) {
                     ForEach(range, id: \.self) { n in
-                        DexCell(number: n, name: facts.speciesName(n), card: caught[n])
+                        DexCell(number: n, name: name(n), card: caught[n], mon: dex.mon(n), showAll: showAll)
                             .onTapGesture { picked = DexPick(number: n) }
                     }
                 }
@@ -375,12 +386,18 @@ struct PokedexView: View {
         .background(AppBackground())
         .navigationTitle("Pokédex")
         .sheet(item: $picked) { p in
-            SpeciesSheet(number: p.number, card: caught[p.number])
-                .presentationDetents([.medium, .large])
+            DexEntryView(caught: caught, number: p.number)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
         .task(id: "\(album.cards.count)-\(facts.ready)") {
             if UserDefaults.standard.bool(forKey: "demoAlbum") { await album.demoFill(data: data, pool: pool) }
             caught = album.caught(facts: facts)
+            let auto = UserDefaults.standard.integer(forKey: "autoDexEntry")
+            if auto > 0, picked == nil {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                picked = DexPick(number: auto)
+            }
         }
     }
 }
@@ -409,77 +426,57 @@ private struct DexCell: View {
     let number: Int
     let name: String
     let card: AlbumCard?
+    let mon: DexMon?
+    let showAll: Bool
+
+    private var tint: Color { PokeType.color(mon?.types.first ?? "") }
 
     var body: some View {
         VStack(spacing: 3) {
             ZStack {
-                RoundedRectangle(cornerRadius: 8).fill(card == nil ? Color.black.opacity(0.3) : Theme.panel)
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(card == nil ? Color.black.opacity(0.3) : Theme.panel)
                 if let card {
                     RemoteImage(urls: card.smallImages) { Color.clear }
                         .padding(4)
+                } else if showAll {
+                    RadialGradient(colors: [tint.opacity(0.35), .clear], center: .center, startRadius: 2, endRadius: 44)
+                    RemoteImage(urls: DexMon.smallSprite(number)) { Color.clear }
+                        .padding(6)
+                        .saturation(0.85)
                 } else {
-                    Image(systemName: "questionmark")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(Color.white.opacity(0.18))
+                    // a dark shape, like "Who's that Pokémon?"
+                    RemoteImage(urls: DexMon.smallSprite(number)) {
+                        Image(systemName: "questionmark")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundStyle(Color.white.opacity(0.18))
+                    }
+                    .colorMultiply(.black)
+                    .opacity(0.75)
+                    .padding(6)
                 }
             }
             .frame(height: 74)
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(card == nil ? Color.white.opacity(0.06) : Color(hex: 0xff5a5a).opacity(0.5), lineWidth: 1))
+            .overlay(alignment: .topTrailing) {
+                if card != nil {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color(hex: 0xff5a5a), .white)
+                        .padding(3)
+                }
+            }
             Text(String(format: "#%03d", number))
                 .font(.system(size: 10, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(card == nil ? Theme.soft.opacity(0.5) : Color(hex: 0xff8a8a))
-            Text(card == nil ? "???" : name)
+            Text(card == nil && !showAll ? "???" : name)
                 .font(.system(size: 10))
                 .lineLimit(1)
-                .foregroundStyle(card == nil ? Theme.soft.opacity(0.5) : Color.white)
+                .foregroundStyle(card == nil ? Theme.soft.opacity(showAll ? 0.9 : 0.5) : Color.white)
         }
+        .contentShape(Rectangle())
     }
 }
 
-private struct SpeciesSheet: View {
-    let number: Int
-    let card: AlbumCard?
-    @ObservedObject private var facts = Facts.shared
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                Text(String(format: "#%03d", number))
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Color(hex: 0xff8a8a))
-                    .padding(.top, 20)
-                Text(card == nil ? "Not found yet" : facts.speciesName(number))
-                    .font(.system(size: 26, weight: .bold))
-                if let card {
-                    RemoteImage(urls: card.largeImages)
-                        .aspectRatio(63.0 / 88.0, contentMode: .fit)
-                        .frame(width: 180)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .shadow(color: .black.opacity(0.5), radius: 10, y: 8)
-                    Text("First found on \(card.name) · \(card.set)")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.soft)
-                        .multilineTextAlignment(.center)
-                    let entry = facts.speciesEntry(number)
-                    if !entry.isEmpty {
-                        Text("\u{201C}\(entry)\u{201D}")
-                            .font(.system(size: 16))
-                            .italic()
-                            .multilineTextAlignment(.center)
-                            .padding(14)
-                            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
-                    }
-                } else {
-                    Text("Pull any card with this Pokémon on it to add it to your Pokédex.")
-                        .foregroundStyle(Theme.soft)
-                        .multilineTextAlignment(.center)
-                }
-            }
-            .padding(.horizontal, 20)
-        }
-        .background(AppBackground())
-        .preferredColorScheme(.dark)
-    }
-}

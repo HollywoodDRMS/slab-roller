@@ -11,6 +11,7 @@ struct SettingsView: View {
     @AppStorage("tiltShine") private var tiltShine = true
     @ObservedObject private var clock = PlayClock.shared
     @ObservedObject private var alerts = PriceAlerts.shared
+    @ObservedObject private var updates = Updates.shared
     @State private var autoRecap = UserDefaults.standard.integer(forKey: "autoRecap") > 0
     @State private var autoTime = UserDefaults.standard.bool(forKey: "autoTime")
     @State private var autoBacks = UserDefaults.standard.bool(forKey: "autoBacks")
@@ -22,6 +23,7 @@ struct SettingsView: View {
     @State private var autoHL = UserDefaults.standard.bool(forKey: "autoHL")
     @State private var autoSearch = UserDefaults.standard.string(forKey: "autoSearch") != nil
     @State private var autoIcons = UserDefaults.standard.bool(forKey: "autoIcons")
+    @State private var autoUpdates = UserDefaults.standard.bool(forKey: "autoUpdates")
     @State private var autoAdmin = UserDefaults.standard.bool(forKey: "demoAdmin")
 
     var body: some View {
@@ -109,6 +111,21 @@ struct SettingsView: View {
                     } label: {
                         Label("App icon", systemImage: "app.badge.fill")
                     }
+                    NavigationLink {
+                        UpdatesView()
+                    } label: {
+                        HStack {
+                            Label("Updates", systemImage: "arrow.down.circle.fill")
+                            Spacer()
+                            if updates.latestBuild > Updates.installedBuild, Updates.installedBuild > 0 {
+                                Text("New build")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(.black)
+                                    .padding(.horizontal, 8).padding(.vertical, 3)
+                                    .background(Capsule().fill(Theme.value))
+                            }
+                        }
+                    }
                     .tint(Theme.green)
                 }
 
@@ -181,6 +198,7 @@ struct SettingsView: View {
             .navigationDestination(isPresented: $autoHL) { HigherLowerView() }
             .navigationDestination(isPresented: $autoSearch) { CardSearchView() }
             .navigationDestination(isPresented: $autoIcons) { IconPicker() }
+            .navigationDestination(isPresented: $autoUpdates) { UpdatesView() }
             .navigationDestination(isPresented: $autoAdmin) { AdminPanel() }
             .navigationDestination(isPresented: $autoRecap) { RecapView() }
             .navigationDestination(isPresented: $autoTime) { TimePlayedView() }

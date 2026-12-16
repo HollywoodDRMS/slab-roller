@@ -438,16 +438,21 @@ final class TycoonData: ObservableObject {
         updated = index.updated
     }
 
-    func refresh() async {
-        guard let url = URL(string: base + "index.json") else { return }
+    @discardableResult
+    func refresh() async -> Bool {
+        guard let url = URL(string: base + "index.json") else { return false }
+        var request = URLRequest(url: url)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { failed = sets.isEmpty; return }
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { failed = sets.isEmpty; return false }
             read(data)
             try? data.write(to: folder.appendingPathComponent("index.json"))
             failed = false
+            return true
         } catch {
             failed = sets.isEmpty
+            return false
         }
     }
 

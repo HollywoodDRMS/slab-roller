@@ -236,7 +236,7 @@ struct PacksView: View {
             }
         }
         .sheet(item: $oddsFor) { t in OddsSheet(tier: t).presentationDetents([.large]) }
-        .task { await wife.refresh() }
+        .task { _ = await wife.refresh() }
         .fullScreenCover(item: $opening) { request in OpeningView(tier: request.tier, count: request.count).holdsPopups() }
         .onAppear {
             // Used only by the screenshot step: "-autoOpen 1" opens a pack on launch

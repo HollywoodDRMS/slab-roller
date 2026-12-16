@@ -33,6 +33,12 @@ jobs:
           python3 tools/make_facts.py out || curl -sfL -o out/facts.json "https://raw.githubusercontent.com/${{ github.repository }}/pool/facts.json" || true
           ls -la out/facts.json || true
 
+      - name: Pokédex (entries, stats, evolutions from PokeAPI)
+        continue-on-error: true
+        run: |
+          python3 tools/make_dex.py out || curl -sfL -o out/dex.json "https://raw.githubusercontent.com/${{ github.repository }}/pool/dex.json" || true
+          ls -la out/dex.json || true
+
       - name: Card of the day list
         continue-on-error: true
         run: python3 tools/make_daily.py out
@@ -66,6 +72,7 @@ jobs:
             out/pool.json
             out/facts.json
             out/daily.json
+            out/dex.json
 
       - name: Publish the pool for the app
         if: github.ref == 'refs/heads/main'
@@ -84,6 +91,27 @@ jobs:
           if [ -f wife.json ]; then git add wife.json; fi
           if [ -f facts.json ]; then git add facts.json; fi
           if [ -f daily.json ]; then git add daily.json; fi
+          if [ -f dex.json ]; then git add dex.json; fi
+          # the list the app reads on startup: a fingerprint per file, so it only downloads what changed
+          python3 - <<'MANIFEST'
+          import hashlib, json, os, datetime
+          files = {}
+          for name in ["pool.json", "facts.json", "dex.json", "wife.json", "daily.json", "sets/index.json"]:
+              if not os.path.exists(name):
+                  continue
+              try:
+                  data = json.load(open(name, encoding="utf-8"))
+                  if isinstance(data, dict):
+                      data.pop("updated", None)   # a new date alone isn't a change
+                  raw = json.dumps(data, sort_keys=True, ensure_ascii=False).encode("utf-8")
+              except Exception:
+                  raw = open(name, "rb").read()
+              files[name] = hashlib.sha1(raw).hexdigest()[:16]
+          json.dump({"updated": datetime.datetime.utcnow().isoformat(timespec="minutes") + "Z", "files": files},
+                    open("manifest.json", "w"), indent=1)
+          print(open("manifest.json").read())
+          MANIFEST
+          git add manifest.json
           if [ -d sets ]; then git add sets; fi
           if [ -d history ]; then git add history; fi
           git commit -qm "Card prices $(date +%F)"
@@ -125,6 +153,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build 2>&1 | grep -E "error:|warning: unre|BUILD" | head -n 80
           test -d build/Build/Products/Release-iphoneos/SlabRoller.app
 
@@ -146,7 +175,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest SlabRoller.ipa --target main --title "Slab Roller (latest build)" --notes "Download SlabRoller.ipa and install it with Sideloadly."
+          # the app reads the build number from the title to tell you when a newer one is out
+          git log -1 --pretty=%s > notes.txt
+          printf "\n\nDownload SlabRoller.ipa and install it with Sideloadly (install over the top to keep your collection)." >> notes.txt
+          gh release create latest SlabRoller.ipa --target main --title "Slab Roller build ${{ github.run_number }}" --notes-file notes.txt
 
       - name: Check every screen on a virtual iPhone 17 Pro (same screen size as the 18 Pro)
         continue-on-error: true
@@ -156,6 +188,7 @@ jobs:
           xcodebuild test -project SlabRoller.xcodeproj -scheme SlabRoller \
             -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest' \
             -derivedDataPath build-sim -resultBundlePath ui.xcresult \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "SWEEP|error:|Test Case|\*\* TEST" | head -n 400 || true
           grep -E "^SWEEP" test.log > shots/sweep-report.txt || true
           xcrun xcresulttool export attachments --path ui.xcresult --output-path ui-files || true

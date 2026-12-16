@@ -48,25 +48,28 @@ final class Facts: ObservableObject {
                     self.ready = true
                 }
             }
-            await self.refresh()
+            // new copies are downloaded by Updates when the app opens
         }
     }
 
     /// Gets today's copy from GitHub (if it's newer than ours)
-    func refresh() async {
-        guard let remote else { return }
+    @discardableResult
+    func refresh() async -> Bool {
+        guard let remote else { return false }
         var request = URLRequest(url: remote)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 30
         guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return false }
         let parsed: FactsFile? = await Task.detached(priority: .utility) {
             try? JSONDecoder().decode(FactsFile.self, from: data)
         }.value
-        guard let parsed, parsed.updated >= (file?.updated ?? "") else { return }
+        guard let parsed else { return false }
+        guard parsed.updated >= (file?.updated ?? "") else { return true }
         file = parsed
         ready = true
         try? data.write(to: cacheFile)
+        return true
     }
 
     /// "tcg-12345" and 12345 are the same card

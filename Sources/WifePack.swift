@@ -22,13 +22,18 @@ final class WifeCards: ObservableObject {
         if let data = try? Data(contentsOf: file) { cards = WifeCards.parse(data) }
     }
 
-    func refresh() async {
-        guard let url, let result = try? await URLSession.shared.data(from: url),
-              (result.1 as? HTTPURLResponse)?.statusCode == 200 else { return }
+    @discardableResult
+    func refresh() async -> Bool {
+        guard let url else { return false }
+        var request = URLRequest(url: url)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let result = try? await URLSession.shared.data(for: request),
+              (result.1 as? HTTPURLResponse)?.statusCode == 200 else { return false }
         let list = WifeCards.parse(result.0)
-        guard !list.isEmpty else { return }
+        guard !list.isEmpty else { return false }
         cards = list
         try? result.0.write(to: file, options: .atomic)
+        return true
     }
 
     static func parse(_ data: Data) -> [PoolCard] {

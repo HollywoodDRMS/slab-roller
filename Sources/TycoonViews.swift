@@ -93,7 +93,7 @@ struct TycoonView: View {
                 }
                 .padding(16)
             }
-            .refreshable { await data.refresh() }
+            .refreshable { _ = await data.refresh() }
             .background(AppBackground())
             .navigationTitle("Tycoon")
             .toolbar {

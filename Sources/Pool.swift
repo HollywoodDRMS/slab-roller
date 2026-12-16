@@ -81,17 +81,19 @@ final class PoolStore: ObservableObject {
         }
     }
 
-    func refresh() async {
-        guard let remote else { return }
+    @discardableResult
+    func refresh() async -> Bool {
+        guard let remote else { return false }
         var request = URLRequest(url: remote)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 30
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200 else {
             ErrorLog.add("Prices", "Couldn't download today's card prices")
-            return
+            return false
         }
-        if load(data) {
+        guard load(data) else { return false }
+        do {
             try? data.write(to: cacheFile)
             // wishlist price alerts: compare today's prices with last time
             var prices: [String: Double] = [:]
@@ -99,6 +101,7 @@ final class PoolStore: ObservableObject {
             for c in cards where wanted.contains(c.id) { prices[c.id] = c.price }
             PriceAlerts.shared.check(prices)
         }
+        return true
     }
 
     /// Reads pool.json. Returns false if it's broken or too small to use.

@@ -11,6 +11,7 @@ struct SlabRollerApp: App {
     @StateObject private var center = AchievementCenter()
     @StateObject private var cardShop = CardShop()
     @ObservedObject private var events = Events.shared
+    @ObservedObject private var updates = Updates.shared
     private let poller = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
     /// Lets the screenshot step open a chosen tab (e.g. launch with "-startTab 1")
     @State private var tab = UserDefaults.standard.integer(forKey: "startTab")
@@ -56,10 +57,12 @@ struct SlabRollerApp: App {
             .task {
                 // binders and the Pokédex: note every card already in the collection
                 _ = Facts.shared
+                _ = Dex.shared
                 Album.shared.add(pulls: store.pulls)
                 Album.shared.add(owned: tycoon.cards)
                 PlayClock.shared.start()
-                await pool.refresh()
+                // download whatever changed on GitHub since last time (prices, sets, Pokédex...)
+                Task { await updates.check(pool: pool, data: tycoonData, force: true) }
                 // sign back in quietly, so friends' pulls and gifts can show up anywhere in the app
                 Events.shared.tycoon = tycoon
                 if UserDefaults.standard.bool(forKey: "demoAdmin") { await online.demo(pool: pool) }
@@ -85,11 +88,22 @@ struct SlabRollerApp: App {
             }
             // time played: counts only while the app is on screen
             .onChange(of: phase) { now in
-                if now == .active { PlayClock.shared.start() } else { PlayClock.shared.stop() }
+                if now == .active {
+                    PlayClock.shared.start()
+                    // back in the app after a while: look for new data again
+                    Task { await updates.check(pool: pool, data: tycoonData) }
+                } else {
+                    PlayClock.shared.stop()
+                }
                 // wishlist price alerts: let iPhone check prices now and then while the app is closed
                 if now == .background { PriceAlerts.schedule() }
             }
             .sheet(item: $events.announcement) { e in AnnouncementView(event: e) }
+            .overlay(alignment: .top) { UpdateBanner() }
+            .sheet(item: $updates.newBuild) { release in
+                NewBuildView(release: release)
+                    .presentationDetents([.large])
+            }
             .fullScreenCover(item: $online.pendingGift, onDismiss: {
                 Task { await online.loadGifts() }
             }) { gift in GiftOpenView(gift: gift).environmentObject(online).environmentObject(store).environmentObject(tycoon) }
