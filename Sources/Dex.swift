@@ -105,7 +105,8 @@ final class Dex: ObservableObject {
     func family(of mon: DexMon) -> [[DexMon]] {
         let members = mons.filter { $0.chain == mon.chain }
         guard members.count > 1 else { return [[mon]] }
-        var stages: [[DexMon]] = [members.filter { $0.from == 0 || !members.contains(where: { m in m.n == $0.from }) }]
+        let numbers = Set(members.map(\.n))
+        var stages: [[DexMon]] = [members.filter { $0.from == 0 || !numbers.contains($0.from) }]
         var seen = Set(stages[0].map(\.n))
         while let last = stages.last, stages.count < 5 {
             let next = members.filter { last.map(\.n).contains($0.from) && !seen.contains($0.n) }
