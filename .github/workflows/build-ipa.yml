@@ -187,6 +187,24 @@ jobs:
           fi
           ls -la shots shots/ui | head -n 120
 
+      - name: Shrink the screenshots
+        continue-on-error: true
+        run: |
+          # half size JPEGs are plenty to look at and keep the upload small
+          for f in shots/ui/*.png; do
+            [ -f "$f" ] || continue
+            sips -s format jpeg -s formatOptions 72 --resampleWidth 603 "$f" --out "${f%.png}.jpg" >/dev/null && rm "$f"
+          done
+          du -sh shots shots/ui || true
+
+      - name: Keep the screenshots as a download
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-check
+          path: shots
+          retention-days: 7
+
       - name: Save screenshots to the screenshots branch
         continue-on-error: true
         if: github.ref == 'refs/heads/main'
@@ -211,7 +229,7 @@ jobs:
           git rm -rf --quiet . || true
           cp -R /tmp/shots/. .
           # pictures first, then one video per push (one big push times out)
-          git add -- $(ls *.png *.txt 2>/dev/null) ui
+          git add -- $(ls *.png *.jpg *.txt 2>/dev/null) ui
           git commit -m "Screenshots from build ${{ github.run_number }}"
           git push -f origin screenshots
           for v in $(ls *.mp4 2>/dev/null); do

@@ -62,18 +62,28 @@ final class ScreenSweep: XCTestCase {
             var lastLook = ""
             for page in 0..<screen.pages {
                 // stop when scrolling didn't move anything
-                let look = app.staticTexts.allElementsBoundByIndex.prefix(12).map { "\($0.label)@\(Int($0.frame.minY))" }.joined(separator: "|")
+                // read the whole screen once (asking for each button one by one is slow and can miss ones that just disappeared)
+                var buttons: [(String, CGRect)] = []
+                var texts: [String] = []
+                if let root = try? app.snapshot() {
+                    var stack: [XCUIElementSnapshot] = [root]
+                    while let e = stack.popLast() {
+                        if e.elementType == .button { buttons.append((e.label, e.frame)) }
+                        if e.elementType == .staticText && texts.count < 12 { texts.append("\(e.label)@\(Int(e.frame.minY))") }
+                        stack.append(contentsOf: e.children.reversed())
+                    }
+                }
+                let look = texts.joined(separator: "|")
                 if page > 0 && look == lastLook { break }
                 lastLook = look
                 let shot = XCTAttachment(screenshot: app.screenshot())
                 shot.name = "\(screen.name)-\(page)"
                 shot.lifetime = .keepAlways
                 add(shot)
-                for b in app.buttons.allElementsBoundByIndex.prefix(160) {
-                    let f = b.frame
+                for (label, f) in buttons {
                     if f.isEmpty || f.maxY < 0 || f.minY > height { continue }
                     if f.minX < -1 || f.maxX > width + 1 {
-                        problems.append("\(screen.name) p\(page): button '\(b.label)' goes off the side (x \(Int(f.minX)) to \(Int(f.maxX)), screen \(Int(width)))")
+                        problems.append("\(screen.name) p\(page): button '\(label)' goes off the side (x \(Int(f.minX)) to \(Int(f.maxX)), screen \(Int(width)))")
                     }
                 }
                 if #available(iOS 17.0, *) {
