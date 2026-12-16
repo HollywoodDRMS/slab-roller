@@ -188,6 +188,7 @@ jobs:
           xcodebuild test -project SlabRoller.xcodeproj -scheme SlabRoller \
             -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest' \
             -derivedDataPath build-sim -resultBundlePath ui.xcresult \
+            -collect-test-diagnostics never \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "SWEEP|error:|Test Case|\*\* TEST" | head -n 400 || true
           grep -E "^SWEEP" test.log > shots/sweep-report.txt || true
@@ -202,6 +203,8 @@ jobs:
           for test in manifest:
               for a in test.get("attachments", []):
                   name = a.get("suggestedHumanReadableName") or a["exportedFileName"]
+                  if not name.lower().endswith((".png", ".jpg", ".jpeg", ".txt")):
+                      continue   # skip big screen recordings
                   name = re.sub(r"_\d+_[0-9A-Fa-f-]{36}", "", name)
                   shutil.copy(os.path.join(src, a["exportedFileName"]), os.path.join("shots/ui", name))
           print(len(os.listdir("shots/ui")), "files")

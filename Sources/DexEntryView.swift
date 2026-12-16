@@ -186,11 +186,11 @@ struct DexEntryView: View {
                 Text("No Pokédex entries yet.").foregroundStyle(Theme.soft)
             }
             // newest games first
-            ForEach(Array(mon.entries.reversed().enumerated()), id: \.offset) { i, entry in
+            ForEach(Array(mon.entries.reversed().enumerated()), id: \.offset) { _, entry in
                 VStack(alignment: .leading, spacing: 8) {
                     FlowChips(games: entry.games.map { dex.gameName($0) })
                     Text(entry.text)
-                        .font(.system(size: false ? 17 : 15, weight: false ? .medium : .regular))
+                        .font(.system(size: 15))
                         .lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -198,11 +198,11 @@ struct DexEntryView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: 14)
-                        .fill(false ? Color(hex: 0x1d2b26) : Theme.panel)
+                        .fill(Theme.panel)
                 )
                 .overlay(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 2)
-                        .fill(false ? Color(hex: 0xff5a5a) : Color.white.opacity(0.12))
+                        .fill(Color.white.opacity(0.12))
                         .frame(width: 3)
                         .padding(.vertical, 12)
                 }
