@@ -202,7 +202,7 @@ struct PackMaker {
             let n: Double = Double(packsIn("box", set: set.info))
             return japanesePack(ar: Self.chance(3 / 30), rr: Self.chance(4 / 30), srPlus: Self.chance(1 / max(n, 1)))
         }
-        return set.info.isOnePiece ? onePiecePack(sr: Self.chance(7.0 / 24), leader: Self.chance(4.0 / 24)) : pokemonPack()
+        return set.info.isOnePiece ? onePiecePack(sr: Self.chance(1.0 / 4), leader: Self.chance(1.0 / 3)) : pokemonPack()
     }
 
     /// Premium Boosters (PRB) are built differently from the main sets
@@ -273,8 +273,9 @@ struct PackMaker {
         }
         guard set.info.isOnePiece, !premium, count >= 24 else { return (0..<count).map { _ in pack() } }
         let order = Array(0..<count).shuffled()
-        let srPacks = Set(order.prefix(7 * count / 24))
-        let leaderPacks = Set(Array(0..<count).shuffled().prefix(4 * count / 24))
+        // a box spreads its Super Rares (1 in 4 packs) and Leaders (1 in 3 packs) evenly: 6 SRs and 8 Leaders per 24 packs
+        let srPacks = Set(order.prefix(count / 4))
+        let leaderPacks = Set(Array(0..<count).shuffled().prefix(count / 3))
         return (0..<count).map { onePiecePack(sr: srPacks.contains($0), leader: leaderPacks.contains($0)) }
     }
 
@@ -322,34 +323,46 @@ struct PackMaker {
     }
 
     /// A main-set (OP) or Extra Booster (EB) pack: 12 cards.
-    /// 7 commons, 3 uncommons, then 2 "rare or better" cards. Rates follow community box and case openings
-    /// of English sets (Bandai doesn't publish odds): per 24-pack box about 7 SR, 4 Leaders, 34 Rares,
-    /// 1.3 alt arts, 0.6 SEC; a Leader alt art 1 in 3 boxes, an SP 1 in 6 boxes, a Treasure Rare 1 in 13
-    /// boxes and a Manga Rare 1 in 40 boxes.
+    /// Rates (given by the player, from real English pack openings):
+    /// Leader 1 in 3 packs, Super Rare 1 in 4, alt art 1 in 12, alt-art Leader 1.39% (1 in 72),
+    /// Secret Rare 2.08% (1 in 48), SP or Treasure 0.69% (1 in 144), Manga Rare 1 in 864.
     private func onePiecePack(sr: Bool, leader: Bool) -> [TycoonCard] {
+        let m = Luck.multiplier
         var cards: [TycoonCard] = []
-        for _ in 0..<7 { if let c = any([.common, .uncommon]) { cards.append(c) } }
+        for _ in 0..<6 { if let c = any([.common, .uncommon]) { cards.append(c) } }
         for _ in 0..<3 { if let c = any([.uncommon, .common]) { cards.append(c) } }
-        // rare slot: a Rare, sometimes a Super Rare, rarely a Secret Rare
-        if lucky(.secret, oneIn: 40) {
-            if let c = any([.secret]) { cards.append(c) }
+
+        // leader slot: a regular Leader in 1 pack in 3, otherwise a common
+        if leader, has(.leader), let c = any([.leader]) {
+            cards.append(c)
+        } else if let c = any([.common, .uncommon]) {
+            cards.append(c)
+        }
+
+        // rare slot: a Rare, a Super Rare in 1 pack in 4, a Secret Rare in 1 in 48
+        if has(.secret), Double.random(in: 0..<1) < m / 48, let c = any([.secret]) {
+            cards.append(c)
         } else if sr, has(.double), let c = any([.double]) {
             cards.append(c)
         } else if let c = any([.rare, .uncommon]) {
             cards.append(c)
         }
-        // hit slot: usually a Rare or a Leader; this is where the chase cards live
-        if lucky(.hyper, oneIn: 960) {
-            if let c = any([.hyper]) { cards.append(c) }
-        } else if lucky(.treasure, oneIn: 312) {
-            if let c = any([.treasure]) { cards.append(c) }
-        } else if lucky(.sp, oneIn: 144) {
-            if let c = any([.sp]) { cards.append(c) }
-        } else if lucky(.leaderAlt, oneIn: 72) {
-            if let c = any([.leaderAlt]) { cards.append(c) }
-        } else if lucky(.parallel, oneIn: 18) {
-            if let c = any([.parallel]) { cards.append(c) }
-        } else if leader, has(.leader), let c = any([.leader]) {
+
+        // hit slot: one roll, so each chase card keeps exactly its own chance
+        let roll = Double.random(in: 0..<1)
+        let manga = m / 864
+        let spOrTreasure = manga + m / 144
+        let altLeader = spOrTreasure + m / 72
+        let altArt = altLeader + m / 12
+        if roll < manga, has(.hyper), let c = any([.hyper]) {
+            cards.append(c)
+        } else if roll >= manga, roll < spOrTreasure, has(.sp) || has(.treasure) {
+            // SP and Treasure share one chance; when a set has both, it's a coin flip which one
+            let pick: RarityClass = has(.sp) && has(.treasure) ? (Bool.random() ? .sp : .treasure) : (has(.sp) ? .sp : .treasure)
+            if let c = any([pick]) { cards.append(c) }
+        } else if roll >= spOrTreasure, roll < altLeader, has(.leaderAlt), let c = any([.leaderAlt]) {
+            cards.append(c)
+        } else if roll >= altLeader, roll < altArt, has(.parallel), let c = any([.parallel]) {
             cards.append(c)
         } else if let c = any([.rare, .uncommon]) {
             cards.append(c)
