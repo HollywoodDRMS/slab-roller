@@ -33,7 +33,7 @@ final class ScreenSweep: XCTestCase {
         Screen(name: "pokedex", args: ["-startTab", "2", "-demoAlbum", "1", "-autoDex", "1"], wait: 12, pages: 2),
         Screen(name: "dex-entry", args: ["-startTab", "2", "-demoAlbum", "1", "-autoDex", "1", "-dexShowAll", "1", "-autoDexEntry", "25"], wait: 16, pages: 5),
         Screen(name: "dex-eevee", args: ["-startTab", "2", "-demoAlbum", "1", "-autoDex", "1", "-dexShowAll", "1", "-autoDexEntry", "133"], wait: 16, pages: 4),
-        Screen(name: "dex-locked", args: ["-startTab", "2", "-demoAlbum", "1", "-autoDex", "1", "-autoDexEntry", "1007"], wait: 16, pages: 2),
+        Screen(name: "dex-locked", args: ["-startTab", "2", "-demoAlbum", "1", "-autoDex", "1", "-autoDexEntry", "1025"], wait: 16, pages: 2),
         Screen(name: "more", args: ["-startTab", "3"]),
         Screen(name: "updates", args: ["-startTab", "3", "-autoUpdates", "1"], wait: 12, pages: 1),
         Screen(name: "search", args: ["-startTab", "3", "-autoSearch", "Pikachu"], wait: 10, pages: 2),

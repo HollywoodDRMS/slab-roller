@@ -452,7 +452,8 @@ private struct DexCell: View {
                             .foregroundStyle(Color.white.opacity(0.18))
                     }
                     .colorMultiply(.black)
-                    .opacity(0.75)
+                    .colorInvert()
+                    .opacity(0.2)
                     .padding(6)
                 }
             }

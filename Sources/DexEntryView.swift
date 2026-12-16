@@ -45,9 +45,10 @@ struct DexEntryView: View {
             VStack(spacing: 16) {
                 facts(mon)
                 if unlocked {
-                    entries(mon)
+                    latestEntry(mon)
                     stats(mon, tint: tint)
                     evolutions(mon)
+                    entries(mon)
                 } else {
                     locked(mon)
                 }
@@ -96,8 +97,8 @@ struct DexEntryView: View {
                     } else {
                         RemoteImage(urls: DexMon.artwork(mon.n)) { Color.clear }
                             .colorMultiply(.black)
-                            .opacity(0.85)
-                            .shadow(color: Color.white.opacity(0.15), radius: 1)
+                            .colorInvert()
+                            .opacity(0.22)
                     }
                 }
                 .frame(width: 200, height: 200)
@@ -148,9 +149,39 @@ struct DexEntryView: View {
 
     // MARK: Pokédex entries
 
+    /// The newest game's entry, big, near the top
+    @ViewBuilder
+    private func latestEntry(_ mon: DexMon) -> some View {
+        if let entry = mon.entries.max(by: { ($0.games.max() ?? 0) < ($1.games.max() ?? 0) }) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 7) {
+                    Image(systemName: "quote.opening").font(.system(size: 13, weight: .bold)).foregroundStyle(Color(hex: 0xff8a8a))
+                    Text("Pokédex entry").font(.system(size: 17, weight: .bold))
+                    Spacer()
+                    Text(dex.gameName(entry.games.max() ?? 0))
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Capsule().fill(GameColor.of(dex.gameName(entry.games.max() ?? 0)).opacity(0.85)))
+                }
+                Text(entry.text)
+                    .font(.system(size: 18, weight: .medium))
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(LinearGradient(colors: [Color(hex: 0x2a1c1f), Color(hex: 0x1b2621)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            )
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(hex: 0xff5a5a).opacity(0.45), lineWidth: 1))
+        }
+    }
+
     private func entries(_ mon: DexMon) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(icon: "book.closed.fill", title: "Pokédex entries", detail: "\(mon.entries.count) from \(Set(mon.entries.flatMap(\.games)).count) games")
+            SectionTitle(icon: "book.closed.fill", title: "Every game's entry", detail: "\(mon.entries.count) from \(Set(mon.entries.flatMap(\.games)).count) games")
             if mon.entries.isEmpty {
                 Text("No Pokédex entries yet.").foregroundStyle(Theme.soft)
             }
@@ -159,7 +190,7 @@ struct DexEntryView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     FlowChips(games: entry.games.map { dex.gameName($0) })
                     Text(entry.text)
-                        .font(.system(size: i == 0 ? 17 : 15, weight: i == 0 ? .medium : .regular))
+                        .font(.system(size: false ? 17 : 15, weight: false ? .medium : .regular))
                         .lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -167,11 +198,11 @@ struct DexEntryView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: 14)
-                        .fill(i == 0 ? Color(hex: 0x1d2b26) : Theme.panel)
+                        .fill(false ? Color(hex: 0x1d2b26) : Theme.panel)
                 )
                 .overlay(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 2)
-                        .fill(i == 0 ? Color(hex: 0xff5a5a) : Color.white.opacity(0.12))
+                        .fill(false ? Color(hex: 0xff5a5a) : Color.white.opacity(0.12))
                         .frame(width: 3)
                         .padding(.vertical, 12)
                 }
@@ -445,7 +476,8 @@ private struct EvoBubble: View {
                 } else {
                     RemoteImage(urls: DexMon.smallSprite(mon.n)) { Color.clear }
                         .colorMultiply(.black)
-                        .opacity(0.8)
+                        .colorInvert()
+                        .opacity(0.25)
                         .padding(6)
                 }
             }
