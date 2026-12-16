@@ -58,7 +58,8 @@ final class ScreenSweep: XCTestCase {
         let only = ProcessInfo.processInfo.environment["SWEEP_ONLY"].map { Set($0.split(separator: ",").map(String.init)) }
         for screen in Self.screens where only == nil || only!.contains(screen.name) {
             let app = XCUIApplication()
-            app.launchArguments = screen.args
+            // skip the startup download (its bar comes and goes and confuses the checks), except on the Updates screen
+            app.launchArguments = screen.args + (screen.name == "updates" ? [] : ["-noUpdateCheck", "1"])
             app.launch()
             sleep(screen.wait)
             let width = app.windows.firstMatch.frame.width
@@ -94,8 +95,10 @@ final class ScreenSweep: XCTestCase {
                     do {
                         try app.performAccessibilityAudit(for: [.textClipped, .hitRegion]) { issue in
                             let kind = issue.auditType == .textClipped ? "text cut off" : "too small to tap"
-                            let label = issue.element?.label ?? ""
-                            let frame = issue.element.map { "x \(Int($0.frame.minX))-\(Int($0.frame.maxX)) y \(Int($0.frame.minY))" } ?? ""
+                            // read the element through a snapshot: if it just disappeared, this fails quietly
+                            let snap = try? issue.element?.snapshot()
+                            let label = snap?.label ?? issue.compactDescription
+                            let frame = snap.map { "x \(Int($0.frame.minX))-\(Int($0.frame.maxX)) y \(Int($0.frame.minY))" } ?? ""
                             problems.append("\(screen.name) p\(page): \(kind): '\(label)' \(frame)")
                             return true
                         }

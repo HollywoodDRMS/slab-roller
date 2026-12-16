@@ -77,6 +77,8 @@ final class Updates: ObservableObject {
     /// Checks for new data and downloads what changed. `force` checks even if it just did.
     func check(pool: PoolStore, data: TycoonData, force: Bool = false) async {
         guard !running else { return }
+        // the screen checker turns this off so the bar doesn't come and go while it looks at screens
+        if UserDefaults.standard.bool(forKey: "noUpdateCheck") { return }
         if !force, let lastCheck, Date().timeIntervalSince(lastCheck) < 20 * 60 { return }
         running = true
         defer { running = false }
