@@ -90,6 +90,8 @@ enum RarityClass: Int, Comparable {
     case leader, secret, parallel, skip
     // One Piece only
     case leaderAlt, sp, treasure, foil
+    // 30th Celebration only
+    case pikachu, classic, futuristic, rgb
 
     static func < (a: RarityClass, b: RarityClass) -> Bool { a.rawValue < b.rawValue }
 
@@ -150,6 +152,11 @@ enum RarityClass: Int, Comparable {
             }
         }
         if r.contains("promo") || r.contains("code card") { return .skip }
+        // 30th Celebration's own rarities
+        if r.contains("rgb") { return .rgb }
+        if r.contains("futuristic") { return .futuristic }
+        if r.contains("pikachu rare") { return .pikachu }
+        if r.contains("classic collection") { return .classic }
         if r.contains("hyper") { return .hyper }
         if r.contains("special illustration") || r.contains("rainbow") || r.contains("secret") || r.contains("shiny ultra")
             || r.contains("super rare") { return .special }
@@ -190,6 +197,7 @@ struct PackMaker {
     /// Cards in one pack: 10 for Pokémon, 12 for One Piece (rarest last)
     func pack() -> [TycoonCard] {
         if premium { return premiumPack() }
+        if isThirtieth { return thirtiethPack() }
         if set.info.isJapanese {
             let n: Double = Double(packsIn("box", set: set.info))
             return japanesePack(ar: Self.chance(3 / 30), rr: Self.chance(4 / 30), srPlus: Self.chance(1 / max(n, 1)))
@@ -204,6 +212,52 @@ struct PackMaker {
     }
 
     static func chance(_ p: Double) -> Bool { Double.random(in: 0..<1) < p }
+
+    /// The English 30th Celebration set has its own 5-card packs
+    var isThirtieth: Bool {
+        !set.info.isJapanese && !set.info.isOnePiece && has(.pikachu)
+            && set.info.name.localizedCaseInsensitiveContains("30th Celebration")
+    }
+
+    /// ME: 30th Celebration (English). 5 cards: 2 commons, a common that can become an Illustration Rare
+    /// or a Classic Collection card, a Legendary rare that can become a Double Rare or better, and a Pikachu.
+    /// Rates measured by collectors over about 10,500 packs (Wargamer, 4,063 packs; Sports Illustrated /
+    /// @switchstock, 6,500 packs): Double Rare 1 in 4, Illustration Rare 1 in 5, Classic Collection 1 in 10,
+    /// Special Illustration Rare 1 in 19, Futuristic Rare 1 in 109, RGB Mew about 1 in 3,500.
+    private func thirtiethPack() -> [TycoonCard] {
+        let m = Luck.multiplier
+        var cards: [TycoonCard] = []
+        for _ in 0..<2 { if let c = any([.common, .uncommon]) { cards.append(c) } }
+
+        // third card
+        let third = Double.random(in: 0..<1)
+        if has(.illustration), third < m / 5, let c = any([.illustration]) {
+            cards.append(c)
+        } else if has(.classic), third < m / 5 + m / 10, let c = any([.classic]) {
+            cards.append(c)
+        } else if let c = any([.common, .uncommon]) {
+            cards.append(c)
+        }
+
+        // fourth card: the rare slot (thresholds add up, rarest first)
+        let fourth = Double.random(in: 0..<1)
+        let rgb = m / 3500, futuristic = rgb + m / 109, special = futuristic + m / 19, double = special + m / 4
+        if has(.rgb), fourth < rgb, let c = any([.rgb]) {
+            cards.append(c)
+        } else if has(.futuristic), fourth < futuristic, let c = any([.futuristic]) {
+            cards.append(c)
+        } else if has(.special), fourth < special, let c = any([.special]) {
+            cards.append(c)
+        } else if has(.double), fourth < double, let c = any([.double]) {
+            cards.append(c)
+        } else if let c = any([.rare, .holo]) {
+            cards.append(c)
+        }
+
+        // fifth card: always a Pikachu
+        if let c = any([.pikachu]) { cards.append(c) }
+        return cards
+    }
 
     /// Every pack in a product. A One Piece booster box is packed like a real one:
     /// exactly 7 packs with a Super Rare and 4 with a Leader, spread at random.

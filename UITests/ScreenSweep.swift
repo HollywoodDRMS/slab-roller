@@ -48,6 +48,7 @@ final class ScreenSweep: XCTestCase {
         Screen(name: "tycoon-shop", args: ["-startTab", "4", "-autoShop", "1"], wait: 9),
         Screen(name: "mystery", args: ["-startTab", "4", "-autoMystery", "1"], wait: 9, pages: 2),
         Screen(name: "tycoon-open", args: ["-startTab", "4", "-autoTycoon", "1", "-ciBalance", "5000"], wait: 16, pages: 2),
+        Screen(name: "tycoon-30th", args: ["-startTab", "4", "-autoTycoon", "1", "-autoTycoonSet", "30th Celebration", "-ciBalance", "5000"], wait: 16, pages: 2),
         Screen(name: "tycoon-japan", args: ["-startTab", "4", "-autoTycoon", "3", "-ciBalance", "5000"], wait: 16, pages: 2),
         Screen(name: "grading", args: ["-startTab", "4", "-autoGrade", "1"], wait: 12, pages: 2),
     ]

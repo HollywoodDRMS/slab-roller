@@ -18,6 +18,10 @@ func rarityLevel(_ c: RarityClass) -> Int {
     case .parallel: return 3
     case .special, .secret, .leaderAlt: return 4
     case .hyper, .sp, .treasure: return 5
+    case .pikachu: return 1
+    case .classic: return 3
+    case .futuristic: return 4
+    case .rgb: return 5
     }
 }
 
@@ -142,7 +146,10 @@ struct TycoonView: View {
                     try? await Task.sleep(nanoseconds: 1_500_000_000)
                     if TycoonView.auto == 2 { game = "onepiece" }
                     if TycoonView.auto == 3 { game = "pokemon-jp" }
-                    shopping = shown.first
+                    // "-autoTycoonSet 30th" opens a set by name instead of the newest one
+                    let wanted = UserDefaults.standard.string(forKey: "autoTycoonSet") ?? ""
+                    shopping = wanted.isEmpty ? shown.first
+                        : (data.sets.first { $0.game == game && $0.name.localizedCaseInsensitiveContains(wanted) } ?? shown.first)
                 }
             }
         }

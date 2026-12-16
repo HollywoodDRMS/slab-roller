@@ -133,7 +133,13 @@ def best_prices(prices):
     return best, est
 
 
-def make_set(game, g, products, best, est=frozenset()):
+# Cards TCGplayer files as their own little set, but that really come in another set's packs
+SUBSETS = {
+    "ME: 30th Celebration Classic Collection": "ME: 30th Celebration",
+}
+
+
+def make_set(game, g, products, best, est=frozenset(), need_pack=True):
     """One set's file for the tycoon: its cards (with rarity) and its sealed products"""
     year = (g.get("publishedOn") or "")[:10]
     cards, sealed = [], {}
@@ -157,7 +163,7 @@ def make_set(game, g, products, best, est=frozenset()):
             kind = product_kind(name, japanese=(game == "pokemon-jp"))
             if kind and price > 0 and (kind not in sealed or sealed[kind]["price"] > price):
                 sealed[kind] = {"kind": kind, "name": name, "price": price, "image": prod.get("imageUrl", "")}
-    if "pack" not in sealed or len(cards) < 20:
+    if need_pack and ("pack" not in sealed or len(cards) < 20):
         return None
     lowered = g.get("name", "").lower()
     if "miscellaneous" in lowered or "promo" in lowered or "jumbo" in lowered:
@@ -280,6 +286,7 @@ def main(out_path):
     import os
     out_dir = os.path.dirname(out_path) or "."
     tycoon_sets = []
+    subset_cards = {}
     groups = get(f"{BASE}/groups")["results"]
     print(f"{len(groups)} sets")
     cards, failed = [], []
@@ -304,6 +311,10 @@ def main(out_path):
             if number_of(prod):
                 META["numbers"][str(prod["productId"])] = [number_of(prod), g.get("name", "")]
 
+        if g.get("name", "") in SUBSETS:
+            sub = make_set("pokemon", g, products, best, est, need_pack=False)
+            if sub:
+                subset_cards.setdefault(SUBSETS[g["name"]], []).extend(sub["cards"])
         st = make_set("pokemon", g, products, best, est)
         if st:
             tycoon_sets.append(st)
@@ -405,6 +416,11 @@ def main(out_path):
     with open(os.path.join(out_dir, "wife.json"), "w", encoding="utf-8") as f:
         json.dump({"updated": time.strftime("%Y-%m-%d"), "cards": wife}, f, ensure_ascii=False, separators=(",", ":"))
     print(f"wife pack: {len(wife)} cards")
+    for st in tycoon_sets:
+        extra = subset_cards.get(st["name"])
+        if extra:
+            st["cards"] += extra
+            print(f"{st['name']}: added {len(extra)} cards from its subset")
     try:
         tycoon_sets += one_piece_sets()
     except Exception as e:

@@ -40,6 +40,12 @@ enum HoloStyle: String {
             if price >= 4 { return year < 2003 ? .vintage : .holo }
             return .none
         }
+        // 30th Celebration: RGB Mew shines like a rainbow, Futuristic Rares like specials,
+        // Classic Collection cards are gold-bordered holos, Pikachu Rares are plain holos
+        if r.contains("rgb") { return .rainbow }
+        if r.contains("futuristic") { return .special }
+        if r.contains("classic collection") { return .gold }
+        if r.contains("pikachu rare") { return .holo }
         if r.contains("hyper") || r.contains("gold") { return .gold }
         if r.contains("rainbow") { return .rainbow }
         if r.contains("special illustration") || r.contains("secret") || r.contains("shiny ultra") { return .special }
