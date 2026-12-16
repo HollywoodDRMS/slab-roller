@@ -811,6 +811,11 @@ struct TycoonResults: View {
                     ForEach($packs) { $pack in
                         PackResultRow(pack: $pack, onView: onView)
                     }
+                    if let best = packs.flatMap(\.cards).max(by: { $0.price < $1.price }) {
+                        BestPullSpotlight(card: best, cardCount: packs.reduce(0) { $0 + $1.cards.count })
+                            .onTapGesture { onView(best) }
+                            .padding(.top, 10)
+                    }
                 }
                 .padding(.vertical, 8)
             }
@@ -851,6 +856,57 @@ struct TycoonResults: View {
     }
 }
 
+/// The best card of the opening, shown big under the packs
+private struct BestPullSpotlight: View {
+    let card: OwnedCard
+    let cardCount: Int
+    @State private var glow = false
+
+    private var hot: Bool { card.price >= 5 }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "crown.fill").font(.system(size: 11))
+                Text("BEST PULL").font(.system(size: 11, weight: .heavy)).tracking(1)
+                Text("· top of \(cardCount) cards").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.soft)
+            }
+            .foregroundStyle(hot ? Theme.gold : tycoonGreen)
+            RemoteImage(urls: card.largeImages)
+                .frame(width: 190, height: 190 / 0.716)
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke((hot ? Theme.gold : tycoonGreen).opacity(0.6), lineWidth: 1.5))
+                .shadow(color: (hot ? Theme.gold : tycoonGreen).opacity(glow ? 0.55 : 0.2), radius: glow ? 26 : 12)
+            Text(card.name).font(.system(size: 17, weight: .bold)).multilineTextAlignment(.center).lineLimit(2)
+            HStack(spacing: 8) {
+                if !card.number.isEmpty {
+                    Text("#\(card.number)").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.soft)
+                }
+                if !card.rarity.isEmpty {
+                    Text(card.rarity).font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Capsule().fill(Color.white.opacity(0.1)))
+                }
+            }
+            Text(money(card.price)).font(.system(size: 28, weight: .heavy)).monospacedDigit()
+                .foregroundStyle(hot ? Theme.gold : tycoonGreen)
+            Text("Tap to look closer").font(.system(size: 11)).foregroundStyle(Theme.soft)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 18)
+        .background(
+            RoundedRectangle(cornerRadius: 18)
+                .fill(RadialGradient(colors: [(hot ? Theme.gold : tycoonGreen).opacity(0.16), Color.white.opacity(0.03)],
+                                     center: .top, startRadius: 10, endRadius: 320))
+        )
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.08)))
+        .padding(.horizontal, 16)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { glow = true }
+        }
+    }
+}
+
 private struct PackResultRow: View {
     @Binding var pack: OpenedPack
     let onView: (OwnedCard) -> Void
@@ -866,22 +922,30 @@ private struct PackResultRow: View {
                     Text(pack.sold ? "Sold" : "Kept")
                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.soft)
                 } else {
-                    Button("Keep Pack") {
+                    Button {
                         tycoon.keep(pack)
                         pack.decided = true
+                    } label: {
+                        Text("Keep Pack")
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 14).frame(height: 36)
+                            .background(Capsule().fill(Color.white.opacity(0.12)))
+                            .contentShape(Capsule())
                     }
-                    .font(.system(size: 12, weight: .semibold))
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(Capsule().fill(Color.white.opacity(0.1)))
-                    Button("Sell Pack") {
+                    .buttonStyle(.plain)
+                    Button {
                         tycoon.sell(pack)
                         SFX.play(.coin)
                         pack.decided = true
                         pack.sold = true
+                    } label: {
+                        Text("Sell Pack")
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 14).frame(height: 36)
+                            .background(Capsule().fill(Color(hex: 0x17804a)))
+                            .contentShape(Capsule())
                     }
-                    .font(.system(size: 12, weight: .semibold))
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(Capsule().fill(Color(hex: 0x17804a)))
+                    .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 16)

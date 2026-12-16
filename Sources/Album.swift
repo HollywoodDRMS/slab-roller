@@ -32,6 +32,8 @@ final class Album: ObservableObject {
     @Published private(set) var cards: [String: AlbumCard] = [:]
     /// Set name -> how many of its cards you have
     @Published private(set) var perSet: [String: Int] = [:]
+    /// Set name -> the newest card you got from it (shown on the binder's cover)
+    @Published private(set) var coverPerSet: [String: AlbumCard] = [:]
     /// Set name -> rewards already claimed (0 to 4: 25%, 50%, 75%, 100%)
     @Published private(set) var claimed: [String: Int] = [:]
 
@@ -58,8 +60,14 @@ final class Album: ObservableObject {
 
     private func recount() {
         var counts: [String: Int] = [:]
-        for c in cards.values { counts[c.set, default: 0] += 1 }
+        var covers: [String: AlbumCard] = [:]
+        for c in cards.values {
+            counts[c.set, default: 0] += 1
+            if let old = covers[c.set], old.date >= c.date { continue }
+            covers[c.set] = c
+        }
         perSet = counts
+        coverPerSet = covers
     }
 
     private func saveSoon() {

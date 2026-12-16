@@ -174,7 +174,10 @@ jobs:
           print(len(os.listdir("shots/ui")), "files")
           PY
           # a video of opening a pack, to look at the animation
+          xcrun simctl boot "iPhone 17 Pro" 2>/dev/null || true
+          sleep 8
           udid=$(xcrun simctl list devices booted | grep -oE "[0-9A-F-]{36}" | head -1)
+          echo "recording on $udid"
           if [ -n "$udid" ]; then
             app=$(ls -d build-sim/Build/Products/Debug-iphonesimulator/SlabRoller.app)
             xcrun simctl install "$udid" "$app" || true

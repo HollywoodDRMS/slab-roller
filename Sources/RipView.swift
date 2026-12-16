@@ -625,8 +625,20 @@ private struct RipResult: View {
                 .foregroundColor(Theme.soft)
             buttons
             if canOpenAgain {
-                Button("Open another · \(packPrice)", action: onAgain)
-                    .font(.system(size: 15, weight: .semibold))
+                Button(action: onAgain) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.clockwise").font(.system(size: 14, weight: .bold))
+                        Text("Open another").font(.system(size: 15, weight: .semibold))
+                        Text(packPrice).font(.system(size: 13, weight: .bold)).monospacedDigit()
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Capsule().fill(Theme.value.opacity(0.18)))
+                    }
+                    .foregroundStyle(Theme.value)
+                    .padding(.horizontal, 20).frame(height: 44)
+                    .background(Capsule().stroke(Theme.value.opacity(0.45), lineWidth: 1.5))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
             }
             Spacer(minLength: 0)
             footer

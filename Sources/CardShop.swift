@@ -353,7 +353,12 @@ struct ShopFront: View {
                  : "While you were away: \(s.visitors) visitors, nothing sold")
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
             Spacer()
-            Button { shop.away = nil } label: { Image(systemName: "xmark").foregroundStyle(Theme.soft) }
+            Button { shop.away = nil } label: {
+                Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.soft)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Close")
+            .padding(-10)
         }
         .padding(12)
         .background(Theme.gold.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
@@ -463,13 +468,24 @@ struct ShopFront: View {
                     }
                     Spacer(minLength: 4)
                     VStack(spacing: 6) {
-                        Button("Buy") { shop.accept(offer, tycoon: tycoon); SFX.play(.coin) }
-                            .font(.system(size: 13, weight: .bold))
-                            .padding(.horizontal, 14).padding(.vertical, 7)
-                            .background(Theme.green, in: Capsule()).foregroundStyle(.white)
-                            .disabled(tycoon.balance < offer.ask)
-                        Button("No thanks") { shop.decline(offer) }
-                            .font(.system(size: 11)).foregroundStyle(Theme.soft)
+                        Button { shop.accept(offer, tycoon: tycoon); SFX.play(.coin) } label: {
+                            Text("Buy")
+                                .font(.system(size: 14, weight: .bold))
+                                .frame(width: 76, height: 36)
+                                .background(Theme.green, in: Capsule()).foregroundStyle(.white)
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .opacity(tycoon.balance < offer.ask ? 0.45 : 1)
+                        .disabled(tycoon.balance < offer.ask)
+                        Button { shop.decline(offer) } label: {
+                            Text("No thanks")
+                                .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.soft)
+                                .frame(width: 76, height: 30)
+                                .background(Capsule().stroke(Color.white.opacity(0.14)))
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .padding(10)

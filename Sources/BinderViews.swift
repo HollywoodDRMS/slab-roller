@@ -81,7 +81,7 @@ private struct BinderRow: View {
         let stars: Int = album.reached(info.name, total: info.count)
         let reward: Double = album.unclaimed(info.name, total: info.count)
         HStack(spacing: 12) {
-            BinderSpine(share: share, done: share >= 1)
+            BinderCover(cover: album.coverPerSet[info.name], packArt: info.pack?.imageURLs ?? [], share: share, done: share >= 1)
             VStack(alignment: .leading, spacing: 5) {
                 Text(info.name)
                     .font(.system(size: 16, weight: .semibold))
@@ -117,28 +117,58 @@ private struct BinderRow: View {
     }
 }
 
-/// A little binder cover that fills with colour as the set fills up
-private struct BinderSpine: View {
+/// A little binder: your newest card from the set on the cover (or the set's booster pack
+/// before you have any), ring holes down the spine, and a strip that fills up as the set does
+private struct BinderCover: View {
+    let cover: AlbumCard?
+    let packArt: [URL]
     let share: Double
     let done: Bool
 
+    private let w: CGFloat = 48
+    private let h: CGFloat = 66
+
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack(alignment: .leading) {
             RoundedRectangle(cornerRadius: 6).fill(Color(hex: 0x0f1a16))
-            RoundedRectangle(cornerRadius: 6)
-                .fill(LinearGradient(colors: done ? [Theme.gold, Color(hex: 0xf5d77a)] : [Theme.green, Theme.value],
-                                     startPoint: .bottom, endPoint: .top))
-                .frame(height: 56 * max(0.04, share))
-            VStack(spacing: 5) {
-                ForEach(0..<3, id: \.self) { _ in
-                    Circle().fill(Color.black.opacity(0.35)).frame(width: 5, height: 5)
+            Group {
+                if let cover {
+                    RemoteImage(urls: cover.smallImages) { Color.clear }
+                        .scaledToFit()
+                        .padding(.leading, 9).padding(.trailing, 3).padding(.vertical, 3)
+                } else {
+                    RemoteImage(urls: packArt) { Color.clear }
+                        .frame(width: w - 8, height: h)
+                        .clipped()
+                        .saturation(0.35)
+                        .opacity(0.55)
+                        .offset(x: 8)
                 }
             }
-            .frame(maxHeight: .infinity)
-            .offset(x: -11)
+            .frame(width: w, height: h)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            // spine: dark band that fills with colour from the bottom
+            ZStack(alignment: .bottom) {
+                Rectangle().fill(Color.black.opacity(0.55))
+                Rectangle()
+                    .fill(LinearGradient(colors: done ? [Theme.gold, Color(hex: 0xf5d77a)] : [Theme.green, Theme.value],
+                                         startPoint: .bottom, endPoint: .top))
+                    .frame(height: h * max(0.04, share))
+                VStack(spacing: 7) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        Circle().fill(Color.black.opacity(0.5)).frame(width: 4, height: 4)
+                            .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 0.5))
+                    }
+                }
+                .frame(maxHeight: .infinity)
+            }
+            .frame(width: 8, height: h)
         }
-        .frame(width: 40, height: 56)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(0.12), lineWidth: 1))
+        .frame(width: w, height: h)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6)
+            .stroke(done ? Theme.gold.opacity(0.9) : Color.white.opacity(0.14), lineWidth: done ? 1.5 : 1))
+        .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
     }
 }
 
