@@ -62,6 +62,11 @@ final class ScreenSweep: XCTestCase {
             // skip the startup download (its bar comes and goes and confuses the checks), except on the Updates screen
             app.launchArguments = screen.args + (screen.name == "updates" ? [] : ["-noUpdateCheck", "1"])
             app.launch()
+            // the simulator sometimes fails to start the app right after closing it: try once more
+            if !app.wait(for: .runningForeground, timeout: 15) {
+                sleep(3)
+                app.launch()
+            }
             sleep(screen.wait)
             let width = app.windows.firstMatch.frame.width
             let height = app.windows.firstMatch.frame.height
@@ -116,7 +121,8 @@ final class ScreenSweep: XCTestCase {
             XCTExpectFailure("closing the app sometimes fails on the simulator", strict: false) {
                 app.terminate()
             }
-            sleep(1)
+            _ = app.wait(for: .notRunning, timeout: 15)
+            sleep(2)
         }
         print("SWEEP-REPORT-START")
         for p in problems { print("SWEEP: \(p)") }
