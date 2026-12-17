@@ -67,7 +67,7 @@ final class SharedBinders: ObservableObject {
     }
 
     func load(online: Online) async {
-        if UserDefaults.standard.bool(forKey: "demoTogether") { return }
+        if (UserDefaults.standard.integer(forKey: "demoTogether") > 0) { return }
         guard online.signedIn else { return }
         guard let data = try? await online.request("/rest/v1/shared_binders?select=id,set_id,set_name,owner_id,partner_id,accepted&order=created_at.desc"),
               let list = try? online.decode([SharedBinder].self, data) else { return }
@@ -83,7 +83,7 @@ final class SharedBinders: ObservableObject {
     }
 
     func loadSlots(_ binder: SharedBinder, online: Online) async {
-        if UserDefaults.standard.bool(forKey: "demoTogether") { return }
+        if (UserDefaults.standard.integer(forKey: "demoTogether") > 0) { return }
         guard let data = try? await online.request("/rest/v1/shared_slots?binder_id=eq.\(binder.id.uuidString)&select=binder_id,card_id,player_id,found_at"),
               let list = try? online.decode([SharedSlot].self, data) else { return }
         var map: [String: SharedSlot] = [:]
@@ -122,7 +122,7 @@ final class SharedBinders: ObservableObject {
 
     /// Sends your cards from each shared set (with when you found them) to the server
     func contribute(online: Online, data: TycoonData, force: Bool = false) async {
-        if UserDefaults.standard.bool(forKey: "demoTogether") { return }
+        if (UserDefaults.standard.integer(forKey: "demoTogether") > 0) { return }
         guard online.signedIn, let me = online.me else { return }
         if !force, let lastContribute, Date().timeIntervalSince(lastContribute) < 120 { return }
         lastContribute = Date()
@@ -158,7 +158,7 @@ struct TogetherSection: View {
     @State private var autoOpen: (SharedBinder, TycoonSetInfo)?
 
     var body: some View {
-        if online.me != nil || UserDefaults.standard.bool(forKey: "demoTogether") {
+        if online.me != nil || (UserDefaults.standard.integer(forKey: "demoTogether") > 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
                     Image(systemName: "heart.fill").foregroundStyle(Together.them)
@@ -203,7 +203,7 @@ struct TogetherSection: View {
             // runs again once the list of sets has loaded
             .task(id: data.sets.count) {
                 guard !data.sets.isEmpty else { return }
-                if UserDefaults.standard.bool(forKey: "demoTogether") {
+                if (UserDefaults.standard.integer(forKey: "demoTogether") > 0) {
                     await shared.demo(online: online, data: data, pool: pool)
                     if UserDefaults.standard.integer(forKey: "demoTogether") == 2, let b = shared.active().first,
                        let info = data.sets.first(where: { $0.id == b.set_id }) {
