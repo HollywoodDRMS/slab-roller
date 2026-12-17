@@ -1,0 +1,4 @@
+Shared binders load once the set list is ready
+
+
+Download SlabRoller.ipa and install it with Sideloadly (install over the top to keep your collection).

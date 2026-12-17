@@ -1,0 +1,85 @@
+SWEEP-REPORT-START
+SWEEP: packs p0: text cut off: 'GRADED' x 371-403 y 207
+SWEEP: packs p0: text cut off: 'GRADED' x 10-42 y 207
+SWEEP: pack-wife p0: text cut off: 'GRADED' x 371-403 y 207
+SWEEP: pack-grail p0: text cut off: 'GRADED' x 10-42 y 207
+SWEEP: roll p0: text cut off: 'That's real money you didn't spend on packs. Every rip here was free. 💚' x 43-358 y 504
+SWEEP: collection p0: text cut off: 'Scyther - 4/108 (Pokemon League) [2nd Place]' x 219-372 y 736
+SWEEP: forge p1: text cut off: 'Okuge-sama and Maiko-han Pikachu - 221/XY-P (JP)' x 28-176 y 616
+SWEEP: together p0: text cut off: 'Find a set' x 16-386 y 169
+SWEEP: together-page p0: text cut off: 'Find a set' x 16-386 y 169
+SWEEP: binders p0: text cut off: 'Find a set' x 16-386 y 169
+SWEEP: binder-page p0: too small to tap: '' x 14-388 y 176
+SWEEP: binder-page p0: text cut off: 'cards · 62%' x 163-254 y 142
+SWEEP: badges p0: too small to tap: '' x 80-340 y 565
+SWEEP: badges p0: too small to tap: '' x 80-340 y 655
+SWEEP: badges p0: too small to tap: '' x 80-340 y 745
+SWEEP: badges p1: too small to tap: '' x 80-340 y 483
+SWEEP: badges p1: too small to tap: '' x 80-340 y 573
+SWEEP: badges p1: too small to tap: '' x 80-340 y 663
+SWEEP: badges p1: too small to tap: '' x 80-340 y 753
+SWEEP: pokedex p0: button 'Gen 4 · 0/107' goes off the side (x 410 to 518, screen 402)
+SWEEP: pokedex p0: button 'Gen 5 · 3/156' goes off the side (x 526 to 634, screen 402)
+SWEEP: pokedex p0: button 'Gen 6 · 0/72' goes off the side (x 642 to 742, screen 402)
+SWEEP: pokedex p0: button 'Gen 7 · 0/88' goes off the side (x 750 to 852, screen 402)
+SWEEP: pokedex p0: button 'Gen 8 · 0/96' goes off the side (x 860 to 962, screen 402)
+SWEEP: pokedex p0: button 'Gen 9 · 0/120' goes off the side (x 970 to 1078, screen 402)
+SWEEP: pokedex p0: too small to tap: '' x 14-388 y 254
+SWEEP: pokedex p0: text cut off: 'of 1,025 Pokémon found' x 67-251 y 198
+SWEEP: more p0: text cut off: 'Free roll & Mystery cert' x 34-249 y 493
+SWEEP: more p0: text cut off: 'Higher or lower' x 33-188 y 391
+SWEEP: more p0: text cut off: 'Weekly recap' x 31-174 y 233
+SWEEP: more p0: text cut off: 'Price check (guess the price)' x 31-294 y 442
+SWEEP: more p0: text cut off: 'Sound effects' x 72-178 y 547
+SWEEP: more p0: text cut off: 'Card search & wishlist' x 33-240 y 339
+SWEEP: more p0: text cut off: 'Achievements' x 34-179 y 182
+SWEEP: more p0: text cut off: 'Swipe to rip packs' x 72-211 y 599
+SWEEP: more p0: text cut off: 'Time played' x 33-164 y 287
+SWEEP: more p1: text cut off: 'Account & cloud save' x 30-236 y 251
+SWEEP: more p1: text cut off: '' x 280-370 y 389
+SWEEP: more p1: text cut off: 'Updates' x 33-136 y 303
+SWEEP: more p1: text cut off: 'App icon' x 34-139 y 198
+SWEEP: more p1: text cut off: 'Card backs' x 35-158 y 146
+SWEEP: more p2: text cut off: 'Text clipped' 
+SWEEP: more p3: text cut off: 'Text clipped' 
+SWEEP: updates p0: text cut off: 'Tycoon sets' x 32-163 y 332
+SWEEP: updates p0: text cut off: 'Last download' x 33-182 y 478
+SWEEP: updates p0: text cut off: 'Pokédex' x 35-137 y 367
+SWEEP: updates p0: text cut off: 'Last check' x 33-154 y 410
+SWEEP: updates p0: text cut off: '19 sec ago' x 288-370 y 403
+SWEEP: search p0: too small to tap: 'Clear text' x 351-371 y 128
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Charizard, Gardevoir ex…' x 16-386 y 117
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Charizard, Gardevoir ex…' x 16-386 y 117
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: admin p2: button 'unlock' goes off the side (x 396 to 458, screen 402)
+SWEEP: admin p2: button 'thud' goes off the side (x 466 to 516, screen 402)
+SWEEP: admin p2: button 'rise' goes off the side (x 524 to 569, screen 402)
+SWEEP: admin p2: text cut off: 'Text clipped' 
+SWEEP: admin p3: text cut off: 'Text clipped' 
+SWEEP: admin p3: text cut off: 'Text clipped' 
+SWEEP: admin p3: text cut off: 'Text clipped' 
+SWEEP: tycoon-shop p0: too small to tap: '' x 30-372 y 189
+SWEEP: tycoon-shop p1: text cut off: '26 sec' x 30-62 y 747
+SWEEP: tycoon-shop p1: text cut off: '26 sec' x 30-62 y 695
+SWEEP: tycoon-shop p2: text cut off: '39 sec' x 30-63 y 740
+SWEEP: tycoon-shop p2: text cut off: '37 sec' x 30-62 y 428
+SWEEP: tycoon-shop p3: text cut off: '50 sec' x 30-62 y 688
+SWEEP: tycoon-shop p3: text cut off: '51 sec' x 30-61 y 740
+SWEEP: grading p0: audit didn't run (Invalid target app 63004)
+SWEEP: grading p1: text cut off: 'That's real money you didn't spend on packs. Every rip here was free. 💚' x 43-358 y 504
+SWEEP-REPORT-END (83 problems)
