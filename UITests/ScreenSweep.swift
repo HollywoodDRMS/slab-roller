@@ -18,6 +18,9 @@ final class ScreenSweep: XCTestCase {
         Screen(name: "card-of-day", args: ["-startTab", "0", "-autoDaily", "1"], wait: 10, pages: 3),
         Screen(name: "pack-wife", args: ["-startTab", "0", "-startPack", "0"], pages: 2),
         Screen(name: "pack-grail", args: ["-startTab", "0", "-startPack", "14"], pages: 2),
+        // 5 packs at once: pages are taken mid-reveal, where the "1 of 5" and Skip buttons show
+        Screen(name: "rip-five", args: ["-startTab", "0", "-startPack", "2", "-autoOpen", "1", "-autoCount", "5", "-ciBalance", "5000"], wait: 9, pages: 1),
+        Screen(name: "rip-five-late", args: ["-startTab", "0", "-startPack", "2", "-autoOpen", "1", "-autoCount", "5", "-ciBalance", "5000"], wait: 14, pages: 1),
         Screen(name: "rip", args: ["-startTab", "0", "-startPack", "5", "-autoOpen", "1", "-ciBalance", "5000"], wait: 22, pages: 2),
         Screen(name: "roll", args: ["-startTab", "0", "-autoRoll", "1"], wait: 10, pages: 2),
         Screen(name: "friends", args: ["-startTab", "1", "-demoVersus", "1"]),

@@ -858,15 +858,25 @@ struct OpeningView: View {
 
     var body: some View {
         ZStack {
-            backdrop
-            if phase != .result {
-                stage
-                    .scaleEffect(stageScale)
-                    .transition(.opacity)
-            }
-            if phase == .reveal, let revealStart {
-                FXFlash(start: revealStart, peak: 0.22 + 0.09 * Double(rarity))
-            }
+            // The glow, beams and packs behind the card are wider than the phone. Drawing them in an
+            // overlay of a screen-sized view stops them from widening the screen, which used to push
+            // the top buttons ("1 of 5", Skip) off the edges.
+            Color.clear
+                .overlay {
+                    ZStack {
+                        backdrop
+                        if phase != .result {
+                            stage
+                                .scaleEffect(stageScale)
+                                .transition(.opacity)
+                        }
+                        if phase == .reveal, let revealStart {
+                            FXFlash(start: revealStart, peak: 0.22 + 0.09 * Double(rarity))
+                        }
+                    }
+                }
+                .clipped()
+                .ignoresSafeArea()
             if phase == .result, multi {
                 MultiResult(pulls: pulls, tier: tier, start: resultStart,
                             owned: Set(store.pulls.map { $0.id }),
