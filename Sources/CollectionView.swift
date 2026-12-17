@@ -188,7 +188,7 @@ struct CollectionView: View {
                                 tint: Color(hex: 0x6bc8ff))
                 }
                 NavigationLink { BadgeCaseView() } label: {
-                    AlbumButton(icon: "medal.fill", title: "Badge case", detail: "Medals & card backs", tint: Theme.gold)
+                    AlbumButton(icon: "medal.fill", title: "Badge case", detail: "Medals & backs", tint: Theme.gold)
                 }
             }
             .buttonStyle(.plain)

@@ -109,7 +109,7 @@ final class Advent: ObservableObject {
 struct AdventButton: View {
     let onPack: (PackTier, Int) -> Void
     @ObservedObject private var advent = Advent.shared
-    @State private var show = UserDefaults.standard.bool(forKey: "autoAdvent")
+    @State private var show = UserDefaults.standard.integer(forKey: "autoAdvent") > 0
 
     var body: some View {
         if advent.active {

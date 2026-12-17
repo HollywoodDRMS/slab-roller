@@ -116,12 +116,15 @@ enum ValueRange: String, CaseIterable, Identifiable {
 // MARK: - Small card on the Collection tab
 
 struct ValueChartCard: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var tycoon: TycoonStore
     @ObservedObject private var history = ValueHistory.shared
 
     private var recent: [ValuePoint] { Array(history.points.suffix(30)) }
 
     var body: some View {
-        let first = recent.first?.cards ?? 0, last = recent.last?.cards ?? 0
+        // today's number is always live; the line behind it is the saved days
+        let first = recent.first?.cards ?? 0, last = store.pullsValue
         let change = last - first
         let up = change >= 0
         HStack(spacing: 12) {
@@ -160,12 +163,15 @@ struct ValueChartCard: View {
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: 1))
+        .onAppear { history.record(store: store, tycoon: tycoon) }
     }
 }
 
 // MARK: - The full chart
 
 struct ValueChartView: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var tycoon: TycoonStore
     @ObservedObject private var history = ValueHistory.shared
     @State private var series = ValueSeries.cards
     @State private var range = ValueRange.month
@@ -277,6 +283,7 @@ struct ValueChartView: View {
         }
         .background(AppBackground())
         .navigationTitle("Value over time")
+        .onAppear { history.record(store: store, tycoon: tycoon) }
     }
 
     private func stat(_ title: String, _ value: String, _ date: Date) -> some View {
