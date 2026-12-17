@@ -200,7 +200,9 @@ struct TogetherSection: View {
                 }
             }
             .sheet(isPresented: $starting) { StartSharedBinder() }
-            .task {
+            // runs again once the list of sets has loaded
+            .task(id: data.sets.count) {
+                guard !data.sets.isEmpty else { return }
                 if UserDefaults.standard.bool(forKey: "demoTogether") {
                     await shared.demo(online: online, data: data, pool: pool)
                     if UserDefaults.standard.integer(forKey: "demoTogether") == 2, let b = shared.active().first,
