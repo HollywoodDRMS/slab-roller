@@ -13,6 +13,8 @@ final class ScreenSweep: XCTestCase {
 
     static let screens: [Screen] = [
         Screen(name: "packs", args: ["-startTab", "0"]),
+        Screen(name: "advent", args: ["-startTab", "0", "-autoAdvent", "1"], wait: 8, pages: 2),
+        Screen(name: "advent-open", args: ["-startTab", "0", "-autoAdvent", "2"], wait: 10, pages: 1),
         Screen(name: "card-of-day", args: ["-startTab", "0", "-autoDaily", "1"], wait: 10, pages: 3),
         Screen(name: "pack-wife", args: ["-startTab", "0", "-startPack", "0"], pages: 2),
         Screen(name: "pack-grail", args: ["-startTab", "0", "-startPack", "14"], pages: 2),
@@ -30,6 +32,9 @@ final class ScreenSweep: XCTestCase {
         Screen(name: "forge", args: ["-startTab", "2", "-seedPack", "9", "-autoForge", "1"], wait: 10),
         Screen(name: "binders", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBinder", "1"], wait: 12),
         Screen(name: "binder-page", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBinder", "2"], wait: 16, pages: 2),
+        Screen(name: "value-chart", args: ["-startTab", "2", "-seedPack", "9", "-demoAlbum", "1", "-autoValueChart", "1"], wait: 10, pages: 2),
+        Screen(name: "badges", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBadges", "1"], wait: 14, pages: 3),
+        Screen(name: "real-cards", args: ["-startTab", "2", "-autoRealCards", "1"], wait: 20, pages: 1),
         Screen(name: "pokedex", args: ["-startTab", "2", "-demoAlbum", "1", "-autoDex", "1"], wait: 12, pages: 2),
         Screen(name: "dex-entry", args: ["-startTab", "2", "-demoAlbum", "1", "-autoDex", "1", "-dexShowAll", "1", "-autoDexEntry", "25"], wait: 16, pages: 5),
         Screen(name: "dex-eevee", args: ["-startTab", "2", "-demoAlbum", "1", "-autoDex", "1", "-dexShowAll", "1", "-autoDexEntry", "133"], wait: 16, pages: 4),

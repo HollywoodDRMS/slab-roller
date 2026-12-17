@@ -63,6 +63,7 @@ struct SlabRollerApp: App {
                 Album.shared.add(pulls: store.pulls)
                 Album.shared.add(owned: tycoon.cards)
                 PlayClock.shared.start()
+                ValueHistory.shared.record(store: store, tycoon: tycoon)
                 // download whatever changed on GitHub since last time (prices, sets, Pokédex...)
                 Task { await updates.check(pool: pool, data: tycoonData, force: true) }
                 // sign back in quietly, so friends' pulls and gifts can show up anywhere in the app
@@ -82,6 +83,8 @@ struct SlabRollerApp: App {
             .onReceive(store.objectWillChange.merge(with: tycoon.objectWillChange)
                 .debounce(for: .seconds(0.7), scheduler: RunLoop.main)) { _ in
                 center.check(store: store, tycoon: tycoon, data: tycoonData)
+                ValueHistory.shared.record(store: store, tycoon: tycoon)
+                SetRewards.check(album: Album.shared, data: tycoonData)
             }
             .onReceive(center.$holds.removeDuplicates().debounce(for: .seconds(0.5), scheduler: RunLoop.main)) { _ in
                 center.check(store: store, tycoon: tycoon, data: tycoonData)

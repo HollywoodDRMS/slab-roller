@@ -132,8 +132,35 @@ struct StandInCard: View {
 /// The card back designs you can pick in More (all original, not the official back)
 enum CardBackStyle: String, CaseIterable, Identifiable {
     case classic, pink, gold, midnight, rainbow, forest
+    // earned ones: set badges and the holiday advent calendar
+    case collector, master, champion, holiday
 
     var id: String { rawValue }
+
+    /// Earned backs stay locked until you meet their goal
+    var goal: String? {
+        switch self {
+        case .collector: return "Get 3 sets to 50%"
+        case .master: return "Finish any set"
+        case .champion: return "Finish 3 sets"
+        case .holiday: return "Open Dec 25 on the advent calendar"
+        default: return nil
+        }
+    }
+
+    var unlocked: Bool { goal == nil || CardBackStyle.earned.contains(rawValue) }
+
+    static var earned: Set<String> { Set(UserDefaults.standard.stringArray(forKey: "backs-unlocked") ?? []) }
+
+    /// Unlocks an earned back; true if it's new
+    @discardableResult
+    static func unlock(_ style: CardBackStyle) -> Bool {
+        var have = earned
+        guard !have.contains(style.rawValue) else { return false }
+        have.insert(style.rawValue)
+        UserDefaults.standard.set(Array(have).sorted(), forKey: "backs-unlocked")
+        return true
+    }
 
     var title: String {
         switch self {
@@ -143,6 +170,10 @@ enum CardBackStyle: String, CaseIterable, Identifiable {
         case .midnight: return "Midnight"
         case .rainbow: return "Holo rainbow"
         case .forest: return "Slab green"
+        case .collector: return "Collector"
+        case .master: return "Master Set"
+        case .champion: return "Champion"
+        case .holiday: return "Holiday"
         }
     }
 
@@ -169,6 +200,10 @@ struct CardBack: View {
                 case .midnight: midnight(w)
                 case .rainbow: rainbow(w)
                 case .forest: forest(w)
+                case .collector: collector(w)
+                case .master: master(w)
+                case .champion: champion(w)
+                case .holiday: holiday(w)
                 }
             }
         }
@@ -259,6 +294,69 @@ struct CardBack: View {
             .frame(width: w * 0.12)
     }
 
+    @ViewBuilder private func collector(_ w: CGFloat) -> some View {
+        plate(w, edge: Color(hex: 0x8a5a2b),
+              inner: [Color(hex: 0xe3a869), Color(hex: 0xb8743a), Color(hex: 0x8f5626), Color(hex: 0x5e3515)])
+        ForEach(0..<3, id: \.self) { i in
+            RoundedRectangle(cornerRadius: w * 0.02)
+                .fill(Color.white.opacity(0.18 + Double(i) * 0.12))
+                .frame(width: w * 0.3, height: w * 0.42)
+                .rotationEffect(.degrees(Double(i - 1) * 14))
+                .offset(x: CGFloat(i - 1) * w * 0.1)
+        }
+        Image(systemName: "medal.fill")
+            .font(.system(size: w * 0.2))
+            .foregroundStyle(Color.white)
+            .offset(y: w * 0.36)
+    }
+
+    @ViewBuilder private func master(_ w: CGFloat) -> some View {
+        plate(w, edge: Color(hex: 0x5f6b78),
+              inner: [Color(hex: 0xf2f5f8), Color(hex: 0xc2ccd6), Color(hex: 0x8d99a6), Color(hex: 0x5b6672)])
+        ForEach(0..<9, id: \.self) { i in
+            RoundedRectangle(cornerRadius: w * 0.01)
+                .stroke(Color.white.opacity(0.7), lineWidth: w * 0.01)
+                .frame(width: w * 0.17, height: w * 0.23)
+                .offset(x: CGFloat(i % 3 - 1) * w * 0.21, y: CGFloat(i / 3 - 1) * w * 0.27)
+        }
+        Image(systemName: "checkmark.seal.fill")
+            .font(.system(size: w * 0.3))
+            .foregroundStyle(Color(hex: 0x2c3e50))
+            .shadow(color: .white.opacity(0.8), radius: w * 0.02)
+    }
+
+    @ViewBuilder private func champion(_ w: CGFloat) -> some View {
+        plate(w, edge: Color(hex: 0x4b1d6e),
+              inner: [Color(hex: 0xc58bff), Color(hex: 0x8a3fd1), Color(hex: 0x5f1f9c), Color(hex: 0x330c5e)])
+        ForEach(0..<12, id: \.self) { i in
+            Rectangle()
+                .fill(Color(hex: 0xffd76b).opacity(0.25))
+                .frame(width: w * 0.02, height: w * 0.9)
+                .rotationEffect(.degrees(Double(i) * 15))
+        }
+        Image(systemName: "crown.fill")
+            .font(.system(size: w * 0.32))
+            .foregroundStyle(LinearGradient(colors: [Color(hex: 0xfff1a8), Color(hex: 0xe0a91f)], startPoint: .top, endPoint: .bottom))
+            .shadow(color: Color(hex: 0xffd76b).opacity(0.7), radius: w * 0.06)
+    }
+
+    @ViewBuilder private func holiday(_ w: CGFloat) -> some View {
+        plate(w, edge: Color(hex: 0x0f4d2c),
+              inner: [Color(hex: 0xd83a3a), Color(hex: 0xb02525), Color(hex: 0x8a1a1a), Color(hex: 0x5c0f0f)])
+        ForEach(0..<16, id: \.self) { i in
+            Image(systemName: "snowflake")
+                .font(.system(size: w * (i % 3 == 0 ? 0.08 : 0.05)))
+                .foregroundStyle(Color.white.opacity(0.55))
+                .offset(x: w * 0.75 * (Double((i * 37) % 100) / 100 - 0.5), y: w * 1.15 * (Double((i * 61 + 13) % 100) / 100 - 0.5))
+        }
+        Rectangle().fill(Color(hex: 0x1f8a4c)).frame(width: w * 0.12)
+        Rectangle().fill(Color(hex: 0x1f8a4c)).frame(height: w * 0.12)
+        Image(systemName: "star.fill")
+            .font(.system(size: w * 0.26))
+            .foregroundStyle(Color(hex: 0xffd76b))
+            .shadow(color: Color(hex: 0xffd76b).opacity(0.8), radius: w * 0.06)
+    }
+
     @ViewBuilder private func forest(_ w: CGFloat) -> some View {
         plate(w, edge: Color(hex: 0x123d2a),
               inner: [Color(hex: 0x2fd081), Color(hex: 0x1f9d5a), Color(hex: 0x146b3f), Color(hex: 0x0b3a22)])
@@ -286,11 +384,22 @@ struct CardBackPicker: View {
                 LazyVGrid(columns: columns, spacing: 16) {
                     ForEach(CardBackStyle.allCases) { style in
                         Button {
+                            guard style.unlocked else { Haptics.notify(.warning); return }
                             chosen = style.rawValue
                             Haptics.select()
                         } label: {
                             VStack(spacing: 6) {
                                 CardBack(style: style)
+                                    .saturation(style.unlocked ? 1 : 0.1)
+                                    .opacity(style.unlocked ? 1 : 0.45)
+                                    .overlay {
+                                        if !style.unlocked {
+                                            Image(systemName: "lock.fill")
+                                                .font(.system(size: 22, weight: .bold))
+                                                .foregroundStyle(.white)
+                                                .shadow(radius: 4)
+                                        }
+                                    }
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 8)
                                             .stroke(chosen == style.rawValue ? Theme.value : Color.clear, lineWidth: 3)
@@ -300,6 +409,13 @@ struct CardBackPicker: View {
                                 Text(style.title)
                                     .font(.system(size: 12, weight: chosen == style.rawValue ? .bold : .regular))
                                     .foregroundStyle(chosen == style.rawValue ? Theme.value : Color.white)
+                                if let goal = style.goal, !style.unlocked {
+                                    Text(goal)
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(Theme.soft)
+                                        .multilineTextAlignment(.center)
+                                        .lineLimit(2, reservesSpace: true)
+                                }
                             }
                         }
                         .buttonStyle(.plain)

@@ -36,9 +36,18 @@ struct BinderListView: View {
                     Text("One Piece").tag("onepiece")
                 }
                 .pickerStyle(.segmented)
-                Text("Every card you pull fills its spot, even if you sell it later. Reach 25%, 50%, 75% and 100% of a set for play money.")
+                Text("Every card you pull fills its spot, even if you sell it later. Reach 25%, 50%, 75% and 100% of a set for play money, and 50% or more for a medal.")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.soft)
+                NavigationLink { BadgeCaseView() } label: {
+                    Label("Badge case: medals and card backs", systemImage: "medal.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.gold)
+                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+                }
+                .buttonStyle(.plain)
                 if data.sets.isEmpty {
                     ProgressView("Loading sets…").frame(maxWidth: .infinity).padding(.top, 40)
                 }

@@ -134,6 +134,7 @@ struct PacksView: View {
                 HStack {
                     Text("Packs").font(.system(size: 30, weight: .heavy))
                     Spacer()
+                    AdventButton { tier, n in opening = OpenRequest(tier: tier, count: n) }
                     CardOfDayButton()
                     BalancePill()
                 }

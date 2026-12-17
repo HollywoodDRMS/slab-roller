@@ -42,6 +42,10 @@ struct CollectionView: View {
     @State private var autoStarted = false
     @State private var openBinders = UserDefaults.standard.integer(forKey: "autoBinder") > 0
     @State private var openDex = UserDefaults.standard.bool(forKey: "autoDex")
+    @State private var openChart = UserDefaults.standard.bool(forKey: "autoValueChart")
+    @State private var openBadges = UserDefaults.standard.bool(forKey: "autoBadges")
+    @State private var openReal = UserDefaults.standard.bool(forKey: "autoRealCards")
+    @ObservedObject private var real = RealCards.shared
     @ObservedObject private var album = Album.shared
 
     enum Shelf: Hashable { case pulls, rolls, certs }
@@ -148,6 +152,9 @@ struct CollectionView: View {
         .navigationTitle("My collection")
         .navigationDestination(isPresented: $openBinders) { BinderListView() }
         .navigationDestination(isPresented: $openDex) { PokedexView() }
+        .navigationDestination(isPresented: $openChart) { ValueChartView() }
+        .navigationDestination(isPresented: $openBadges) { BadgeCaseView() }
+        .navigationDestination(isPresented: $openReal) { RealCardsView() }
         .overlay(alignment: .bottomTrailing) { fab }
         .safeAreaInset(edge: .bottom, spacing: 0) { forgeBar }
         .onChange(of: section) { _ in
@@ -161,6 +168,8 @@ struct CollectionView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
+            NavigationLink { ValueChartView() } label: { ValueChartCard() }
+                .buttonStyle(.plain)
             HStack(spacing: 10) {
                 NavigationLink { BinderListView() } label: {
                     AlbumButton(icon: "books.vertical.fill", title: "Set binders",
@@ -169,6 +178,17 @@ struct CollectionView: View {
                 NavigationLink { PokedexView() } label: {
                     AlbumButton(icon: "circle.grid.cross.fill", title: "Pokédex",
                                 detail: "Find all \(Facts.shared.speciesCount)", tint: Color(hex: 0xff6b6b))
+                }
+            }
+            .buttonStyle(.plain)
+            HStack(spacing: 10) {
+                NavigationLink { RealCardsView() } label: {
+                    AlbumButton(icon: "camera.viewfinder", title: "My real cards",
+                                detail: real.cards.isEmpty ? "Scan what you own" : "\(real.cards.count) · \(money(real.total, cents: false))",
+                                tint: Color(hex: 0x6bc8ff))
+                }
+                NavigationLink { BadgeCaseView() } label: {
+                    AlbumButton(icon: "medal.fill", title: "Badge case", detail: "Medals & card backs", tint: Theme.gold)
                 }
             }
             .buttonStyle(.plain)
