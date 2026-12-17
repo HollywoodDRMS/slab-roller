@@ -88,7 +88,7 @@ struct TycoonView: View {
                     LazyVStack(spacing: 10) {
                         ForEach(shown) { s in
                             Button { shopping = s } label: { SetRow(info: s) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.springy)
                         }
                     }
                     if !data.sets.isEmpty && shown.isEmpty {
@@ -225,6 +225,7 @@ struct TycoonHeader: View {
                 .tracking(1.2)
                 .foregroundStyle(Color.white.opacity(0.6))
             Text(money(tycoon.balance))
+                .rolling(tycoon.balance)
                 .font(.system(size: 36, weight: .heavy))
                 .monospacedDigit()
                 .lineLimit(1)
@@ -400,7 +401,7 @@ struct SetShop: View {
                     .background(RoundedRectangle(cornerRadius: 12).fill(picked ? tycoonGreen.opacity(0.12) : tycoonPanel))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(picked ? tycoonGreen : tycoonLine, lineWidth: picked ? 1.5 : 1))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.springy)
             }
         }
     }
@@ -535,6 +536,8 @@ struct TycoonRip: View {
     @State private var hitStart: Date?
     @State private var packs: [OpenedPack] = []
     @State private var viewing: OwnedCard?
+    /// The little jump a hit card does when it lands on top
+    @State private var hitPop = false
 
     private var pack: OpenedPack? { packIndex < packs.count ? packs[packIndex] : nil }
     private var cardWidth: CGFloat { min(UIScreen.main.bounds.width * 0.62, 260) }
@@ -642,13 +645,23 @@ struct TycoonRip: View {
             }
             ForEach(Array(cards.enumerated()).reversed(), id: \.element.id) { i, card in
                 let depth: Int = i - gone
+                let cardLevel: Int = rarityLevel(rarityClass(card))
                 RemoteImage(urls: card.largeImages)
                     .frame(width: cardWidth, height: h)
                     .overlay {
                         if i == gone { HoloOverlay(spec: HoloSpec(card: card), sweep: true) }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: cardWidth * 0.045))
+                    .overlay {
+                        if i == gone && cardLevel >= 1 {
+                            RoundedRectangle(cornerRadius: cardWidth * 0.045)
+                                .stroke(Rarity.color(cardLevel).opacity(0.85), lineWidth: 2)
+                        }
+                    }
                     .shadow(color: Color.black.opacity(0.5), radius: 10, y: 6)
+                    .breathingGlow(Rarity.color(cardLevel), strength: Double(cardLevel) / 4, on: i == gone && cardLevel >= 1)
+                    .scaleEffect(i == gone && cardLevel >= 2 && hitPop ? 1.06 : 1)
+                    .rotation3DEffect(.degrees(i == gone && cardLevel >= 2 && hitPop ? 8 : 0), axis: (x: 0, y: 1, z: 0))
                     .rotationEffect(.degrees(i < gone ? -24 : Double(min(depth, 3)) * 1.6))
                     .offset(x: i < gone ? -UIScreen.main.bounds.width : CGFloat(min(max(depth, 0), 3)) * 5,
                             y: i < gone ? -40 : CGFloat(min(max(depth, 0), 3)) * 4)
@@ -737,6 +750,12 @@ struct TycoonRip: View {
             hitStart = Date()
             SFX.play(level >= 4 ? .ding : .reveal)
             Haptics.pull(level: level)
+            // the card jumps toward you, then settles
+            hitPop = false
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.5).delay(0.05)) { hitPop = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) { hitPop = false }
+            }
         } else {
             hitStart = nil
         }
@@ -771,8 +790,13 @@ struct TycoonRip: View {
             dismiss()
             return
         }
-        for p in packs where !p.decided { tycoon.keep(p) }
+        let kept = packs.filter { !$0.decided }
+        for p in kept { tycoon.keep(p) }
+        let pictures = kept.flatMap(\.cards).sorted { $0.price > $1.price }.prefix(5).map(\.smallImages)
         dismiss()
+        if !pictures.isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { FlyToCollection.shared.launch(Array(pictures)) }
+        }
     }
 }
 
@@ -939,7 +963,7 @@ private struct PackResultRow: View {
                             .background(Capsule().fill(Color.white.opacity(0.12)))
                             .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.springy)
                     Button {
                         tycoon.sell(pack)
                         SFX.play(.coin)
@@ -952,7 +976,7 @@ private struct PackResultRow: View {
                             .background(Capsule().fill(Color(hex: 0x17804a)))
                             .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.springy)
                 }
             }
             .padding(.horizontal, 16)
@@ -1169,7 +1193,7 @@ struct TycoonBinders: View {
                             .stroke(tycoon.stats.completedSets.contains(shelf.id) ? Theme.gold : tycoonLine,
                                     lineWidth: tycoon.stats.completedSets.contains(shelf.id) ? 1.5 : 1))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.springy)
                 }
             }
             .padding(16)

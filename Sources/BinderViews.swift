@@ -39,6 +39,8 @@ struct BinderListView: View {
                 Text("Every card you pull fills its spot, even if you sell it later. Reach 25%, 50%, 75% and 100% of a set for play money, and 50% or more for a medal.")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.soft)
+                TogetherSection()
+                    .padding(.vertical, 4)
                 NavigationLink { BadgeCaseView() } label: {
                     Label("Badge case: medals and card backs", systemImage: "medal.fill")
                         .font(.system(size: 14, weight: .semibold))
@@ -47,14 +49,14 @@ struct BinderListView: View {
                         .padding(.horizontal, 12)
                         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.springy)
                 if data.sets.isEmpty {
                     ProgressView("Loading sets…").frame(maxWidth: .infinity).padding(.top, 40)
                 }
                 LazyVStack(spacing: 10) {
                     ForEach(shown) { s in
                         NavigationLink { BinderPageView(info: s) } label: { BinderRow(info: s) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.springy)
                     }
                 }
             }

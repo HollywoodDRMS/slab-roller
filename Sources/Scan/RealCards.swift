@@ -125,7 +125,7 @@ struct RealCardsView: View {
                     }
                     .disabled(reading || !prices.ready)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.springy)
                 if !prices.ready {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
@@ -146,7 +146,7 @@ struct RealCardsView: View {
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(sorted) { card in
                             Button { picked = card } label: { RealTile(card: card) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.springy)
                         }
                     }
                 }
@@ -290,7 +290,7 @@ private struct RealCardDetail: View {
                                 .frame(minHeight: 36)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.springy)
                         }
                     }
                     .padding(14)
@@ -321,7 +321,7 @@ private struct RealCardDetail: View {
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.springy)
                 }
                 Button(role: .destructive) { confirmRemove = true } label: {
                     Text("Remove from my real cards")

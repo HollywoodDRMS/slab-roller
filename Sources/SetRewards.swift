@@ -120,7 +120,7 @@ struct BadgeCaseView: View {
                                         .foregroundStyle(b.medal.colors[1])
                                 }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.springy)
                         }
                     }
                 }

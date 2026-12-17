@@ -101,7 +101,7 @@ struct IconPicker: View {
                                 .foregroundStyle(current == icon.name ? Theme.value : .white)
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.springy)
                 }
             }
             .padding(20)

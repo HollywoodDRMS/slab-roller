@@ -350,6 +350,9 @@ begin
   update public.ladders set to_id = new_p.id where to_id = old_p.id;
   update public.live_battles set host_id = new_p.id where host_id = old_p.id;
   update public.live_battles set guest_id = new_p.id where guest_id = old_p.id;
+  update public.shared_binders set owner_id = new_p.id where owner_id = old_p.id and partner_id <> new_p.id;
+  update public.shared_binders set partner_id = new_p.id where partner_id = old_p.id and owner_id <> new_p.id;
+  update public.shared_slots set player_id = new_p.id where player_id = old_p.id;
 
   -- the old account goes, and the new one can take its name
   delete from auth.users where id = old_p.id;
@@ -362,6 +365,63 @@ begin
     else 'Moved stats and friends. ' || old_p.username || ' had no cloud save, so their cards couldn''t come along.' end;
 end $f$;
 grant execute on function public.admin_transfer(text, text, boolean) to authenticated;
+
+-- Shared binders: two friends fill one set together. Each spot remembers who found that card first.
+create table if not exists public.shared_binders (
+  id uuid primary key default gen_random_uuid(),
+  set_id text not null,
+  set_name text not null,
+  owner_id uuid not null references public.players on delete cascade,
+  partner_id uuid not null references public.players on delete cascade,
+  accepted boolean not null default false,
+  created_at timestamptz not null default now(),
+  check (owner_id <> partner_id)
+);
+alter table public.shared_binders enable row level security;
+drop policy if exists "see our binders" on public.shared_binders;
+create policy "see our binders" on public.shared_binders for select using (auth.uid() = owner_id or auth.uid() = partner_id);
+drop policy if exists "start a binder" on public.shared_binders;
+create policy "start a binder" on public.shared_binders for insert with check (
+  auth.uid() = owner_id and not accepted and exists (
+    select 1 from public.friends f
+    where (f.player_id = owner_id and f.friend_id = partner_id) or (f.player_id = partner_id and f.friend_id = owner_id)));
+drop policy if exists "accept a binder" on public.shared_binders;
+create policy "accept a binder" on public.shared_binders for update using (auth.uid() = partner_id) with check (auth.uid() = partner_id);
+drop policy if exists "leave a binder" on public.shared_binders;
+create policy "leave a binder" on public.shared_binders for delete using (auth.uid() = owner_id or auth.uid() = partner_id);
+
+create table if not exists public.shared_slots (
+  binder_id uuid not null references public.shared_binders on delete cascade,
+  card_id text not null,
+  player_id uuid not null references public.players on delete cascade,
+  found_at timestamptz not null default now(),
+  primary key (binder_id, card_id)
+);
+alter table public.shared_slots enable row level security;
+drop policy if exists "see our spots" on public.shared_slots;
+create policy "see our spots" on public.shared_slots for select using (
+  exists (select 1 from public.shared_binders b where b.id = binder_id and (auth.uid() = b.owner_id or auth.uid() = b.partner_id)));
+
+-- Adds your cards to a shared binder. Whoever found a card first keeps its spot.
+create or replace function public.add_shared_cards(binder uuid, cards jsonb) returns int
+  language plpgsql security definer set search_path = public as $f$
+declare n int;
+begin
+  if not exists (select 1 from public.shared_binders b
+                 where b.id = binder and b.accepted and auth.uid() in (b.owner_id, b.partner_id)) then
+    return 0;
+  end if;
+  insert into public.shared_slots (binder_id, card_id, player_id, found_at)
+    select binder, c->>'id', auth.uid(), coalesce((c->>'at')::timestamptz, now())
+    from jsonb_array_elements(cards) c
+    where coalesce(c->>'id', '') <> ''
+  on conflict (binder_id, card_id) do update
+    set player_id = excluded.player_id, found_at = excluded.found_at
+    where excluded.found_at < public.shared_slots.found_at;
+  get diagnostics n = row_count;
+  return n;
+end $f$;
+grant execute on function public.add_shared_cards(uuid, jsonb) to authenticated;
 
 notify pgrst, 'reload schema';
 """

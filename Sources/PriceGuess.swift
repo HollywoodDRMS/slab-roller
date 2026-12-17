@@ -190,7 +190,7 @@ struct PriceGuessView: View {
                 .scaleEffect(chosen ? 1.04 : 1)
                 .animation(.spring(response: 0.3, dampingFraction: 0.6), value: picked)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.springy)
     }
 
     private var summary: some View {

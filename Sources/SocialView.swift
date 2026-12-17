@@ -144,7 +144,7 @@ private struct MeCard: View {
                         .frame(minHeight: 30)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.springy)
                     .accessibilityLabel("Change username")
                     Text("Collection \(money(me.collection_value)) · Tycoon \(money(me.tycoon_net_worth))")
                         .font(.system(size: 12)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.7)
@@ -194,7 +194,7 @@ private struct LeaderboardList: View {
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.springy)
             }
         }
     }
@@ -255,7 +255,7 @@ private struct FriendsList: View {
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.springy)
             }
         }
     }

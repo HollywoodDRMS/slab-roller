@@ -131,7 +131,7 @@ struct EventStrip: View {
                             chip(d.icon, "Claim \(d.data.count ?? 1) free \(Packs.tiers.first { $0.id == d.data.tier }?.name ?? "pack")",
                                  Theme.green, ends: d.ends)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.springy)
                     }
                     ForEach(events.challenges) { c in
                         chip(events.claimed(c) ? "checkmark.seal.fill" : c.icon,

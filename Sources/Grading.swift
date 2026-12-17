@@ -474,7 +474,7 @@ struct GradeSheet: View {
                     .foregroundStyle(service == s ? Color.black : Color.white)
                     .background(RoundedRectangle(cornerRadius: 12).fill(service == s ? Color(hex: 0x5ee39b) : Color.white.opacity(0.05)))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.springy)
             }
         }
         .padding(4)

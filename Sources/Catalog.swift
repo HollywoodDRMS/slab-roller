@@ -24,12 +24,6 @@ enum Theme {
     static let gold = Color(hex: 0xd9a72a)
 }
 
-struct AppBackground: View {
-    var body: some View {
-        RadialGradient(colors: [Theme.bgTop, Theme.bg], center: .top, startRadius: 0, endRadius: 700)
-            .ignoresSafeArea()
-    }
-}
 
 func money(_ value: Double, cents: Bool = true) -> String {
     let f = NumberFormatter()

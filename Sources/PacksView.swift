@@ -13,6 +13,7 @@ struct BalancePill: View {
                 Text(money(store.balance))
                     .padding(.horizontal, 12).padding(.vertical, 7)
                     .monospacedDigit()
+                    .rolling(store.balance)
                 Image(systemName: "arrow.counterclockwise")
                     .font(.system(size: 13, weight: .bold))
                     .padding(.horizontal, 10).padding(.vertical, 7)

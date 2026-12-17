@@ -418,7 +418,7 @@ struct CardBackPicker: View {
                                 }
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.springy)
                     }
                 }
                 .padding(.top, 4)

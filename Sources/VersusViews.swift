@@ -42,7 +42,7 @@ struct VersusHub: View {
                 .background(LinearGradient(colors: [Color(hex: 0x8a3fd8), Color(hex: 0x4a1f9e)], startPoint: .leading, endPoint: .trailing),
                             in: RoundedRectangle(cornerRadius: 14))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.springy)
             .disabled(online.friends.isEmpty)
             if !online.liveBattles.isEmpty {
                 Text("Live battles").font(.system(size: 17, weight: .heavy)).padding(.top, 4)
@@ -101,7 +101,7 @@ struct VersusHub: View {
             .background(LinearGradient(colors: [color, color.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing),
                         in: RoundedRectangle(cornerRadius: 14))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.springy)
     }
 }
 
@@ -649,7 +649,7 @@ struct LadderPlay: View {
                                 .foregroundStyle(revealed ? (i == best ? Theme.value : Color(hex: 0xff8a8a)) : Theme.soft)
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.springy)
                     .disabled(revealed)
                     .scaleEffect(chosen ? 1.05 : 1)
                     .animation(.spring(response: 0.3, dampingFraction: 0.6), value: revealed)
@@ -749,7 +749,7 @@ struct BattleRipSummary: View {
                                 Text(money(c.price)).font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.value)
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.springy)
                     }
                 }
                 .padding(.horizontal, 16)

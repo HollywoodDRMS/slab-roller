@@ -391,10 +391,10 @@ struct ShopFront: View {
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                 ForEach(cards) { card in
-                    Button { viewing = card } label: { caseSlot(card) }.buttonStyle(.plain)
+                    Button { viewing = card } label: { caseSlot(card) }.buttonStyle(.springy)
                 }
                 ForEach(0..<max(0, shop.slots - cards.count), id: \.self) { _ in
-                    Button { picking = true } label: { emptySlot }.buttonStyle(.plain)
+                    Button { picking = true } label: { emptySlot }.buttonStyle(.springy)
                 }
             }
             if cards.isEmpty {
@@ -475,7 +475,7 @@ struct ShopFront: View {
                                 .background(Theme.green, in: Capsule()).foregroundStyle(.white)
                                 .contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.springy)
                         .opacity(tycoon.balance < offer.ask ? 0.45 : 1)
                         .disabled(tycoon.balance < offer.ask)
                         Button { shop.decline(offer) } label: {
@@ -485,7 +485,7 @@ struct ShopFront: View {
                                 .background(Capsule().stroke(Color.white.opacity(0.14)))
                                 .contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.springy)
                     }
                 }
                 .padding(10)

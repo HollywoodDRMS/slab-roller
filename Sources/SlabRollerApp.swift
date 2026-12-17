@@ -13,6 +13,7 @@ struct SlabRollerApp: App {
     @ObservedObject private var events = Events.shared
     @ObservedObject private var updates = Updates.shared
     @ObservedObject private var cloud = CloudSave.shared
+    @ObservedObject private var fly = FlyToCollection.shared
     @State private var showRestore = false
     private let poller = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
     /// Lets the screenshot step open a chosen tab (e.g. launch with "-startTab 1")
@@ -31,19 +32,25 @@ struct SlabRollerApp: App {
         WindowGroup {
             TabView(selection: $tab) {
                 PacksView()
+                    .tabEnter(tab == 0)
                     .tabItem { Label("Packs", systemImage: "rectangle.portrait.on.rectangle.portrait.fill") }
                     .tag(0)
                 TycoonView()
+                    .tabEnter(tab == 4)
                     .tabItem { Label("Tycoon", systemImage: "building.columns.fill") }
                     .tag(4)
                 SocialView()
+                    .tabEnter(tab == 1)
                     .tabItem { Label("Friends", systemImage: "person.2.fill") }
                     .tag(1)
                 // Forge lives inside Collection now (the hammer button)
                 CollectionView()
+                    .tabEnter(tab == 2)
                     .tabItem { Label("Collection", systemImage: "square.grid.2x2.fill") }
+                    .badge(fly.unseen)
                     .tag(2)
                 SettingsView()
+                    .tabEnter(tab == 3)
                     .tabItem { Label("More", systemImage: "gearshape.fill") }
                     .tag(3)
             }
@@ -95,6 +102,7 @@ struct SlabRollerApp: App {
                 Task {
                     await online.poll(store: store, tycoon: tycoon, data: tycoonData)
                     await cloud.upload(online: online)   // only every few minutes, and only if something changed
+                    await SharedBinders.shared.contribute(online: online, data: tycoonData)   // every 2 minutes
                 }
             }
             // time played: counts only while the app is on screen
@@ -119,6 +127,8 @@ struct SlabRollerApp: App {
             }
             .sheet(item: $events.announcement) { e in AnnouncementView(event: e) }
             .overlay(alignment: .top) { UpdateBanner() }
+            .overlay { FlyingCardsOverlay() }
+            .onChange(of: tab) { now in if now == 2 { fly.unseen = 0 } }
             .onReceive(cloud.$waiting) { from in if from != nil { showRestore = true } }
             .sheet(isPresented: $showRestore) {
                 RestoreWaitingView(from: cloud.waiting ?? "your old account")

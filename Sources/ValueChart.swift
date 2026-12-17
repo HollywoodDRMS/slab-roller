@@ -131,6 +131,7 @@ struct ValueChartCard: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Collection value").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.soft)
                 Text(money(last, cents: false)).font(.system(size: 22, weight: .heavy)).monospacedDigit()
+                    .rolling(last)
                 if recent.count > 1 {
                     HStack(spacing: 3) {
                         Image(systemName: up ? "arrow.up.right" : "arrow.down.right").font(.system(size: 10, weight: .bold))

@@ -638,7 +638,7 @@ private struct RipResult: View {
                     .background(Capsule().stroke(Theme.value.opacity(0.45), lineWidth: 1.5))
                     .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.springy)
             }
             Spacer(minLength: 0)
             footer
@@ -882,14 +882,14 @@ struct OpeningView: View {
                             owned: Set(store.pulls.map { $0.id }),
                             balance: store.balance, canOpenAgain: !tier.free && store.canOpen(tier, count: count),
                             sellValue: { store.sellValue($0) },
-                            onSellAll: { sellAll() }, onKeep: { dismiss() }, onAgain: { begin() },
+                            onSellAll: { sellAll() }, onKeep: { keepAndFly(pulls) }, onAgain: { begin() },
                             onOpen: { viewing = $0 })
                     .transition(.opacity)
             } else if phase == .result, let pull {
                 RipResult(pull: pull, tier: tier, start: resultStart, sold: sold,
                           sellValue: store.sellValue(pull), balance: store.balance,
                           canOpenAgain: !tier.free && store.canOpen(tier),
-                          onSell: { sellNow(pull) }, onKeep: { dismiss() }, onAgain: { begin() })
+                          onSell: { sellNow(pull) }, onKeep: { keepAndFly([pull]) }, onAgain: { begin() })
                     .transition(.opacity)
             }
             hints
@@ -905,6 +905,18 @@ struct OpeningView: View {
         )
         .onAppear { begin() }
         .fullScreenCover(item: $viewing) { p in PullViewer(pull: p) }
+    }
+
+    /// Close, and send the kept cards flying into the Collection tab
+    private func keepAndFly(_ kept: [PackPull]) {
+        let owned = Set(store.pulls.map(\.id))
+        let pictures = kept.filter { owned.contains($0.id) }
+            .sorted { $0.price > $1.price }
+            .map { cardImages(imageID: $0.imageID, imageURL: $0.imageURL, large: false) }
+        dismiss()
+        if !pictures.isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { FlyToCollection.shared.launch(pictures) }
+        }
     }
 
     /// "2 of 5" and a Skip button while opening several packs
@@ -1054,6 +1066,7 @@ struct OpeningView: View {
                 Text(money(store.balance))
                     .font(.system(size: 14, weight: .semibold))
                     .monospacedDigit()
+                    .rolling(store.balance)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
                     .background(Capsule().fill(Color.white.opacity(0.1)))

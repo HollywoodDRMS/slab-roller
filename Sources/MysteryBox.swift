@@ -104,7 +104,7 @@ struct MysteryBoxView: View {
         ScrollView {
             VStack(spacing: 16) {
                 ForEach(MysteryTier.all) { t in
-                    Button { tier = t } label: { tierCard(t) }.buttonStyle(.plain)
+                    Button { tier = t } label: { tierCard(t) }.buttonStyle(.springy)
                 }
                 Button { odds = true } label: {
                     Label("What's inside \(tier.name)", systemImage: "eye").font(.system(size: 14, weight: .semibold))

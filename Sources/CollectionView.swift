@@ -169,7 +169,7 @@ struct CollectionView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
             NavigationLink { ValueChartView() } label: { ValueChartCard() }
-                .buttonStyle(.plain)
+                .buttonStyle(.springy)
             HStack(spacing: 10) {
                 NavigationLink { BinderListView() } label: {
                     AlbumButton(icon: "books.vertical.fill", title: "Set binders",
@@ -180,7 +180,7 @@ struct CollectionView: View {
                                 detail: "Find all \(Facts.shared.speciesCount)", tint: Color(hex: 0xff6b6b))
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.springy)
             HStack(spacing: 10) {
                 NavigationLink { RealCardsView() } label: {
                     AlbumButton(icon: "camera.viewfinder", title: "My real cards",
@@ -191,9 +191,9 @@ struct CollectionView: View {
                     AlbumButton(icon: "medal.fill", title: "Badge case", detail: "Medals & backs", tint: Theme.gold)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.springy)
             HStack(alignment: .firstTextBaseline) {
-                Text(money(shelfValue, cents: false))
+                Text(money(shelfValue, cents: false)).rolling(shelfValue)
                     .font(.system(size: 28, weight: .bold))
                     .foregroundStyle(Theme.value)
                 Text(section == .pulls ? "pack pulls · sellable" : "showcase · not sellable")
@@ -225,7 +225,7 @@ struct CollectionView: View {
                 Button { tapPull(pull) } label: {
                     PullTile(pull: pull, forgeMark: forging ? picked.contains(pull.id) : nil)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.springy)
             }
         }
     }
@@ -239,7 +239,7 @@ struct CollectionView: View {
         LazyVGrid(columns: columns, spacing: 12) {
             ForEach(sortedCerts) { cert in
                 Button { selectedCert = cert } label: { CertTile(cert: cert) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.springy)
             }
         }
     }
@@ -253,7 +253,7 @@ struct CollectionView: View {
         LazyVGrid(columns: columns, spacing: 12) {
             ForEach(sorted) { slab in
                 Button { selected = slab } label: { SlabTile(slab: slab) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.springy)
             }
         }
     }
@@ -642,11 +642,18 @@ private struct AlbumButton: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(tint.opacity(0.15)))
+            ZStack {
+                Circle()
+                    .fill(LinearGradient(colors: [tint.opacity(0.35), tint.opacity(0.1)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                Circle()
+                    .stroke(LinearGradient(colors: [Color.white.opacity(0.35), tint.opacity(0.2)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                Image(systemName: icon)
+                    .font(.system(size: 17, weight: .semibold))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(LinearGradient(colors: [Color.white, tint], startPoint: .top, endPoint: .bottom))
+            }
+            .frame(width: 38, height: 38)
+            .shadow(color: tint.opacity(0.35), radius: 6)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(size: 15, weight: .bold))
                 Text(detail).font(.system(size: 11)).foregroundStyle(Theme.soft).lineLimit(1)
@@ -655,7 +662,13 @@ private struct AlbumButton: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+        .background(
+            RoundedRectangle(cornerRadius: 14).fill(Theme.panel)
+                .overlay(alignment: .topLeading) {
+                    RadialGradient(colors: [tint.opacity(0.16), .clear], center: .topLeading, startRadius: 0, endRadius: 120)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                }
+        )
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: 1))
     }
 }
