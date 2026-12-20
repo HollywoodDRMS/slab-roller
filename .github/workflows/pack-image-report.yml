@@ -17,6 +17,7 @@ jobs:
           pip install pillow >/dev/null
           curl -sfL -o index.json "https://raw.githubusercontent.com/${{ github.repository }}/pool/sets/index.json"
           python3 tools/pack_image_report.py index.json report
+          python3 tools/pack_clean_preview.py index.json report
       - name: Save to the diagnostics branch
         run: |
           cd report
