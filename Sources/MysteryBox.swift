@@ -175,7 +175,7 @@ struct MysteryBoxView: View {
             var seen = Set<URL>()
             let lists = strip.map { $0.1.imageURLs }.filter { $0.first.map { seen.insert($0).inserted } ?? false }
             await withTaskGroup(of: Void.self) { group in
-                for urls in lists { group.addTask { _ = await PackArt.load(urls) } }
+                for urls in lists { group.addTask { _ = await PackPictures.load(urls) } }
                 group.addTask { try? await Task.sleep(nanoseconds: 2_500_000_000) }
                 await group.next()
                 group.cancelAll()

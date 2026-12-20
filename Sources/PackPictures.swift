@@ -9,7 +9,7 @@ import UIKit
 // space is trimmed so every pack fills its spot the same way. Cleaned pictures are saved on the
 // phone, so this happens only once per pack.
 
-enum PackArt {
+enum PackPictures {
     static let memory: NSCache<NSURL, UIImage> = {
         let cache = NSCache<NSURL, UIImage>()
         cache.countLimit = 150
@@ -179,7 +179,7 @@ struct PackImage<Placeholder: View>: View {
     init(urls: [URL], @ViewBuilder placeholder: @escaping () -> Placeholder) {
         self.urls = urls
         self.placeholder = placeholder
-        _image = State(initialValue: PackArt.cached(urls))
+        _image = State(initialValue: PackPictures.cached(urls))
     }
 
     var body: some View {
@@ -191,7 +191,7 @@ struct PackImage<Placeholder: View>: View {
             }
         }
         .task(id: urls) {
-            if image == nil { image = await PackArt.load(urls) }
+            if image == nil { image = await PackPictures.load(urls) }
         }
     }
 }
