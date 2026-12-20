@@ -11,9 +11,44 @@ enum PictureCache {
 
     /// Downloads a picture ahead of time (first link that works) so it's ready when needed
     static func prefetch(_ urls: [URL]) {
-        Task {
-            for url in urls {
-                if memory.object(forKey: url as NSURL) != nil { return }
+        Task { await fetch(urls) }
+    }
+
+    /// Downloads every list's picture and waits until they're all ready, or until the time runs out
+    /// (so a slow connection never leaves you stuck: those cards just load on screen like before)
+    static func ready(_ lists: [[URL]], timeout: Double = 8) async {
+        let lists = lists.filter { !$0.isEmpty && !has($0) }
+        if lists.isEmpty { return }
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask {
+                await withTaskGroup(of: Void.self) { each in
+                    for urls in lists { each.addTask { await fetch(urls) } }
+                }
+            }
+            group.addTask { try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000)) }
+            await group.next()
+            group.cancelAll()
+        }
+    }
+
+    /// Is one of these links already in memory?
+    static func has(_ urls: [URL]) -> Bool {
+        urls.contains { memory.object(forKey: $0 as NSURL) != nil }
+    }
+
+    /// Loads the first link that works into memory (two tries each)
+    static func fetch(_ urls: [URL]) async {
+        if has(urls) { return }
+        for url in urls {
+            if url.isFileURL {
+                if let picture = UIImage(contentsOfFile: url.path) {
+                    memory.setObject(picture, forKey: url as NSURL)
+                    return
+                }
+                continue
+            }
+            for attempt in 0..<2 {
+                if Task.isCancelled { return }
                 var request = URLRequest(url: url)
                 request.timeoutInterval = 20
                 if let (data, response) = try? await URLSession.shared.data(for: request),
@@ -24,6 +59,7 @@ enum PictureCache {
                     memory.setObject(ready, forKey: url as NSURL)
                     return
                 }
+                if attempt == 0 { try? await Task.sleep(nanoseconds: 400_000_000) }
             }
         }
     }

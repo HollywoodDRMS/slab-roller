@@ -538,6 +538,10 @@ struct TycoonRip: View {
     @State private var viewing: OwnedCard?
     /// The little jump a hit card does when it lands on top
     @State private var hitPop = false
+    /// Packs whose card pictures are downloaded
+    @State private var readyPacks: Set<Int> = []
+    /// The pack was tapped before its pictures were ready: rip it as soon as they are
+    @State private var waitingToTear = false
 
     private var pack: OpenedPack? { packIndex < packs.count ? packs[packIndex] : nil }
     private var cardWidth: CGFloat { min(UIScreen.main.bounds.width * 0.62, 260) }
@@ -568,6 +572,7 @@ struct TycoonRip: View {
         .foregroundStyle(Color.white)
         .onAppear {
             packs = opened.packs
+            prepare(0)
             if TycoonView.auto > 0 { autoPlay() }
         }
         .fullScreenCover(item: $viewing) { c in TycoonCardViewer(card: c, owned: false) }
@@ -621,10 +626,14 @@ struct TycoonRip: View {
             }
             VStack {
                 Spacer()
-                Text(torn ? "" : "Tap the pack to rip it")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.55))
-                    .padding(.bottom, 50)
+                if waitingToTear && !torn {
+                    GettingReady().padding(.bottom, 44)
+                } else {
+                    Text(torn ? "" : "Tap the pack to rip it")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.55))
+                        .padding(.bottom, 50)
+                }
             }
         }
         .contentShape(Rectangle())
@@ -711,9 +720,31 @@ struct TycoonRip: View {
 
     // MARK: Steps
 
+    /// Downloads a pack's card pictures; rips it right away if it was tapped while waiting
+    private func prepare(_ index: Int) {
+        guard index < packs.count, !readyPacks.contains(index) else { return }
+        let lists = packs[index].cards.map(\.largeImages)
+        Task { @MainActor in
+            await PictureCache.ready(lists)
+            readyPacks.insert(index)
+            if waitingToTear && index == packIndex {
+                waitingToTear = false
+                tear()
+            }
+        }
+    }
+
     private func tear() {
-        SFX.play(.tear)
         guard !torn else { return }
+        // wait for every card picture in this pack, so none shows up blank
+        if !readyPacks.contains(packIndex) {
+            waitingToTear = true
+            prepare(packIndex)
+            return
+        }
+        SFX.play(.tear)
+        // start on the next pack's pictures while this one is looked at
+        prepare(packIndex + 1)
         tearStart = Date()
         Haptics.impact(.rigid)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
@@ -776,7 +807,9 @@ struct TycoonRip: View {
         tearStart = nil
         hitStart = nil
         gone = 0
+        waitingToTear = false
         withAnimation { stage = .pack }
+        prepare(packIndex)
     }
 
     private func showResults() {

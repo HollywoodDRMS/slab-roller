@@ -805,6 +805,10 @@ struct OpeningView: View {
     @State private var heroScale: CGFloat = 1
     @State private var heroOpacity: Double = 1
     @State private var cutProgress: CGFloat = 0
+    /// The card pictures are still downloading: the pack waits before it can be ripped
+    @State private var gettingReady = false
+    /// What to do once the pictures are ready
+    @State private var whenReady: (() -> Void)?
     /// Swipe to rip: waiting for a finger to drag across the pack
     @State private var waitingForTear = false
     @State private var tearStartX: CGFloat?
@@ -1033,6 +1037,9 @@ struct OpeningView: View {
                 Text("Tap a pack to open it").padding(.top, 78)
             }
             Spacer()
+            if phase == .cut && gettingReady {
+                GettingReady()
+            }
             if phase == .cut && waitingForTear && cutProgress < 0.05 {
                 VStack(spacing: 8) {
                     SwipeHint()
@@ -1116,9 +1123,16 @@ struct OpeningView: View {
         ring = false
         glowPulse = false
         tracePhase = 0
+        gettingReady = false
+        whenReady = nil
         if autoRun {
             after(6, run) { pick(2) }
         }
+    }
+
+    /// Runs now if the card pictures are ready, otherwise as soon as they are
+    private func afterReady(_ work: @escaping () -> Void) {
+        if gettingReady { whenReady = work } else { work() }
     }
 
     /// A pack was tapped: pay for it, decide the pull, start the cut
@@ -1135,20 +1149,33 @@ struct OpeningView: View {
         pulls = opened
         current = 0
         pull = p
-        for each in opened { PictureCache.prefetch(each.largeImages) }
+        let run = token
+        // download every card picture before the rip goes on, so no card shows up blank
+        gettingReady = true
+        let lists = opened.map(\.largeImages)
+        Task { @MainActor in
+            await PictureCache.ready(lists)
+            guard run == token else { return }
+            gettingReady = false
+            let next = whenReady
+            whenReady = nil
+            next?()
+        }
+        if opened.count > 1 { for each in opened { PictureCache.prefetch(each.smallImages) } }
         let landing = Rarity.index(for: p.price, in: tier)
         sequence = Rarity.teaseSequence(ending: landing, faces: SpinningCover.halfTurns + 1)
 
         if reduceMotion {
             // no spinning or flashing: go straight to the card
-            phase = .reveal
-            revealStart = Date.distantPast
-            revealed = true
-            badgeIn = true
+            afterReady {
+                phase = .reveal
+                revealStart = Date.distantPast
+                revealed = true
+                badgeIn = true
+            }
             return
         }
 
-        let run = token
         let drift = PackRow.drift(at: Date(), since: chooseStart)
         heroX = (CGFloat(i) - 2) * (PackRow.packWidth + PackRow.spacing) + drift
         heroY = rowY - (PackRow.reflection + 4) / 2
@@ -1169,9 +1196,9 @@ struct OpeningView: View {
         }
         // swipe across the pack to rip it (or tap); the screenshot step and multi-pack opening rip by themselves
         if autoRun || UserDefaults.standard.object(forKey: "swipeToRip") as? Bool == false {
-            after(0.65, run) { finishCut() }
+            after(0.65, run) { afterReady { finishCut() } }
         } else {
-            after(0.6, run) { waitingForTear = true }
+            after(0.6, run) { afterReady { waitingForTear = true } }
         }
     }
 
@@ -1389,6 +1416,29 @@ struct OpeningView: View {
     }
 }
 
+
+/// Shown under the pack while the card pictures finish downloading
+struct GettingReady: View {
+    @State private var shown = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView().tint(.white)
+            Text("Getting your cards ready")
+        }
+        .font(.system(size: 15, weight: .medium))
+        .foregroundStyle(Color.white.opacity(0.7))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .background(Capsule().fill(Color.white.opacity(0.1)))
+        // only show up if it takes a moment, so a fast connection never sees it flash
+        .opacity(shown ? 1 : 0)
+        .task {
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            withAnimation(.easeOut(duration: 0.25)) { shown = true }
+        }
+    }
+}
 
 /// A finger sliding left to right, for "swipe to rip"
 private struct SwipeHint: View {
