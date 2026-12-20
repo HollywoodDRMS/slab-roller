@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(__file__))
 from pack_image_report import get  # noqa: E402
 
-HARD, SOFT, BORDER_SHARE = 26, 60, 0.6
+HARD, SOFT, BAND, LINE = 12, 40, 0.03, 0.97
 
 
 def clean(src):
@@ -22,40 +22,56 @@ def clean(src):
     im = im.resize((w, h), Image.LANCZOS)
     px = im.load()
 
+    def blank(x, y):
+        r, g, b, a = px[x, y]
+        return a < 20 or min(r, g, b) >= 235
+
+    # 1. trim whole rows and columns that are (almost) all white or see-through
+    def col_blank(x): return sum(blank(x, y) for y in range(h)) >= LINE * h
+    def row_blank(y): return sum(blank(x, y) for x in range(w)) >= LINE * w
+    left, right, top, bottom = 0, w - 1, 0, h - 1
+    while left < right and col_blank(left): left += 1
+    while right > left and col_blank(right): right -= 1
+    while top < bottom and row_blank(top): top += 1
+    while bottom > top and row_blank(bottom): bottom -= 1
+    trimmed = (left, top, right, bottom) != (0, 0, w - 1, h - 1)
+    im = im.crop((left, top, right + 1, bottom + 1))
+    w, h = im.size
+    px = im.load()
+
+    # 2. clear pure-white specks touching the edge, only within a thin band
+    band = max(2, int(min(w, h) * BAND))
+
     def dist(x, y):
         r, g, b, a = px[x, y]
         return 0 if a < 20 else 255 - min(r, g, b)
 
-    border = [(x, 0) for x in range(w)] + [(x, h - 1) for x in range(w)] + [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)]
-    light = [p for p in border if px[p][3] < 20 or min(px[p][:3]) > 215]
-    changed = False
-    if len(light) / len(border) > BORDER_SHARE:
-        gone = [[False] * h for _ in range(w)]
-        q = deque()
-        for x, y in light:
-            if dist(x, y) <= HARD and not gone[x][y]:
-                gone[x][y] = True
-                q.append((x, y))
-        while q:
-            x, y = q.popleft()
-            for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
-                if 0 <= nx < w and 0 <= ny < h and not gone[nx][ny] and dist(nx, ny) <= HARD:
-                    gone[nx][ny] = True
-                    q.append((nx, ny))
-        for y in range(h):
-            for x in range(w):
-                if gone[x][y]:
-                    px[x, y] = (0, 0, 0, 0)
-                    continue
-                near = (x > 0 and gone[x - 1][y]) or (x < w - 1 and gone[x + 1][y]) or (y > 0 and gone[x][y - 1]) or (y < h - 1 and gone[x][y + 1])
-                d = dist(x, y)
-                if near and d < SOFT:
-                    a = max(0.0, min(1.0, (d - HARD) / (SOFT - HARD)))
-                    r, g, b, al = px[x, y]
-                    px[x, y] = (r, g, b, int(al * a))
-        changed = True
+    def in_band(x, y): return x < band or y < band or x >= w - band or y >= h - band
+    gone = set()
+    q = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            if dist(x, y) <= HARD and (x, y) not in gone: gone.add((x, y)); q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            if dist(x, y) <= HARD and (x, y) not in gone: gone.add((x, y)); q.append((x, y))
+    while q:
+        x, y = q.popleft()
+        for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in gone and in_band(nx, ny) and dist(nx, ny) <= HARD:
+                gone.add((nx, ny)); q.append((nx, ny))
+    for (x, y) in gone:
+        px[x, y] = (0, 0, 0, 0)
+    for (x, y) in list(gone):
+        for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in gone:
+                d = dist(nx, ny)
+                if d < SOFT:
+                    r, g, b, a = px[nx, ny]
+                    px[nx, ny] = (r, g, b, int(a * max(0.0, (d - HARD) / (SOFT - HARD))))
+    changed = trimmed or len(gone) > 0
     box = im.split()[3].point(lambda v: 255 if v > 24 else 0).getbbox()
-    if not box or (box[2] - box[0]) * (box[3] - box[1]) < w * h * 0.08:
+    if not box:
         return src.convert("RGBA"), False
     return im.crop(box), changed
 
