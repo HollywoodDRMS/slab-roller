@@ -67,11 +67,27 @@ final class ScreenSweep: XCTestCase {
         Screen(name: "ar-slab", args: ["-startTab", "2", "-seedPack", "9", "-autoTilt", "1", "-autoAR", "1"], wait: 14, pages: 1),  // last: the AR view can stop the whole check on the simulator
     ]
 
-    func testEveryScreen() throws {
+    /// The screens are checked in small groups, one test each, with a time limit per test:
+    /// if one screen freezes, only its own group stops and the rest still get checked
+    static let groupSize = 7
+
+    func test01() { sweep(group: 0) }
+    func test02() { sweep(group: 1) }
+    func test03() { sweep(group: 2) }
+    func test04() { sweep(group: 3) }
+    func test05() { sweep(group: 4) }
+    func test06() { sweep(group: 5) }
+    func test07() { sweep(group: 6) }
+    func test08() { sweep(group: 7) }
+    func test09() { sweep(group: 8) }
+
+    private func sweep(group: Int) {
         continueAfterFailure = true
         var problems: [String] = []
         let only = ProcessInfo.processInfo.environment["SWEEP_ONLY"].map { Set($0.split(separator: ",").map(String.init)) }
-        for screen in Self.screens where only == nil || only!.contains(screen.name) {
+        let mine = Self.screens.enumerated().filter { $0.offset / Self.groupSize == group }.map(\.element)
+        if mine.isEmpty { return }
+        for screen in mine where only == nil || only!.contains(screen.name) {
             let app = XCUIApplication()
             // skip the startup download (its bar comes and goes and confuses the checks), except on the Updates screen
             app.launchArguments = screen.args + (screen.name == "updates" ? [] : ["-noUpdateCheck", "1"])
@@ -142,7 +158,7 @@ final class ScreenSweep: XCTestCase {
         for p in problems { print("SWEEP: \(p)") }
         print("SWEEP-REPORT-END (\(problems.count) problems)")
         let report = XCTAttachment(string: problems.joined(separator: "\n"))
-        report.name = "report"
+        report.name = "report-\(group + 1)"
         report.lifetime = .keepAlways
         add(report)
     }

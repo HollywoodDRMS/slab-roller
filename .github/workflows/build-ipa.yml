@@ -175,7 +175,8 @@ jobs:
           path: SlabRoller.ipa
 
       - name: Publish as a release
-        if: github.ref == 'refs/heads/main'
+        # a run started by hand is only for checking screens: it doesn't replace the app
+        if: github.ref == 'refs/heads/main' && github.event_name != 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -187,6 +188,7 @@ jobs:
 
       - name: Check every screen on a virtual iPhone 17 Pro (same screen size as the 18 Pro)
         continue-on-error: true
+        timeout-minutes: 100
         run: |
           set -o pipefail
           mkdir -p shots/ui
@@ -196,6 +198,7 @@ jobs:
             -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest' \
             -derivedDataPath build-sim -resultBundlePath ui.xcresult \
             -collect-test-diagnostics never \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 540 -maximum-test-execution-time-allowance 600 \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "SWEEP|error:|Test Case|\*\* TEST" | head -n 400 || true
           grep -E "^SWEEP" test.log > shots/sweep-report.txt || true
@@ -231,7 +234,10 @@ jobs:
             sleep 3
             xcrun simctl launch "$udid" com.slabroller.app -startTab 0 -startPack 5 -autoOpen 1 -ciBalance 5000
             sleep 30
-            kill -INT $rec; wait $rec || true
+            kill -INT $rec
+            # don't wait forever if the recorder won't stop
+            ( sleep 25; kill -9 $rec 2>/dev/null ) &
+            wait $rec || true
           fi
           ls -la shots shots/ui | head -n 120
 
