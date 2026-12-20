@@ -208,7 +208,7 @@ struct MedalView: View {
             Circle()
                 .fill(Color.black.opacity(0.35))
                 .padding(size * 0.12)
-            RemoteImage(urls: art) {
+            PackImage(urls: art) {
                 Image(systemName: "star.fill").font(.system(size: size * 0.3)).foregroundStyle(.white.opacity(0.8))
             }
             .frame(width: size * 0.42, height: size * 0.6)

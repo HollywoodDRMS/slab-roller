@@ -148,7 +148,7 @@ private struct BinderCover: View {
                         .scaledToFit()
                         .padding(.leading, 9).padding(.trailing, 3).padding(.vertical, 3)
                 } else {
-                    RemoteImage(urls: packArt) { Color.clear }
+                    PackImage(urls: packArt) { Color.clear }
                         .frame(width: w - 8, height: h)
                         .clipped()
                         .saturation(0.35)

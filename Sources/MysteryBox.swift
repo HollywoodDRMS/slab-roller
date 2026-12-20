@@ -172,9 +172,10 @@ struct MysteryBoxView: View {
         loading = true
         Task {
             // load the pack pictures first, so the strip isn't blank while it spins (2.5 s at most)
-            let urls = Array(Set(strip.compactMap { $0.1.imageURLs.first }))
+            var seen = Set<URL>()
+            let lists = strip.map { $0.1.imageURLs }.filter { $0.first.map { seen.insert($0).inserted } ?? false }
             await withTaskGroup(of: Void.self) { group in
-                for url in urls { group.addTask { _ = try? await URLSession.shared.data(from: url) } }
+                for urls in lists { group.addTask { _ = await PackArt.load(urls) } }
                 group.addTask { try? await Task.sleep(nanoseconds: 2_500_000_000) }
                 await group.next()
                 group.cancelAll()
@@ -279,7 +280,7 @@ struct MysterySpin: View {
 
     private func packTile(_ item: (TycoonSetInfo, TycoonProduct), highlight: Bool) -> some View {
         VStack(spacing: 6) {
-            RemoteImage(urls: item.1.imageURLs)
+            PackImage(urls: item.1.imageURLs)
                 .aspectRatio(contentMode: .fit)
                 .frame(width: itemW, height: 140)
             Text(money(item.1.price, cents: false)).font(.system(size: 12, weight: .bold))

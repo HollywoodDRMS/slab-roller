@@ -17,7 +17,7 @@ enum PackArt {
     }()
 
     private static var folder: URL {
-        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("packart-v1")
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("packart-v2")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
@@ -62,75 +62,93 @@ enum PackArt {
         return nil
     }
 
-    /// Removes the light background touching the edges and trims the empty space around the pack
-    static func clean(_ source: UIImage) -> UIImage? {
+    /// Trims the white space around the pack, then clears the pure white left right at the edges.
+    /// Matches tools/pack_clean_preview.py, which was checked on every pack picture.
+    nonisolated static func clean(_ source: UIImage) -> UIImage? {
         guard let cg = source.cgImage else { return nil }
         let scale = min(1, 900 / Double(max(cg.width, cg.height)))
-        let w = max(1, Int(Double(cg.width) * scale)), h = max(1, Int(Double(cg.height) * scale))
-        var px = [UInt8](repeating: 0, count: w * h * 4)
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        ctx.interpolationQuality = .high
-        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
-
-        // what's around the edge?
-        var border: [Int] = []
-        for x in 0..<w { border.append(x); border.append((h - 1) * w + x) }
-        for y in 0..<h { border.append(y * w); border.append(y * w + w - 1) }
-        let lightBorder = border.filter { i in
-            let o = i * 4
-            return px[o + 3] < 20 || (px[o] > 215 && px[o + 1] > 215 && px[o + 2] > 215)
+        let fullW = max(1, Int(Double(cg.width) * scale)), fullH = max(1, Int(Double(cg.height) * scale))
+        var full = [UInt8](repeating: 0, count: fullW * fullH * 4)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let drew = full.withUnsafeMutableBytes { buffer -> Bool in
+            guard let ctx = CGContext(data: buffer.baseAddress, width: fullW, height: fullH, bitsPerComponent: 8, bytesPerRow: fullW * 4,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.interpolationQuality = .high
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: fullW, height: fullH))
+            return true
         }
-        // only clean when most of the edge is white or see-through (packs printed to the edge stay as they are)
-        let hasBackground = Double(lightBorder.count) / Double(border.count) > 0.6
+        guard drew else { return nil }
 
+        // 1. trim whole rows and columns that are (almost) all white or see-through
+        func blank(_ x: Int, _ y: Int) -> Bool {
+            let o = (y * fullW + x) * 4
+            return full[o + 3] < 20 || min(full[o], full[o + 1], full[o + 2]) >= 235
+        }
+        let line = 0.97
+        func columnBlank(_ x: Int) -> Bool { Double((0..<fullH).filter { blank(x, $0) }.count) >= line * Double(fullH) }
+        func rowBlank(_ y: Int) -> Bool { Double((0..<fullW).filter { blank($0, y) }.count) >= line * Double(fullW) }
+        var left = 0, right = fullW - 1, top = 0, bottom = fullH - 1
+        while left < right && columnBlank(left) { left += 1 }
+        while right > left && columnBlank(right) { right -= 1 }
+        while top < bottom && rowBlank(top) { top += 1 }
+        while bottom > top && rowBlank(bottom) { bottom -= 1 }
+
+        let w = right - left + 1, h = bottom - top + 1
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        for y in 0..<h {
+            let from = ((top + y) * fullW + left) * 4
+            px.replaceSubrange((y * w * 4)..<((y + 1) * w * 4), with: full[from..<(from + w * 4)])
+        }
+
+        // 2. clear pure white touching the edge, only inside a thin band, with a soft fringe
+        let hard = 12, soft = 40
+        let band = max(2, Int(Double(min(w, h)) * 0.03))
         func distance(_ i: Int) -> Int {
             let o = i * 4
             if px[o + 3] < 20 { return 0 }
-            // how far from white
             return 255 - Int(min(px[o], px[o + 1], px[o + 2]))
         }
-
-        if hasBackground {
-            let hard = 26, soft = 60
-            var gone = [Bool](repeating: false, count: w * h)
-            var queue = lightBorder.filter { distance($0) <= hard }
-            for i in queue { gone[i] = true }
-            var head = 0
-            while head < queue.count {
-                let i = queue[head]
-                head += 1
-                let x = i % w, y = i / w
-                for n in [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1] where n >= 0 && !gone[n] {
-                    if distance(n) <= hard {
-                        gone[n] = true
-                        queue.append(n)
-                    }
+        func inBand(_ x: Int, _ y: Int) -> Bool { x < band || y < band || x >= w - band || y >= h - band }
+        var gone = [Bool](repeating: false, count: w * h)
+        var queue: [Int] = []
+        func seed(_ i: Int) {
+            if !gone[i] && distance(i) <= hard { gone[i] = true; queue.append(i) }
+        }
+        for x in 0..<w { seed(x); seed((h - 1) * w + x) }
+        for y in 0..<h { seed(y * w); seed(y * w + w - 1) }
+        var head = 0
+        while head < queue.count {
+            let i = queue[head]
+            head += 1
+            let x = i % w, y = i / w
+            for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] where nx >= 0 && ny >= 0 && nx < w && ny < h {
+                let n = ny * w + nx
+                if !gone[n] && inBand(nx, ny) && distance(n) <= hard {
+                    gone[n] = true
+                    queue.append(n)
                 }
             }
-            // clear the background, and fade the light fringe right next to it
-            for i in 0..<(w * h) {
-                let o = i * 4
-                if gone[i] {
-                    px[o] = 0; px[o + 1] = 0; px[o + 2] = 0; px[o + 3] = 0
-                    continue
-                }
-                let x = i % w, y = i / w
-                let nearGone = (x > 0 && gone[i - 1]) || (x < w - 1 && gone[i + 1]) || (y > 0 && gone[i - w]) || (y < h - 1 && gone[i + w])
-                let d = distance(i)
-                if nearGone && d < soft {
-                    let keep = Double(d - hard) / Double(soft - hard)
-                    let a = max(0, min(1, keep))
-                    px[o] = UInt8(Double(px[o]) * a)
-                    px[o + 1] = UInt8(Double(px[o + 1]) * a)
-                    px[o + 2] = UInt8(Double(px[o + 2]) * a)
-                    px[o + 3] = UInt8(Double(px[o + 3]) * a)
+        }
+        for i in queue {
+            let o = i * 4
+            px[o] = 0; px[o + 1] = 0; px[o + 2] = 0; px[o + 3] = 0
+        }
+        for i in queue {
+            let x = i % w, y = i / w
+            for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] where nx >= 0 && ny >= 0 && nx < w && ny < h {
+                let n = ny * w + nx
+                if gone[n] { continue }
+                let d = distance(n)
+                if d < soft {
+                    // colours are premultiplied, so all four channels fade together
+                    let keep = max(0, Double(d - hard) / Double(soft - hard))
+                    let o = n * 4
+                    for c in 0..<4 { px[o + c] = UInt8(Double(px[o + c]) * keep) }
                 }
             }
         }
 
-        // trim to what's left
+        // 3. crop to what's left
         var minX = w, minY = h, maxX = -1, maxY = -1
         for y in 0..<h {
             for x in 0..<w where px[(y * w + x) * 4 + 3] > 24 {
@@ -142,9 +160,12 @@ enum PackArt {
         }
         guard maxX > minX, maxY > minY else { return nil }
         // something went wrong if almost nothing is left
-        if Double((maxX - minX) * (maxY - minY)) < Double(w * h) * 0.08 { return nil }
-        guard let full = ctx.makeImage(),
-              let cropped = full.cropping(to: CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)) else { return nil }
+        if Double((maxX - minX) * (maxY - minY)) < Double(fullW * fullH) * 0.08 { return nil }
+        guard let provider = CGDataProvider(data: Data(px) as CFData),
+              let image = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: space,
+                                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                  provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent),
+              let cropped = image.cropping(to: CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)) else { return nil }
         return UIImage(cgImage: cropped)
     }
 }

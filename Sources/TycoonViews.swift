@@ -266,7 +266,7 @@ struct SetRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            RemoteImage(urls: info.pack?.imageURLs ?? [])
+            PackImage(urls: info.pack?.imageURLs ?? [])
                 .frame(width: 52, height: 72)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 3) {
@@ -324,9 +324,9 @@ struct SetShop: View {
                 if let pack = info.pack {
                     TiltView(width: 170, aspect: 0.62, thickness: 2, corner: 8, edge: Color(hex: 0x9aa2aa),
                              holo: 0.5, glass: false, interactive: true) {
-                        RemoteImage(urls: pack.imageURLs).frame(width: 170, height: 170 / 0.62)
+                        PackImage(urls: pack.imageURLs).frame(width: 170, height: 170 / 0.62)
                     } back: {
-                        RemoteImage(urls: pack.imageURLs).frame(width: 170, height: 170 / 0.62).brightness(-0.3)
+                        PackImage(urls: pack.imageURLs).frame(width: 170, height: 170 / 0.62).brightness(-0.3)
                     }
                     .padding(.vertical, 18)
                 }
@@ -466,7 +466,7 @@ struct SealedVault: View {
                 ForEach(tycoon.sealed) { item in
                     let change: Double = item.value - item.paid
                     HStack(spacing: 12) {
-                        RemoteImage(urls: item.imageURLs)
+                        PackImage(urls: item.imageURLs)
                             .frame(width: 46, height: 60)
                             .clipShape(RoundedRectangle(cornerRadius: 5))
                         VStack(alignment: .leading, spacing: 3) {
@@ -604,11 +604,11 @@ struct TycoonRip: View {
         let h: CGFloat = w / 0.62
         return ZStack {
             if let pack = opened.set.info.pack {
-                RemoteImage(urls: pack.imageURLs)
+                PackImage(urls: pack.imageURLs)
                     .frame(width: w, height: h)
                     .mask(alignment: .bottom) { Rectangle().frame(height: h * 0.9) }
                     .offset(y: torn ? 620 : 0)
-                RemoteImage(urls: pack.imageURLs)
+                PackImage(urls: pack.imageURLs)
                     .frame(width: w, height: h)
                     .mask(alignment: .top) { Rectangle().frame(height: h * 0.1) }
                     .rotationEffect(.degrees(torn ? -18 : 0), anchor: .bottomLeading)

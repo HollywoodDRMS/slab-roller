@@ -274,7 +274,7 @@ private struct SharedBinderRow: View {
         let theirs = spots.count - mine
         let total = max(info.count, 1)
         HStack(spacing: 12) {
-            RemoteImage(urls: info.pack?.imageURLs ?? []) { RoundedRectangle(cornerRadius: 6).fill(Theme.panel) }
+            PackImage(urls: info.pack?.imageURLs ?? []) { RoundedRectangle(cornerRadius: 6).fill(Theme.panel) }
                 .frame(width: 44, height: 64)
             VStack(alignment: .leading, spacing: 6) {
                 Text(binder.set_name).font(.system(size: 15, weight: .bold)).lineLimit(1)
@@ -370,7 +370,7 @@ private struct StartSharedBinder: View {
                             }
                         } label: {
                             HStack(spacing: 12) {
-                                RemoteImage(urls: s.pack?.imageURLs ?? []) { RoundedRectangle(cornerRadius: 4).fill(Theme.panel) }
+                                PackImage(urls: s.pack?.imageURLs ?? []) { RoundedRectangle(cornerRadius: 4).fill(Theme.panel) }
                                     .frame(width: 30, height: 44)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(s.name).foregroundStyle(.white)
