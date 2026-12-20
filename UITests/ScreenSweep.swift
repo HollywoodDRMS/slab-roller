@@ -30,7 +30,6 @@ final class ScreenSweep: XCTestCase {
         Screen(name: "gift", args: ["-startTab", "1", "-demoGift", "1"], wait: 10, pages: 1),
         Screen(name: "collection", args: ["-startTab", "2", "-seedPack", "9"]),
         Screen(name: "card-viewer", args: ["-startTab", "2", "-seedPack", "9", "-autoTilt", "1"], wait: 9, pages: 1),
-        Screen(name: "ar-slab", args: ["-startTab", "2", "-seedPack", "9", "-autoTilt", "1", "-autoAR", "1"], wait: 14, pages: 1),
         Screen(name: "fun-facts", args: ["-startTab", "2", "-seedPack", "9", "-autoTilt", "1", "-autoFacts", "1"], wait: 12, pages: 2),
         Screen(name: "forge", args: ["-startTab", "2", "-seedPack", "9", "-autoForge", "1"], wait: 10),
         Screen(name: "together", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBinder", "1", "-demoTogether", "1"], wait: 16, pages: 1),
@@ -62,6 +61,7 @@ final class ScreenSweep: XCTestCase {
         Screen(name: "tycoon-onepiece", args: ["-startTab", "4", "-autoTycoon", "2", "-ciBalance", "5000"], wait: 18, pages: 2),
         Screen(name: "tycoon-japan", args: ["-startTab", "4", "-autoTycoon", "3", "-ciBalance", "5000"], wait: 16, pages: 2),
         Screen(name: "grading", args: ["-startTab", "4", "-autoGrade", "1"], wait: 12, pages: 2),
+        Screen(name: "ar-slab", args: ["-startTab", "2", "-seedPack", "9", "-autoTilt", "1", "-autoAR", "1"], wait: 14, pages: 1),  // last: the AR view can stop the whole check on the simulator
     ]
 
     func testEveryScreen() throws {
