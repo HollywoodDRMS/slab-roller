@@ -17,6 +17,10 @@ enum PictureCache {
     /// Downloads every list's picture and waits until they're all ready, or until the time runs out
     /// (so a slow connection never leaves you stuck: those cards just load on screen like before)
     static func ready(_ lists: [[URL]], timeout: Double = 8) async {
+        // screenshot step only: act like a slow connection, to photograph the waiting moment
+        if UserDefaults.standard.integer(forKey: "ciSlowPictures") > 0 {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+        }
         let lists = lists.filter { !$0.isEmpty && !has($0) }
         if lists.isEmpty { return }
         await withTaskGroup(of: Void.self) { group in

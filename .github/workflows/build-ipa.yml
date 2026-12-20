@@ -199,6 +199,8 @@ jobs:
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "SWEEP|error:|Test Case|\*\* TEST" | head -n 400 || true
           grep -E "^SWEEP" test.log > shots/sweep-report.txt || true
+          # the end of the test log, to see why a check stopped early
+          grep -vE "^\s*$" test.log | tail -n 150 > shots/test-log-end.txt || true
           xcrun xcresulttool export attachments --path ui.xcresult --output-path ui-files || true
           python3 - <<'PY'
           import json, os, re, shutil
