@@ -171,11 +171,35 @@ final class Online: ObservableObject {
         return data
     }
 
+    /// Throws away this phone's sign-in (the server no longer knows it, e.g. the account was removed)
+    private func forgetSession() {
+        session = nil
+        me = nil
+        Keychain.save("", account: "online-session")
+    }
+
+    /// The server's answer means the saved sign-in is gone for good (not just a bad connection)
+    private func signInIsGone(_ error: Error) -> Bool {
+        guard case OnlineError.server(let text) = error else { return false }
+        let t = text.lowercased()
+        return t.contains("refresh_token") || t.contains("refresh token") || t.contains("user_not_found")
+            || t.contains("user from sub claim") || t.contains("invalid_grant")
+    }
+
     private func freshToken() async throws -> String {
         guard var s = session else { throw OnlineError.off }
         if s.expires > Date().addingTimeInterval(60) { return s.access }
         let body = try JSONSerialization.data(withJSONObject: ["refresh_token": s.refresh])
-        let data = try await request("/auth/v1/token?grant_type=refresh_token", method: "POST", body: body, auth: false)
+        let data: Data
+        do {
+            data = try await request("/auth/v1/token?grant_type=refresh_token", method: "POST", body: body, auth: false)
+        } catch {
+            if signInIsGone(error) {
+                forgetSession()
+                throw OnlineError.server("Your sign-in ran out. Tap Join to sign in again.")
+            }
+            throw error
+        }
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let access = json["access_token"] as? String, let refresh = json["refresh_token"] as? String else {
             throw OnlineError.server("Couldn't renew the sign-in.")
@@ -195,11 +219,16 @@ final class Online: ObservableObject {
     // MARK: Account
 
     /// First time on this phone: make a hidden account, then claim the username
-    func join(username raw: String) async throws {
+    func join(username raw: String, retried: Bool = false) async throws {
         let name: String = raw.trimmingCharacters(in: .whitespaces)
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_"))
         guard (2...20).contains(name.count), name.unicodeScalars.allSatisfy({ allowed.contains($0) }) else {
             throw OnlineError.badName
+        }
+        // an old sign-in from before (kept on the phone even after a reinstall) may be gone on the server:
+        // check it, and start fresh if it is
+        if session != nil {
+            do { _ = try await freshToken() } catch { if session != nil { throw error } }
         }
         if session == nil {
             let data = try await request("/auth/v1/signup", method: "POST", body: Data("{}".utf8), auth: false)
@@ -215,7 +244,17 @@ final class Online: ObservableObject {
         guard let user = session?.user else { throw OnlineError.off }
         let player = Player(id: user, username: name, collection_value: 0, tycoon_net_worth: 0, packs_opened: 0, showcase: [])
         let body = try JSONEncoder().encode(player)
-        _ = try await request("/rest/v1/players", method: "POST", body: body, prefer: "return=minimal")
+        do {
+            _ = try await request("/rest/v1/players", method: "POST", body: body, prefer: "return=minimal")
+        } catch {
+            // the account behind this sign-in was removed: make a new one and try once more
+            if !retried, case OnlineError.server(let text) = error, text.contains("foreign key") || text.contains("23503") {
+                forgetSession()
+                try await join(username: name, retried: true)
+                return
+            }
+            throw error
+        }
         me = player
     }
 

@@ -33,6 +33,8 @@ final class ScreenSweep: XCTestCase {
         Screen(name: "card-viewer", args: ["-startTab", "2", "-seedPack", "9", "-autoTilt", "1"], wait: 9, pages: 1),
         Screen(name: "fun-facts", args: ["-startTab", "2", "-seedPack", "9", "-autoTilt", "1", "-autoFacts", "1"], wait: 12, pages: 2),
         Screen(name: "forge", args: ["-startTab", "2", "-seedPack", "9", "-autoForge", "1"], wait: 10),
+        Screen(name: "forge-big-pick", args: ["-startTab", "2", "-autoForge", "20"], wait: 13, pages: 1),
+        Screen(name: "forge-big", args: ["-startTab", "2", "-autoForge", "20"], wait: 21, pages: 1),
         Screen(name: "together", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBinder", "1", "-demoTogether", "1"], wait: 16, pages: 1),
         Screen(name: "together-page", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBinder", "1", "-demoTogether", "2"], wait: 22, pages: 2),
         Screen(name: "binders", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBinder", "1"], wait: 12),

@@ -253,8 +253,6 @@ final class Store: ObservableObject {
 
     // MARK: Forge (swap several pulls for one card worth about the same)
 
-    static let forgeMax = 8
-
     /// What the forged card will be worth: the total, give or take 10%.
     /// Under $10 the ends are rounded inward to the nearest 10 cents.
     nonisolated static func forgeRange(total: Double) -> (low: Double, high: Double) {
@@ -270,7 +268,7 @@ final class Store: ObservableObject {
     /// Picks the forged card but changes nothing yet, so the collection can't give it away
     /// while the animation is still getting ready. Call commitForge once the animation covers the screen.
     func forgeDraw(_ inputs: [PackPull], pool: PoolStore) -> PackPull? {
-        guard inputs.count >= 2, inputs.count <= Store.forgeMax else { return nil }
+        guard inputs.count >= 2 else { return nil }
         let total: Double = inputs.reduce(0) { $0 + $1.price }
         let range = Store.forgeRange(total: total)
         let slabChance: Double = Packs.slabTarget(price: total)
@@ -289,7 +287,7 @@ final class Store: ObservableObject {
 
     /// Swaps the chosen pulls for one random card in that value range
     func forge(_ inputs: [PackPull], pool: PoolStore) -> PackPull? {
-        guard inputs.count >= 2, inputs.count <= Store.forgeMax else { return nil }
+        guard inputs.count >= 2 else { return nil }
         let total: Double = inputs.reduce(0) { $0 + $1.price }
         let range = Store.forgeRange(total: total)
         // Only cards inside the promised range count. If there are none, nothing is swapped.

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Forge: pick 2 to 8 pack pulls in your collection and swap them for one random card
+// Forge: pick 2 or more pack pulls in your collection and swap them for one random card
 // worth about the same (the total, give or take 10%). It is a guaranteed swap.
 
 // MARK: - Card type, used for the effect that plays after the reveal
@@ -123,8 +123,10 @@ struct ForgeBar: View {
     let low: Double
     let high: Double
     let computing: Bool
+    var allPicked = false
     let onNext: () -> Void
     let onClose: () -> Void
+    var onSelectAll: (() -> Void)? = nil
 
     private let soft = Color.white.opacity(0.62)
 
@@ -133,6 +135,13 @@ struct ForgeBar: View {
             HStack {
                 Text("Forge").font(.system(size: 17, weight: .semibold))
                 Spacer()
+                if let onSelectAll {
+                    Button(allPicked ? "Clear" : "Select all", action: onSelectAll)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(Theme.value)
+                        .frame(minHeight: 44)
+                        .padding(.trailing, 4)
+                }
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                         .font(.system(size: 14, weight: .bold))
@@ -168,7 +177,7 @@ struct ForgeBar: View {
 
     private var countLine: some View {
         let number = Text("\(count)").foregroundColor(Color.white).fontWeight(.semibold)
-        let rest = Text("/\(Store.forgeMax) cards selected").foregroundColor(soft)
+        let rest = Text(count == 1 ? " card selected" : " cards selected").foregroundColor(soft)
         return (number + rest).font(.system(size: 15))
     }
 
@@ -222,7 +231,7 @@ struct ConfirmForgeSheet: View {
         VStack(spacing: 0) {
             header
             ScrollView {
-                VStack(spacing: 20) {
+                LazyVStack(spacing: 20) {
                     ForEach(pulls) { pull in
                         ConfirmRow(pull: pull)
                     }
@@ -424,9 +433,18 @@ enum ForgeLayout {
         case 5: return [3, 2]
         case 6: return [3, 3]
         case 7: return [2, 3, 2]
-        default: return [3, 2, 3]
+        case 8: return [3, 2, 3]
+        default:
+            // more than 8: rows of up to 4, the fuller rows first
+            let rowCount: Int = (count + 3) / 4
+            let base: Int = count / rowCount
+            let extra: Int = count % rowCount
+            return (0..<rowCount).map { $0 < extra ? base + 1 : base }
         }
     }
+
+    /// The most cards the animation lays out; a bigger forge shows its most valuable ones and "+N more"
+    static let maxShown = 16
 
     /// Card size and each card's centre, measured from the middle of the screen
     static func slots(count: Int, in size: CGSize) -> (card: CGSize, points: [CGPoint]) {
@@ -1419,9 +1437,18 @@ enum ForgePhase { case layout, vortex, emerge, hold, dissolve, aura, result }
 struct ForgeRitual: View {
     let inputs: [PackPull]
     let result: PackPull
+    /// The cards laid out in the animation: all of them, or the most valuable ones in a big forge
+    private let shown: [PackPull]
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(inputs: [PackPull], result: PackPull) {
+        self.inputs = inputs
+        self.result = result
+        shown = inputs.count <= ForgeLayout.maxShown ? inputs
+            : Array(inputs.sorted { $0.price > $1.price }.prefix(ForgeLayout.maxShown))
+    }
 
     @State private var phase: ForgePhase = .layout
     /// Timers check this number, so old ones stop when the step changes
@@ -1496,7 +1523,7 @@ struct ForgeRitual: View {
     }
 
     private func grid(in size: CGSize) -> some View {
-        let plan = ForgeLayout.slots(count: inputs.count, in: size)
+        let plan = ForgeLayout.slots(count: shown.count, in: size)
         let lowest: CGFloat = plan.points.map { $0.y }.max() ?? 0
         let floor: CGFloat = lowest + plan.card.height / 2 + 24
         return ZStack {
@@ -1506,7 +1533,18 @@ struct ForgeRitual: View {
                 .blur(radius: 10)
                 .offset(y: floor)
                 .opacity(phase == .layout ? 1 : 0)
-            ForgeCards(inputs: inputs, card: plan.card, points: plan.points,
+            if inputs.count > shown.count {
+                Text("+\(inputs.count - shown.count) more")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(Color.white.opacity(0.75))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Color.white.opacity(0.1)))
+                    .offset(y: floor + 24)
+                    .opacity(phase == .layout && landed >= shown.count ? 1 : 0)
+                    .animation(.easeOut(duration: 0.3), value: landed)
+            }
+            ForgeCards(inputs: shown, card: plan.card, points: plan.points,
                        landed: landed, vortexStart: vortexStart, reach: size.width)
         }
     }
@@ -1556,10 +1594,10 @@ struct ForgeRitual: View {
         // the swap happens only now, with this screen covering the collection
         store.commitForge(inputs, result: result)
         PictureCache.prefetch(result.largeImages)
-        for i in 0..<inputs.count {
+        for i in 0..<shown.count {
             after(0.2 + 0.08 * Double(i), run) { landed = i + 1 }
         }
-        let ready: Double = 0.2 + 0.08 * Double(inputs.count) + 0.5
+        let ready: Double = 0.2 + 0.08 * Double(shown.count) + 0.5
         after(ready, run) {
             withAnimation(.easeIn(duration: 0.3)) { showHint = true }
         }
@@ -1569,7 +1607,7 @@ struct ForgeRitual: View {
     }
 
     private func startVortex() {
-        guard phase == .layout, landed >= inputs.count else { return }
+        guard phase == .layout, landed >= shown.count else { return }
         if reduceMotion {
             // no swirling or flashing: go straight to the forged card
             showResult()

@@ -269,7 +269,8 @@ struct CollectionView: View {
     @ViewBuilder private var forgeBar: some View {
         if forging {
             ForgeBar(count: picked.count, low: pickedRange.low, high: pickedRange.high,
-                     computing: computing, onNext: next, onClose: closeForge)
+                     computing: computing, allPicked: !sortedPulls.isEmpty && Set(picked).isSuperset(of: sortedPulls.map(\.id)),
+                     onNext: next, onClose: closeForge, onSelectAll: toggleAll)
                 .padding(.bottom, 8)
         }
     }
@@ -296,17 +297,31 @@ struct CollectionView: View {
         picked = []
     }
 
-    /// Adds a card to the forge, or takes it back out. Eight is the most you can pick.
+    /// Adds a card to the forge, or takes it back out. There's no limit on how many.
     private func toggle(_ pull: PackPull) {
         if let i = picked.firstIndex(of: pull.id) {
             picked.remove(at: i)
-        } else if picked.count < Store.forgeMax {
-            picked.append(pull.id)
         } else {
-            Haptics.notify(.warning)
-            return
+            picked.append(pull.id)
         }
         Haptics.select()
+        showComputing()
+    }
+
+    /// Picks every card on the shelf, or clears them all if they're all picked already
+    private func toggleAll() {
+        let all: [UUID] = sortedPulls.map(\.id)
+        if !all.isEmpty && Set(picked).isSuperset(of: all) {
+            picked = []
+        } else {
+            let have = Set(picked)
+            picked += all.filter { !have.contains($0) }
+        }
+        Haptics.impact(.light)
+        showComputing()
+    }
+
+    private func showComputing() {
         // a short shimmer while the new value range "works out", like the real thing
         computeToken += 1
         let run = computeToken
@@ -377,7 +392,7 @@ struct CollectionView: View {
         let wanted: Int = UserDefaults.standard.integer(forKey: "autoForge")
         guard wanted > 0, !autoStarted else { return }
         autoStarted = true
-        let count: Int = min(max(wanted, 2), Store.forgeMax)
+        let count: Int = max(wanted, 2)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             store.seedPulls(count + 2, pool: pool)
             section = .pulls
