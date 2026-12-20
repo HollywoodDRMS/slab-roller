@@ -3,6 +3,11 @@ name: Build IPA
 on:
   push:
   workflow_dispatch:
+    inputs:
+      screens:
+        description: "Only check these screens (comma separated, empty = all)"
+        required: false
+        default: ""
   schedule:
     - cron: "17 9 * * *"   # refresh card prices every day
 
@@ -185,6 +190,8 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p shots/ui
+          # TEST_RUNNER_ variables reach the test as SWEEP_ONLY
+          if [ -n "${{ github.event.inputs.screens }}" ]; then export TEST_RUNNER_SWEEP_ONLY="${{ github.event.inputs.screens }}"; fi
           xcodebuild test -project SlabRoller.xcodeproj -scheme SlabRoller \
             -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest' \
             -derivedDataPath build-sim -resultBundlePath ui.xcresult \
