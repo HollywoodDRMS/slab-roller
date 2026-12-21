@@ -22,7 +22,14 @@ func tycoonImages(image: String, number: String, name: String, onePiece: Bool, l
     let tcg: [URL] = cardImages(imageID: "", imageURL: image, large: large)
     guard onePiece, !number.isEmpty else { return tcg }
     let n = name.lowercased()
-    let alt: Bool = n.contains("parallel") || n.contains("alternate art") || n.contains("manga")
+    // Bandai numbers every version of a card _p1, _p2, _p3... in no fixed order (manga is _p2 in one set,
+    // _p5 in another), so for the special versions only TCGplayer's own photo is sure to be the right one.
+    // Before this, a Manga pulled showed Bandai's _p1, which is the plain alt art.
+    let special: [String] = ["manga", "(sp)", "wanted poster", "super alt", "super-alt", "red super", "(tr)", "treasure",
+                             "(gold)", "(silver)", "gold stamped", "signature", "super leader", "heroine leader",
+                             "jolly roger", "textured", "full art", "kentaro yabuki", "holy knights"]
+    if special.contains(where: { n.contains($0) }) { return tcg }
+    let alt: Bool = n.contains("parallel") || n.contains("alternate art")
     let code: String = number.uppercased() + (alt ? "_p1" : "")
     var list: [URL] = []
     if let official = URL(string: "https://en.onepiece-cardgame.com/images/cardlist/card/\(code).png") { list.append(official) }
@@ -349,7 +356,8 @@ struct PackMaker {
         }
 
         // hit slot: one roll, so each chase card keeps exactly its own chance
-        let roll = Double.random(in: 0..<1)
+        // "-ciManga 1" (screenshot step only) makes this slot a Manga, to photograph one
+        let roll: Double = UserDefaults.standard.integer(forKey: "ciManga") > 0 ? 0 : Double.random(in: 0..<1)
         let manga = m / 864
         let spOrTreasure = manga + m / 144
         let altLeader = spOrTreasure + m / 72
