@@ -1,0 +1,28 @@
+name: One Piece picture check
+
+# Run by hand: shows which Bandai picture belongs to each manga card, saved to the "diagnostics" branch
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare pictures
+        run: |
+          pip install pillow >/dev/null
+          git fetch -q origin pool
+          mkdir pool && git archive origin/pool sets | tar -x -C pool
+          python3 tools/op_image_check.py pool/sets report
+      - name: Save to the diagnostics branch
+        run: |
+          cd report
+          git init -q
+          git checkout -q -b diagnostics
+          git add .
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "One Piece picture check"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" diagnostics
