@@ -52,6 +52,7 @@ struct DexEntryView: View {
                 } else {
                     locked(mon)
                 }
+                MasterSetDexButton(n: number)
                 if let card { yourCard(card) }
                 Text("Pokédex data from PokeAPI (pokeapi.co)")
                     .font(.system(size: 11))

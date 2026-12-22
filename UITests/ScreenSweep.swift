@@ -42,6 +42,8 @@ final class ScreenSweep: XCTestCase {
         Screen(name: "together-page", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBinder", "1", "-demoTogether", "2"], wait: 22, pages: 2),
         Screen(name: "binders", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBinder", "1"], wait: 12),
         Screen(name: "binder-page", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBinder", "2"], wait: 16, pages: 2),
+        Screen(name: "master-pick", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBinder", "1", "-autoMasterPick", "1"], wait: 12, pages: 1),
+        Screen(name: "master-set", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBinder", "1", "-autoMaster", "25"], wait: 18, pages: 3),
         Screen(name: "value-chart", args: ["-startTab", "2", "-seedPack", "9", "-demoAlbum", "1", "-autoValueChart", "1"], wait: 10, pages: 2),
         Screen(name: "badges", args: ["-startTab", "2", "-demoAlbum", "1", "-autoBadges", "1"], wait: 14, pages: 3),
         Screen(name: "real-cards", args: ["-startTab", "2", "-autoRealCards", "1"], wait: 20, pages: 1),

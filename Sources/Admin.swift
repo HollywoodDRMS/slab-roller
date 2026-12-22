@@ -734,7 +734,7 @@ struct BackupView: View {
                                  "guessBest", "guessGames", "hlBest", "soundOn", "hapticsOn", "shopSales", "shopLevel",
                                  "battleWins", "ladderWins", "raceWins", "giftsSent", "error-log-v1",
                                  "play-clock-v1", "journal-v1", "price-alerts", "priceAlertsOn", "cardBack", "swipeToRip",
-                                 "tiltShine", "dexShowAll", "value-history-v1", "backs-unlocked"] + Advent.keys
+                                 "tiltShine", "dexShowAll", "value-history-v1", "backs-unlocked", MasterSets.key] + Advent.keys
     static let files: [String] = ["tycoon.json", "shop.json", "album.json", RealCards.fileName]
     static var docs: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
 

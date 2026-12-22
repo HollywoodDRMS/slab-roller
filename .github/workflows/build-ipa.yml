@@ -88,6 +88,12 @@ jobs:
             if [ ! -d out/sets ] && [ -d /tmp/oldpool/sets ]; then cp -R /tmp/oldpool/sets out/sets; fi
             if [ ! -f out/history/0.json ] && [ -d /tmp/oldpool/history ]; then rm -rf out/history; cp -R /tmp/oldpool/history out/history; fi
           fi
+          # Pokémon master sets: every card of each Pokémon (made from the sets above); keep yesterday's if it fails
+          python3 tools/make_species.py out || true
+          if [ ! -f out/species/index.json ]; then
+            [ -d /tmp/oldpool ] || git clone -q --depth 1 --branch pool "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" /tmp/oldpool || true
+            if [ -d /tmp/oldpool/species ]; then rm -rf out/species; cp -R /tmp/oldpool/species out/species; fi
+          fi
           cd out
           git init -q -b pool
           git config user.name "github-actions"
@@ -119,6 +125,7 @@ jobs:
           git add manifest.json
           if [ -d sets ]; then git add sets; fi
           if [ -d history ]; then git add history; fi
+          if [ -d species ]; then git add species; fi
           git commit -qm "Card prices $(date +%F)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pool
 

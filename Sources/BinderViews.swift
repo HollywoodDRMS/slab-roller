@@ -50,6 +50,11 @@ struct BinderListView: View {
                         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
                 }
                 .buttonStyle(.springy)
+                if game != "onepiece" {
+                    MasterSetsSection()
+                        .padding(.vertical, 4)
+                    Text("Set binders").font(.system(size: 18, weight: .bold))
+                }
                 if data.sets.isEmpty {
                     ProgressView("Loading sets…").frame(maxWidth: .infinity).padding(.top, 40)
                 }
@@ -330,6 +335,7 @@ private struct BinderSlot: View {
 
 struct PokedexView: View {
     @EnvironmentObject var data: TycoonData
+    @EnvironmentObject var store: Store
     @EnvironmentObject var pool: PoolStore
     @ObservedObject private var album = Album.shared
     @ObservedObject private var facts = Facts.shared
@@ -398,6 +404,7 @@ struct PokedexView: View {
         .navigationTitle("Pokédex")
         .sheet(item: $picked) { p in
             DexEntryView(caught: caught, number: p.number)
+                .environmentObject(store)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
