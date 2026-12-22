@@ -288,7 +288,8 @@ grant execute on function public.finish_restore() to authenticated;
 create or replace function public.protect_admin_name() returns trigger
   language plpgsql security definer set search_path = public as $f$
 begin
-  if lower(new.username) = 'brenden' and lower(coalesce(old.username, '')) <> 'brenden' and not public.is_admin() then
+  if lower(new.username) = 'brenden' and lower(coalesce(old.username, '')) <> 'brenden' and not public.is_admin()
+     and coalesce(current_setting('slab.moving', true), '') <> '1' then
     raise exception 'That username is taken.';
   end if;
   return new;
@@ -297,22 +298,35 @@ drop trigger if exists protect_admin_name on public.players;
 create trigger protect_admin_name before update of username on public.players
   for each row execute function public.protect_admin_name();
 
--- Admin: move everything from one player to another (for a new phone), then remove the old account.
--- The save, stats, showcase, friends, feed, reactions, trades, gifts and battles all move over.
-create or replace function public.admin_transfer(from_name text, to_name text, keep_old_name boolean default true)
-  returns text language plpgsql security definer set search_path = public, auth as $f$
+-- Moving a player into another account: used by the admin tool and by "Sign back in" with a PIN.
+-- The save, stats, showcase, friends, feed, reactions, trades, gifts, battles and the PIN all move over,
+-- then the old account is removed. Only these functions can call it.
+create table if not exists public.player_pins (
+  player_id uuid primary key references public.players on delete cascade,
+  pin_hash text not null,
+  set_at timestamptz not null default now()
+);
+-- no rules on purpose: nobody can read the PINs, only the functions below
+alter table public.player_pins enable row level security;
+create table if not exists public.pin_tries (
+  username text not null,
+  tried_at timestamptz not null default now()
+);
+alter table public.pin_tries enable row level security;
+create index if not exists pin_tries_name on public.pin_tries (username, tried_at);
+create extension if not exists pgcrypto with schema extensions;
+
+create or replace function public.move_player(old_id uuid, new_id uuid, take_name boolean)
+  returns boolean language plpgsql security definer set search_path = public, auth as $f$
 declare
   old_p public.players;
   new_p public.players;
   cols text;
   had_save boolean;
 begin
-  if not public.is_admin() then raise exception 'Only the admin can do that.'; end if;
-  select * into old_p from public.players where lower(username) = lower(trim(from_name));
-  select * into new_p from public.players where lower(username) = lower(trim(to_name));
-  if old_p.id is null then raise exception 'No player named %', from_name; end if;
-  if new_p.id is null then raise exception 'No player named %', to_name; end if;
-  if old_p.id = new_p.id then raise exception 'Pick two different players.'; end if;
+  select * into old_p from public.players where id = old_id;
+  select * into new_p from public.players where id = new_id;
+  if old_p.id is null or new_p.id is null or old_p.id = new_p.id then raise exception 'Pick two different players.'; end if;
 
   -- the save: waits on the new phone until it restores it
   select exists (select 1 from public.saves where player_id = old_p.id) into had_save;
@@ -354,17 +368,98 @@ begin
   update public.shared_binders set partner_id = new_p.id where partner_id = old_p.id and owner_id <> new_p.id;
   update public.shared_slots set player_id = new_p.id where player_id = old_p.id;
 
-  -- the old account goes, and the new one can take its name
+  -- the PIN comes along
+  insert into public.player_pins (player_id, pin_hash, set_at)
+    select new_p.id, p.pin_hash, p.set_at from public.player_pins p where p.player_id = old_p.id
+  on conflict (player_id) do update set pin_hash = excluded.pin_hash, set_at = excluded.set_at;
+
+  -- the old account goes, and the new one can take its name (even Brenden's: this is the same person)
   delete from auth.users where id = old_p.id;
   delete from public.players where id = old_p.id;
-  if keep_old_name then
+  if take_name then
+    perform set_config('slab.moving', '1', true);
     update public.players set username = old_p.username where id = new_p.id;
+    perform set_config('slab.moving', '', true);
   end if;
+  return had_save;
+end $f$;
+revoke all on function public.move_player(uuid, uuid, boolean) from public, anon, authenticated;
+
+-- Admin: move everything from one player to another (for a new phone), then remove the old account.
+create or replace function public.admin_transfer(from_name text, to_name text, keep_old_name boolean default true)
+  returns text language plpgsql security definer set search_path = public, auth as $f$
+declare
+  old_p public.players;
+  new_p public.players;
+  had_save boolean;
+begin
+  if not public.is_admin() then raise exception 'Only the admin can do that.'; end if;
+  select * into old_p from public.players where lower(username) = lower(trim(from_name));
+  select * into new_p from public.players where lower(username) = lower(trim(to_name));
+  if old_p.id is null then raise exception 'No player named %', from_name; end if;
+  if new_p.id is null then raise exception 'No player named %', to_name; end if;
+  if old_p.id = new_p.id then raise exception 'Pick two different players.'; end if;
+  had_save := public.move_player(old_p.id, new_p.id, keep_old_name);
   return case when had_save
     then 'Moved everything to ' || case when keep_old_name then old_p.username else new_p.username end || '. Their phone will offer to restore it.'
     else 'Moved stats and friends. ' || old_p.username || ' had no cloud save, so their cards couldn''t come along.' end;
 end $f$;
 grant execute on function public.admin_transfer(text, text, boolean) to authenticated;
+
+-- A 4-digit PIN, so a fresh copy of the app can sign back in to an account (the PIN is stored scrambled)
+create or replace function public.set_pin(pin text) returns void
+  language plpgsql security definer set search_path = public, extensions as $f$
+begin
+  if auth.uid() is null or not exists (select 1 from public.players where id = auth.uid()) then
+    raise exception 'Pick a username first.';
+  end if;
+  if pin !~ '^[0-9]{4}$' then raise exception 'The PIN is 4 numbers.'; end if;
+  insert into public.player_pins (player_id, pin_hash) values (auth.uid(), extensions.crypt(pin, extensions.gen_salt('bf')))
+  on conflict (player_id) do update set pin_hash = excluded.pin_hash, set_at = now();
+end $f$;
+grant execute on function public.set_pin(text) to authenticated;
+
+create or replace function public.has_pin() returns boolean
+  language sql stable security definer set search_path = public as $f$
+  select exists (select 1 from public.player_pins where player_id = auth.uid());
+$f$;
+grant execute on function public.has_pin() to authenticated;
+
+-- Sign back in: the right username and PIN move that account into this copy of the app.
+-- 5 wrong tries for a username locks it for an hour. Answers "ok..." or what went wrong
+-- (not an error, so the wrong try is still counted).
+create or replace function public.reclaim_account(name text, pin text) returns text
+  language plpgsql security definer set search_path = public, auth, extensions as $f$
+declare
+  me uuid := auth.uid();
+  key text := lower(trim(name));
+  old_p public.players;
+  hash text;
+  tries int;
+  had_save boolean;
+begin
+  if me is null then return 'Couldn''t reach your account. Try again.'; end if;
+  select count(*) into tries from public.pin_tries where username = key and tried_at > now() - interval '1 hour';
+  if tries >= 5 then return 'Too many wrong tries. Wait an hour, then try again.'; end if;
+  select * into old_p from public.players where lower(username) = key;
+  if old_p.id is not null then select p.pin_hash into hash from public.player_pins p where p.player_id = old_p.id; end if;
+  if old_p.id is not null and hash is null then
+    return 'That account never set a PIN. Ask Brenden to move it with the admin tool.';
+  end if;
+  if old_p.id is null or extensions.crypt(pin, hash) <> hash then
+    insert into public.pin_tries (username) values (key);
+    return 'That username and PIN don''t match.';
+  end if;
+  if old_p.id = me then return 'ok'; end if;
+  delete from public.pin_tries where username = key;
+  -- this copy needs a player to move into (it gets the old name at the end)
+  if not exists (select 1 from public.players where id = me) then
+    insert into public.players (id, username) values (me, 'moving_' || substr(replace(me::text, '-', ''), 1, 12));
+  end if;
+  had_save := public.move_player(old_p.id, me, true);
+  return case when had_save then 'ok save' else 'ok' end;
+end $f$;
+grant execute on function public.reclaim_account(text, text) to authenticated;
 
 -- Shared binders: two friends fill one set together. Each spot remembers who found that card first.
 create table if not exists public.shared_binders (

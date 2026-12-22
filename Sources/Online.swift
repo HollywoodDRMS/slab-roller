@@ -102,6 +102,8 @@ enum OnlineError: LocalizedError {
 @MainActor
 final class Online: ObservableObject {
     @Published private(set) var me: Player?
+    /// Has this account set a PIN for signing back in? (nil until checked)
+    @Published var hasPin: Bool?
     @Published private(set) var leaders: [Player] = []
     @Published private(set) var friends: [Player] = []
     @Published private(set) var trades: [Trade] = []
@@ -225,6 +227,27 @@ final class Online: ObservableObject {
         guard (2...20).contains(name.count), name.unicodeScalars.allSatisfy({ allowed.contains($0) }) else {
             throw OnlineError.badName
         }
+        try await ensureSession()
+        guard let user = session?.user else { throw OnlineError.off }
+        let player = Player(id: user, username: name, collection_value: 0, tycoon_net_worth: 0, packs_opened: 0, showcase: [])
+        let body = try JSONEncoder().encode(player)
+        do {
+            _ = try await request("/rest/v1/players", method: "POST", body: body, prefer: "return=minimal")
+        } catch {
+            // the account behind this sign-in was removed: make a new one and try once more
+            if !retried, case OnlineError.server(let text) = error, text.contains("foreign key") || text.contains("23503") {
+                forgetSession()
+                try await join(username: name, retried: true)
+                return
+            }
+            throw error
+        }
+        me = player
+        hasPin = false
+    }
+
+    /// Makes sure this copy of the app has a working sign-in, making a new (nameless) one if needed
+    func ensureSession() async throws {
         // an old sign-in from before (kept on the phone even after a reinstall) may be gone on the server:
         // check it, and start fresh if it is
         if session != nil {
@@ -241,21 +264,6 @@ final class Online: ObservableObject {
             let life: Double = (json["expires_in"] as? NSNumber)?.doubleValue ?? 3600
             session = Session(access: access, refresh: refresh, user: id, expires: Date().addingTimeInterval(life))
         }
-        guard let user = session?.user else { throw OnlineError.off }
-        let player = Player(id: user, username: name, collection_value: 0, tycoon_net_worth: 0, packs_opened: 0, showcase: [])
-        let body = try JSONEncoder().encode(player)
-        do {
-            _ = try await request("/rest/v1/players", method: "POST", body: body, prefer: "return=minimal")
-        } catch {
-            // the account behind this sign-in was removed: make a new one and try once more
-            if !retried, case OnlineError.server(let text) = error, text.contains("foreign key") || text.contains("23503") {
-                forgetSession()
-                try await join(username: name, retried: true)
-                return
-            }
-            throw error
-        }
-        me = player
     }
 
     /// Loads my player row (if this phone has joined before)

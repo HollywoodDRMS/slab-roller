@@ -25,6 +25,7 @@ struct SocialView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 14) {
                             MeCard()
+                            PinReminderCard()
                             Picker("Show", selection: $section) {
                                 ForEach(Part.allCases) { Text($0.rawValue).tag($0) }
                             }
@@ -47,8 +48,13 @@ struct SocialView: View {
             .background(AppBackground())
             .navigationTitle("Friends")
             .task {
-                if UserDefaults.standard.bool(forKey: "demoVersus") { await online.demo(pool: pool); return }
+                if UserDefaults.standard.bool(forKey: "demoVersus") {
+                    await online.demo(pool: pool)
+                    online.hasPin = false
+                    return
+                }
                 await online.loadMe()
+                await online.checkPin()
                 await refreshAll()
             }
         }
@@ -83,6 +89,8 @@ private struct JoinView: View {
     @State private var name = ""
     @State private var busy = false
     @State private var error = ""
+    // "-autoSignBackIn 1": screenshot step only
+    @State private var signingBackIn = UserDefaults.standard.integer(forKey: "autoSignBackIn") > 0
 
     var body: some View {
         VStack(spacing: 14) {
@@ -118,9 +126,17 @@ private struct JoinView: View {
             }
             .disabled(busy || name.count < 2)
             if !error.isEmpty { Text(error).font(.system(size: 13)).foregroundStyle(Color(hex: 0xff6b6b)) }
+            Button { signingBackIn = true } label: {
+                (Text("Already have an account? ").foregroundColor(Theme.soft)
+                    + Text("Sign back in").foregroundColor(Theme.value).bold())
+                    .font(.system(size: 15))
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.springy)
             Spacer()
         }
         .padding(24)
+        .sheet(isPresented: $signingBackIn) { SignBackInView().environmentObject(online) }
     }
 }
 

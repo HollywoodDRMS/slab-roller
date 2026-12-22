@@ -128,6 +128,37 @@ extension Online {
         return (try? JSONDecoder().decode(String.self, from: data)) ?? "Done."
     }
 
+    /// Sets (or changes) the 4-digit PIN used to sign back in on a fresh copy of the app
+    func setPin(_ pin: String) async throws {
+        guard pin.count == 4, pin.allSatisfy(\.isNumber) else { throw OnlineError.server("The PIN is 4 numbers.") }
+        let body = try JSONSerialization.data(withJSONObject: ["pin": pin])
+        _ = try await request("/rest/v1/rpc/set_pin", method: "POST", body: body, prefer: "return=minimal")
+        hasPin = true
+    }
+
+    /// Asks the server whether this account has a PIN yet
+    func checkPin() async {
+        guard signedIn, me != nil,
+              let data = try? await request("/rest/v1/rpc/has_pin", method: "POST", body: Data("{}".utf8)) else { return }
+        hasPin = (try? JSONDecoder().decode(Bool.self, from: data)) ?? hasPin
+    }
+
+    /// Sign back in on a fresh copy: the username and PIN move that whole account into this copy.
+    /// Returns true when a cloud save came along (the restore screen then shows up).
+    @discardableResult
+    func reclaim(username raw: String, pin: String) async throws -> Bool {
+        let name = try Online.checkedName(raw)
+        guard pin.count == 4, pin.allSatisfy(\.isNumber) else { throw OnlineError.server("The PIN is 4 numbers.") }
+        try await ensureSession()
+        let body = try JSONSerialization.data(withJSONObject: ["name": name, "pin": pin])
+        let data = try await request("/rest/v1/rpc/reclaim_account", method: "POST", body: body)
+        let answer: String = (try? JSONDecoder().decode(String.self, from: data)) ?? ""
+        guard answer.hasPrefix("ok") else { throw OnlineError.server(answer.isEmpty ? "Couldn't sign back in." : answer) }
+        await loadMe()
+        hasPin = true
+        return answer.contains("save")
+    }
+
     static func checkedName(_ raw: String) throws -> String {
         let name = raw.trimmingCharacters(in: .whitespaces)
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_"))
@@ -273,6 +304,8 @@ struct CloudSaveView: View {
     @EnvironmentObject var online: Online
     @ObservedObject private var cloud = CloudSave.shared
     @State private var renaming = false
+    @State private var settingPin = false
+    @State private var signingBackIn = false
 
     var body: some View {
         List {
@@ -284,6 +317,16 @@ struct CloudSaveView: View {
                         Text(me.username).foregroundStyle(Theme.soft)
                     }
                     Button { renaming = true } label: { Label("Change username", systemImage: "pencil") }
+                    Button { settingPin = true } label: {
+                        HStack {
+                            Label(online.hasPin == true ? "Change sign-in PIN" : "Set a sign-in PIN", systemImage: "lock.shield")
+                            Spacer()
+                            if online.hasPin == true { Text("On").foregroundStyle(Theme.value) }
+                        }
+                    }
+                    Button { signingBackIn = true } label: {
+                        Label("Move my old account here", systemImage: "arrow.down.to.line")
+                    }
                 } else {
                     Text("Pick a username in the Friends tab first. The cloud save is tied to it.")
                         .foregroundStyle(Theme.soft)
@@ -325,7 +368,7 @@ struct CloudSaveView: View {
                 } header: {
                     Text("Cloud save")
                 } footer: {
-                    Text("Saves by itself every few minutes while you play and when you leave the app. If you lose your phone or delete the app, pick a new username and ask Brenden to move your data over.")
+                    Text("Saves by itself every few minutes while you play and when you leave the app. On a fresh copy of the app, tap \"Sign back in\" in the Friends tab with your username and PIN to get everything back.")
                 }
             }
         }
@@ -333,7 +376,12 @@ struct CloudSaveView: View {
         .background(AppBackground())
         .navigationTitle("Account & cloud save")
         .sheet(isPresented: $renaming) { RenameView() }
-        .task { await cloud.checkWaiting(online: online) }
+        .sheet(isPresented: $settingPin) { SetPinView().environmentObject(online) }
+        .sheet(isPresented: $signingBackIn) { SignBackInView().environmentObject(online) }
+        .task {
+            await cloud.checkWaiting(online: online)
+            await online.checkPin()
+        }
     }
 }
 
