@@ -130,7 +130,9 @@ private struct JoinView: View {
                 (Text("Already have an account? ").foregroundColor(Theme.soft)
                     + Text("Sign back in").foregroundColor(Theme.value).bold())
                     .font(.system(size: 15))
-                    .frame(minHeight: 44)
+                    .padding(.vertical, 6)
+                    .frame(minHeight: 48)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.springy)
             Spacer()

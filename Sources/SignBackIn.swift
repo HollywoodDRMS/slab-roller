@@ -217,7 +217,7 @@ struct PinReminderCard: View {
                 Button("Set PIN") { setting = true }
                     .font(.system(size: 14, weight: .bold))
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 40)
+                    .frame(minHeight: 44)
                     .background(Capsule().fill(Theme.green))
                     .foregroundStyle(.white)
                     .buttonStyle(.springy)
