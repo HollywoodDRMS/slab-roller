@@ -104,7 +104,7 @@ struct BadgeCaseView: View {
                     }
                     .padding(24)
                     .frame(maxWidth: .infinity)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panel))
+                    .glowCard()
                 } else {
                     LazyVGrid(columns: columns, spacing: 16) {
                         ForEach(list) { b in
@@ -128,7 +128,7 @@ struct BadgeCaseView: View {
             }
             .padding(16)
         }
-        .background(AppBackground())
+        .background(AppBackground(Theme.gold, Theme.accent))
         .navigationTitle("Badge case")
     }
 
@@ -143,9 +143,9 @@ struct BadgeCaseView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(10)
+        .padding(12)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+        .glowCard(medal.colors[1], radius: 16)
     }
 
     private func backs(gold: Int, half: Int) -> some View {
@@ -172,7 +172,7 @@ struct BadgeCaseView: View {
                     }
                 }
                 Text(style.goal ?? "").font(.system(size: 12)).foregroundStyle(Theme.soft)
-                ProgressView(value: Double(min(done, need)), total: Double(need))
+                GlowBar(value: Double(min(done, need)), total: Double(need))
                     .tint(style.unlocked ? Theme.value : Theme.gold)
             }
             Text("\(min(done, need))/\(need)")
@@ -181,7 +181,7 @@ struct BadgeCaseView: View {
                 .foregroundStyle(Theme.soft)
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+        .glowCard()
     }
 }
 

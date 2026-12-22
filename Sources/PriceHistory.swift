@@ -69,25 +69,20 @@ struct PriceChart: View {
                     let change: Double = (last.price - first.price) / first.price * 100
                     Text((change >= 0 ? "▲ " : "▼ ") + String(format: "%.0f%%", abs(change)))
                         .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(change >= 0 ? Color(hex: 0x2fd27a) : Color(hex: 0xff6b6b))
+                        .foregroundStyle(change >= 0 ? Theme.value : Theme.loss)
                 }
                 Spacer()
-                Picker("Range", selection: $range) {
-                    Text("1M").tag(30)
-                    Text("3M").tag(90)
-                    Text("6M").tag(180)
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 140)
+                GlowPicker("Range", selection: $range, [(30, "1M"), (90, "3M"), (180, "6M")])
+                .frame(width: 168)
             }
             if shown.count >= 2 {
                 Chart(shown) { p in
                     AreaMark(x: .value("Day", p.date), y: .value("Price", p.price))
-                        .foregroundStyle(LinearGradient(colors: [Color(hex: 0x2fd27a).opacity(0.35), Color.clear],
+                        .foregroundStyle(LinearGradient(colors: [Theme.value.opacity(0.35), Color.clear],
                                                         startPoint: .top, endPoint: .bottom))
                         .interpolationMethod(.monotone)
                     LineMark(x: .value("Day", p.date), y: .value("Price", p.price))
-                        .foregroundStyle(Color(hex: 0x2fd27a))
+                        .foregroundStyle(Theme.value)
                         .interpolationMethod(.monotone)
                 }
                 .chartYAxis {
@@ -114,7 +109,7 @@ struct PriceChart: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.05)))
+        .glowCard()
         .task {
             if let productID { points = await PriceHistory.shared.points(for: productID) }
             loaded = true

@@ -116,10 +116,10 @@ struct AdventButton: View {
             Button { show = true } label: {
                 Image(systemName: "gift.fill")
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0xff6b6b))
+                    .foregroundStyle(Theme.loss)
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(Color.white.opacity(0.07)))
-                    .overlay(Circle().stroke(Color(hex: 0xff6b6b).opacity(0.45), lineWidth: 1))
+                    .overlay(Circle().stroke(Theme.loss.opacity(0.45), lineWidth: 1))
                     .overlay(alignment: .topTrailing) {
                         if advent.waiting > 0 {
                             Text("\(advent.waiting)")
@@ -176,7 +176,7 @@ struct AdventView: View {
                     Image(systemName: "gift.fill")
                         .font(.system(size: 40))
                         .foregroundStyle(LinearGradient(colors: [Color(hex: 0xff8a8a), Color(hex: 0xd83a3a)], startPoint: .top, endPoint: .bottom))
-                        .shadow(color: Color(hex: 0xff6b6b).opacity(0.6), radius: 14)
+                        .shadow(color: Theme.loss.opacity(0.6), radius: 14)
                     Text("Advent calendar").font(.system(size: 30, weight: .heavy))
                     Text(subtitle)
                         .font(.system(size: 14))
@@ -334,7 +334,7 @@ private struct GiftReveal: View {
                     Text(isPack ? "Open it now" : "Nice!")
                         .font(.system(size: 18, weight: .bold))
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Capsule().fill(Theme.green))
+                        .glowButton()
                         .foregroundStyle(.white)
                 }
             }

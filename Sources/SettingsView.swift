@@ -32,16 +32,17 @@ struct SettingsView: View {
                 if online.isAdmin {
                     Section {
                         NavigationLink { AdminPanel() } label: {
-                            Label("Admin panel", systemImage: "wrench.and.screwdriver.fill").foregroundStyle(Theme.gold)
+                            Label("Admin panel", systemImage: "wrench.and.screwdriver.fill").labelStyle(.chip(Theme.gold))
                         }
                     }
                 }
-                Section {
+                Group {
+                Section("Your progress") {
                     NavigationLink {
                         AchievementsView()
                     } label: {
                         HStack {
-                            Label("Achievements", systemImage: "trophy.fill")
+                            Label("Achievements", systemImage: "trophy.fill").labelStyle(.chip(Theme.gold))
                             Spacer()
                             Text("\(center.unlocked.count)/\(Feats.all.count)").foregroundStyle(Theme.soft)
                         }
@@ -49,78 +50,86 @@ struct SettingsView: View {
                     NavigationLink {
                         RecapView()
                     } label: {
-                        Label("Weekly recap", systemImage: "sparkles.rectangle.stack.fill")
+                        Label("Weekly recap", systemImage: "sparkles.rectangle.stack.fill").labelStyle(.chip(Theme.pink))
                     }
                     NavigationLink {
                         TimePlayedView()
                     } label: {
                         HStack {
-                            Label("Time played", systemImage: "clock.fill")
+                            Label("Time played", systemImage: "clock.fill").labelStyle(.chip(Theme.sky))
                             Spacer()
                             Text("\(PlayClock.words(clock.seconds(on: Date()))) today").foregroundStyle(Theme.soft)
                         }
                     }
+                }
+                Section("Cards and games") {
                     NavigationLink {
                         CardSearchView()
                     } label: {
                         HStack {
-                            Label("Card search & wishlist", systemImage: "magnifyingglass")
+                            Label("Card search & wishlist", systemImage: "magnifyingglass").labelStyle(.chip(Theme.accent))
                             Spacer()
                             if alerts.unseen > 0 {
                                 Text("\(alerts.unseen)")
                                     .font(.system(size: 13, weight: .bold))
                                     .padding(.horizontal, 8).padding(.vertical, 2)
-                                    .background(Capsule().fill(Color(hex: 0xff4d4d)))
+                                    .background(Capsule().fill(Theme.loss))
                             }
                         }
                     }
                     NavigationLink {
                         HigherLowerView()
                     } label: {
-                        Label("Higher or lower", systemImage: "arrow.up.arrow.down.circle.fill")
+                        Label("Higher or lower", systemImage: "arrow.up.arrow.down").labelStyle(.chip(Theme.value))
                     }
                     NavigationLink {
                         PriceGuessView()
                     } label: {
-                        Label("Price check (guess the price)", systemImage: "tag.fill")
+                        Label("Price check (guess the price)", systemImage: "tag.fill").labelStyle(.chip(Theme.orange))
                     }
                     Button {
                         rolling = true
                     } label: {
-                        Label("Free roll & Mystery cert", systemImage: "sparkles")
+                        Label("Free roll & Mystery cert", systemImage: "sparkles").labelStyle(.chip(Theme.violet))
                     }
+                }
+                Section("Sound and feel") {
                     Toggle(isOn: $soundOn) {
-                        Label("Sound effects", systemImage: "speaker.wave.2.fill")
+                        Label("Sound effects", systemImage: "speaker.wave.2.fill").labelStyle(.chip(Theme.loss))
                     }
                     Toggle(isOn: $swipeToRip) {
-                        Label("Swipe to rip packs", systemImage: "hand.draw.fill")
+                        Label("Swipe to rip packs", systemImage: "hand.draw.fill").labelStyle(.chip(Theme.orange))
                     }
                     Toggle(isOn: $hapticsOn) {
-                        Label("Vibration on pulls", systemImage: "iphone.radiowaves.left.and.right")
+                        Label("Vibration on pulls", systemImage: "iphone.radiowaves.left.and.right").labelStyle(.chip(Theme.pink))
                     }
                     Toggle(isOn: $tiltShine) {
-                        Label("Tilt phone to shine", systemImage: "rotate.3d")
+                        Label("Tilt phone to shine", systemImage: "rotate.3d").labelStyle(.chip(Theme.sky))
                     }
+                }
+                Section("Looks") {
                     NavigationLink {
                         CardBackPicker()
                     } label: {
-                        Label("Card backs", systemImage: "rectangle.portrait.fill")
+                        Label("Card backs", systemImage: "rectangle.portrait.fill").labelStyle(.chip(Theme.accent))
                     }
                     NavigationLink {
                         IconPicker()
                     } label: {
-                        Label("App icon", systemImage: "app.badge.fill")
+                        Label("App icon", systemImage: "app.badge.fill").labelStyle(.chip(Theme.violet))
                     }
+                }
+                Section("Account") {
                     NavigationLink {
                         CloudSaveView()
                     } label: {
-                        Label("Account & cloud save", systemImage: "icloud.fill")
+                        Label("Account & cloud save", systemImage: "icloud.fill").labelStyle(.chip(Theme.sky))
                     }
                     NavigationLink {
                         UpdatesView()
                     } label: {
                         HStack {
-                            Label("Updates", systemImage: "arrow.down.circle.fill")
+                            Label("Updates", systemImage: "arrow.down").labelStyle(.chip(Theme.value))
                             Spacer()
                             if updates.latestBuild > Updates.installedBuild, Updates.installedBuild > 0 {
                                 Text("New build")
@@ -131,7 +140,8 @@ struct SettingsView: View {
                             }
                         }
                     }
-                    .tint(Theme.green)
+                }
+
                 }
 
                 Section {
@@ -197,7 +207,7 @@ struct SettingsView: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(AppBackground())
+            .background(AppBackground(Theme.accent, Theme.pink))
             .navigationTitle("More")
             .navigationDestination(isPresented: $autoGuess) { PriceGuessView() }
             .navigationDestination(isPresented: $autoHL) { HigherLowerView() }

@@ -62,23 +62,8 @@ struct MysteryOdds {
 /// The row on the Tycoon screen
 struct MysteryEntryRow: View {
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "questionmark.square.dashed")
-                .font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
-                .frame(width: 44, height: 44)
-                .background(LinearGradient(colors: [Color(hex: 0x2b6fe0), Color(hex: 0x7a3fe0)],
-                                           startPoint: .topLeading, endPoint: .bottomTrailing),
-                            in: RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Mystery boxes").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
-                Text("A random real pack: Pokémon or One Piece").font(.system(size: 12)).foregroundStyle(Theme.soft)
-            }
-            Spacer()
-            Image(systemName: "chevron.right").foregroundStyle(Theme.soft)
-        }
-        .padding(12)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: 1))
+        EntryRow(icon: "questionmark.square.dashed", title: "Mystery boxes",
+                 detail: "A random real pack: Pokémon or One Piece", tint: Theme.violet)
     }
 }
 
@@ -109,12 +94,12 @@ struct MysteryBoxView: View {
                 Button { odds = true } label: {
                     Label("What's inside \(tier.name)", systemImage: "eye").font(.system(size: 14, weight: .semibold))
                 }
-                if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Color(hex: 0xff6b6b)) }
+                if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Theme.loss) }
                 Button(action: spin) {
                     Text(loading ? "Shuffling packs…" : (tycoon.balance >= tier.price ? "Open \(tier.name) · \(money(tier.price))" : "Need \(money(tier.price))"))
                         .font(.system(size: 18, weight: .bold)).frame(maxWidth: .infinity).padding(.vertical, 16)
                         .background(LinearGradient(colors: tier.colors, startPoint: .leading, endPoint: .trailing),
-                                    in: RoundedRectangle(cornerRadius: 14))
+                                    in: RoundedRectangle(cornerRadius: 20))
                         .foregroundStyle(.white)
                 }
                 .disabled(tycoon.balance < tier.price || currentOdds.entries.isEmpty || loading)
@@ -124,7 +109,7 @@ struct MysteryBoxView: View {
             }
             .padding(16)
         }
-        .background(AppBackground())
+        .background(AppBackground(Theme.violet, Theme.sky))
         .navigationTitle("Mystery boxes")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $odds) { MysteryOddsSheet(tier: tier, odds: currentOdds).presentationDetents([.large]) }
@@ -157,8 +142,8 @@ struct MysteryBoxView: View {
             Text(money(t.price)).font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.value)
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16).fill(picked ? Color.white.opacity(0.08) : Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(picked ? t.colors[1] : Theme.line, lineWidth: picked ? 2 : 1))
+        .glowCard(t.colors[1], strength: picked ? 1.2 : 0.35)
+        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(picked ? t.colors[1] : Color.clear, lineWidth: 2))
     }
 
     private func spin() {
@@ -212,7 +197,7 @@ struct MysteryOddsSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(AppBackground())
+            .background(AppBackground(Theme.violet, Theme.sky))
             .navigationTitle(tier.name)
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -266,11 +251,11 @@ struct MysterySpin: View {
                     Button(action: rip) {
                         Text("Rip it").font(.system(size: 18, weight: .bold)).frame(maxWidth: .infinity).padding(.vertical, 16)
                             .background(LinearGradient(colors: result.tier.colors, startPoint: .leading, endPoint: .trailing),
-                                        in: RoundedRectangle(cornerRadius: 14))
+                                        in: RoundedRectangle(cornerRadius: 20))
                     }
                     .padding(.horizontal, 24)
                 }
-                if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Color(hex: 0xff6b6b)) }
+                if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Theme.loss) }
             }
             .foregroundStyle(.white)
         }

@@ -106,7 +106,7 @@ struct WifeOdds: View {
                     Text("\(wife.count(of: name, pool)) cards").font(.system(size: 13)).foregroundStyle(Theme.soft)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.panel))
+                .glowCard(radius: 16)
             }
             HStack(spacing: 8) {
                 Image(systemName: "shield.lefthalf.filled").foregroundStyle(Theme.gold)
@@ -115,7 +115,7 @@ struct WifeOdds: View {
                 Text("\(Int(WifeCards.gradedChance * 100))%").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.value)
             }
             .padding(.horizontal, 12).padding(.vertical, 10)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.panel))
+            .glowCard(radius: 16)
             Text("Slabs come out as PSA 10 (20%), 9 (45%) or 8 (35%). Free to open, no limit. Wife Pack pulls don't count on the leaderboard.")
                 .font(.system(size: 12)).foregroundStyle(Theme.soft)
         }

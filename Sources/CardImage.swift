@@ -402,13 +402,13 @@ struct CardBackPicker: View {
                                     }
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 8)
-                                            .stroke(chosen == style.rawValue ? Theme.value : Color.clear, lineWidth: 3)
+                                            .stroke(chosen == style.rawValue ? Theme.accentText : Color.clear, lineWidth: 3)
                                             .padding(-4)
                                     )
                                     .shadow(color: .black.opacity(0.4), radius: 6, y: 4)
                                 Text(style.title)
                                     .font(.system(size: 12, weight: chosen == style.rawValue ? .bold : .regular))
-                                    .foregroundStyle(chosen == style.rawValue ? Theme.value : Color.white)
+                                    .foregroundStyle(chosen == style.rawValue ? Theme.accentText : Color.white)
                                 if let goal = style.goal, !style.unlocked {
                                     Text(goal)
                                         .font(.system(size: 10))

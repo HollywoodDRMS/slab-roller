@@ -210,7 +210,7 @@ struct MasterSetsSection: View {
                         .font(.system(size: 14, weight: .bold))
                         .padding(.horizontal, 12)
                         .frame(minHeight: 44)
-                        .background(Capsule().fill(Theme.panel))
+                        .quietButton()
                 }
                 .buttonStyle(.springy)
             }
@@ -219,7 +219,7 @@ struct MasterSetsSection: View {
                     HStack(spacing: 12) {
                         Image(systemName: "square.grid.3x3.square")
                             .font(.system(size: 24))
-                            .foregroundStyle(Theme.value)
+                            .foregroundStyle(Theme.accentText)
                         Text("Pick a Pokémon and collect every card it's ever been on, from every English and Japanese set.")
                             .font(.system(size: 13))
                             .foregroundStyle(Theme.soft)
@@ -228,7 +228,7 @@ struct MasterSetsSection: View {
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+                    .background(RoundedRectangle(cornerRadius: 20).stroke(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
                 }
                 .buttonStyle(.springy)
             }
@@ -300,7 +300,7 @@ private struct MasterSetRow: View {
                         }
                     }
                 }
-                ProgressView(value: share).tint(share >= 1 ? Theme.gold : Theme.value)
+                GlowBar(value: share).tint(share >= 1 ? Theme.gold : Theme.accentText)
                 if reward > 0 {
                     Text("\(money(reward, cents: false)) reward ready")
                         .font(.system(size: 12, weight: .bold))
@@ -309,8 +309,7 @@ private struct MasterSetRow: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(reward > 0 ? Theme.gold.opacity(0.7) : Theme.line, lineWidth: 1))
+        .glowCard(reward > 0 ? Theme.gold : tint)
     }
 }
 
@@ -356,7 +355,7 @@ struct MasterSetPicker: View {
                         }
                         Spacer()
                         if masters.entry(n) != nil {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.value)
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accentText)
                         } else {
                             Text(String(format: "#%03d", n))
                                 .font(.system(size: 13, weight: .semibold)).monospacedDigit()
@@ -495,14 +494,11 @@ struct MasterSetPage: View {
                 }
                 Spacer(minLength: 0)
             }
-            Picker("Cards", selection: Binding(get: { scope }, set: { masters.setScope(n, $0) })) {
-                ForEach(MasterScope.allCases) { s in
-                    let c = masters.cards[n].map { list in list.filter { s.includes($0) }.count }
-                    Text(c.map { "\(s.title) \($0)" } ?? s.title).tag(s)
-                }
-            }
-            .pickerStyle(.segmented)
-            ProgressView(value: share).tint(share >= 1 ? Theme.gold : Theme.value)
+            GlowPicker("Cards", selection: Binding(get: { scope }, set: { masters.setScope(n, $0) }), MasterScope.allCases.map { s -> (MasterScope, String) in
+                let c = masters.cards[n].map { list in list.filter { s.includes($0) }.count }
+                return (s, c.map { "\(s.title) \($0)" } ?? s.title)
+            })
+            GlowBar(value: share).tint(share >= 1 ? Theme.gold : Theme.accentText)
             HStack(spacing: 8) {
                 ForEach(0..<4, id: \.self) { i in
                     let hit: Bool = share >= Album.milestones[i] - 0.000001
@@ -519,7 +515,7 @@ struct MasterSetPage: View {
                 }
             }
             .padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+            .glowCard(radius: 16)
             if reward > 0 {
                 Button {
                     claimedAmount = masters.claim(n, album: album, store: store)
@@ -530,7 +526,7 @@ struct MasterSetPage: View {
                         .font(.system(size: 17, weight: .bold))
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .foregroundStyle(Color.black)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.gold))
+                        .glowButton(Theme.gold, radius: 18)
                 }
             } else if claimedAmount > 0 {
                 Text("Added \(money(claimedAmount, cents: false)) to your Packs money")
@@ -539,7 +535,7 @@ struct MasterSetPage: View {
             }
             Toggle("Only show missing cards", isOn: $showMissing)
                 .font(.system(size: 15))
-                .tint(Theme.green)
+                .tint(Theme.accent)
         }
     }
 }
@@ -573,7 +569,7 @@ private struct MasterSlot: View {
             }
             .aspectRatio(63.0 / 88.0, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(owned ? Theme.value.opacity(0.5) : Color.white.opacity(0.08), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(owned ? Theme.accentText.opacity(0.5) : Color.white.opacity(0.08), lineWidth: 1))
             Text(card.setName.replacingOccurrences(of: #"^[A-Za-z0-9]{1,6}[a-z]?:\s*"#, with: "", options: .regularExpression))
                 .font(.system(size: 10))
                 .foregroundStyle(owned ? Color.white : Theme.soft.opacity(0.7))
@@ -599,7 +595,7 @@ struct MasterSetDexButton: View {
             HStack(spacing: 12) {
                 Image(systemName: "square.grid.3x3.fill")
                     .font(.system(size: 20))
-                    .foregroundStyle(Theme.value)
+                    .foregroundStyle(Theme.accentText)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(masters.entry(n) == nil ? "Start a master set" : "Open master set")
                         .font(.system(size: 16, weight: .bold))
@@ -616,7 +612,7 @@ struct MasterSetDexButton: View {
             }
             .padding(14)
             .frame(minHeight: 56)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+            .glowCard()
         }
         .buttonStyle(.springy)
         .sheet(isPresented: $open) {

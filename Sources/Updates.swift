@@ -200,7 +200,7 @@ struct UpdateBanner: View {
                 EmptyView()
             case let .downloading(step, total, what):
                 pill {
-                    ProgressView().controlSize(.small).tint(Theme.value)
+                    ProgressView().controlSize(.small).tint(Theme.accentText)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Downloading updates · \(what)")
                             .font(.system(size: 13, weight: .semibold))
@@ -208,7 +208,7 @@ struct UpdateBanner: View {
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
                                 Capsule().fill(Color.white.opacity(0.12))
-                                Capsule().fill(Theme.value)
+                                Capsule().fill(Theme.accentText)
                                     .frame(width: geo.size.width * CGFloat(step - 1) / CGFloat(max(total, 1)) + geo.size.width / CGFloat(max(total, 1)) * 0.5)
                                     .animation(.easeOut(duration: 0.4), value: step)
                             }
@@ -247,10 +247,10 @@ struct UpdateBanner: View {
             .padding(.vertical, 10)
             .frame(maxWidth: 360)
             .background(
-                Capsule().fill(Color(hex: 0x14201c).opacity(0.97))
+                Capsule().fill(Theme.panelTop.opacity(0.98))
                     .shadow(color: .black.opacity(0.4), radius: 12, y: 6)
             )
-            .overlay(Capsule().stroke(Theme.value.opacity(0.35), lineWidth: 1))
+            .overlay(Capsule().stroke(Theme.accentText.opacity(0.35), lineWidth: 1))
             .padding(.horizontal, 16)
             .padding(.top, 4)
     }
@@ -267,11 +267,7 @@ struct NewBuildView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
-                    Image(systemName: "arrow.down.app.fill")
-                        .font(.system(size: 34))
-                        .foregroundStyle(Theme.value)
-                        .frame(width: 60, height: 60)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.value.opacity(0.14)))
+                    IconChip(icon: "arrow.down", tint: Theme.accent, size: 58)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("New version out").font(.system(size: 22, weight: .heavy))
                         Text("Build \(release.build) · you have build \(Updates.installedBuild)")
@@ -291,7 +287,7 @@ struct NewBuildView: View {
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+                    .glowCard()
                 }
 
                 VStack(alignment: .leading, spacing: 12) {
@@ -301,7 +297,7 @@ struct NewBuildView: View {
                     step(3, "Don't delete the app first. Installing over the top keeps your collection, money and friends.")
                 }
                 .padding(14)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+                .glowCard()
 
                 Text("New cards, prices, Pokédex entries and events already download by themselves when you open the app. Only new features need this.")
                     .font(.system(size: 12))
@@ -313,7 +309,7 @@ struct NewBuildView: View {
                     Label("Open the GitHub page", systemImage: "safari")
                         .font(.system(size: 17, weight: .bold))
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.green))
+                        .glowButton(radius: 18)
                         .foregroundStyle(.white)
                 }
                 Button {
@@ -338,8 +334,8 @@ struct NewBuildView: View {
             Text("\(n)")
                 .font(.system(size: 13, weight: .heavy))
                 .frame(width: 24, height: 24)
-                .background(Circle().fill(Theme.value.opacity(0.2)))
-                .foregroundStyle(Theme.value)
+                .background(Circle().fill(Theme.accentText.opacity(0.2)))
+                .foregroundStyle(Theme.accentText)
             Text(text)
                 .font(.system(size: 14))
                 .fixedSize(horizontal: false, vertical: true)
@@ -366,11 +362,11 @@ struct UpdatesView: View {
                 if updates.latestBuild > Updates.installedBuild, Updates.installedBuild > 0 {
                     Link(destination: Updates.releasePage) {
                         Label("Build \(updates.latestBuild) is out: how to update", systemImage: "arrow.down.app.fill")
-                            .foregroundStyle(Theme.value)
+                            .foregroundStyle(Theme.accentText)
                     }
                 } else if updates.latestBuild > 0 {
                     Label("You have the newest build", systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(Theme.value)
+                        .foregroundStyle(Theme.accentText)
                 }
             } header: {
                 Text("App")
@@ -412,7 +408,7 @@ struct UpdatesView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(AppBackground())
+        .background(AppBackground(Theme.value, Theme.accent))
         .navigationTitle("Updates")
     }
 

@@ -26,10 +26,7 @@ struct SocialView: View {
                         VStack(alignment: .leading, spacing: 14) {
                             MeCard()
                             PinReminderCard()
-                            Picker("Show", selection: $section) {
-                                ForEach(Part.allCases) { Text($0.rawValue).tag($0) }
-                            }
-                            .pickerStyle(.segmented)
+                            GlowPicker("Show", selection: $section, Part.allCases.map { ($0, $0.rawValue) })
                             switch section {
                             case .leaderboard: LeaderboardList()
                             case .friends: FriendsList()
@@ -45,7 +42,7 @@ struct SocialView: View {
                     .refreshable { await refreshAll() }
                 }
             }
-            .background(AppBackground())
+            .background(AppBackground(Theme.sky, Theme.pink))
             .navigationTitle("Friends")
             .task {
                 if UserDefaults.standard.bool(forKey: "demoVersus") {
@@ -72,7 +69,7 @@ struct SocialView: View {
 private struct OnlineOff: View {
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "person.2.wave.2.fill").font(.system(size: 44)).foregroundStyle(Theme.value)
+            Image(systemName: "person.2.wave.2.fill").font(.system(size: 44)).foregroundStyle(Theme.accentText)
             Text("Friends are almost ready").font(.system(size: 20, weight: .bold))
             Text("Online play needs the free server to be set up first. Once it is, the next app update switches this on.")
                 .multilineTextAlignment(.center).foregroundStyle(Theme.soft)
@@ -104,7 +101,7 @@ private struct JoinView: View {
                 .font(.system(size: 20, weight: .semibold))
                 .multilineTextAlignment(.center)
                 .padding(14)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+                .fieldWell()
             Button {
                 Task {
                     busy = true
@@ -121,14 +118,14 @@ private struct JoinView: View {
                 Text(busy ? "Joining…" : "Join")
                     .font(.system(size: 18, weight: .bold))
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Capsule().fill(Theme.green))
+                    .glowButton()
                     .foregroundStyle(Color.white)
             }
             .disabled(busy || name.count < 2)
-            if !error.isEmpty { Text(error).font(.system(size: 13)).foregroundStyle(Color(hex: 0xff6b6b)) }
+            if !error.isEmpty { Text(error).font(.system(size: 13)).foregroundStyle(Theme.loss) }
             Button { signingBackIn = true } label: {
                 (Text("Already have an account? ").foregroundColor(Theme.soft)
-                    + Text("Sign back in").foregroundColor(Theme.value).bold())
+                    + Text("Sign back in").foregroundColor(Theme.accentText).bold())
                     .font(.system(size: 15))
                     .padding(.vertical, 6)
                     .frame(minHeight: 48)
@@ -151,8 +148,9 @@ private struct MeCard: View {
             HStack(spacing: 12) {
                 Text(String(me.username.prefix(1)).uppercased())
                     .font(.system(size: 22, weight: .heavy))
-                    .frame(width: 48, height: 48)
-                    .background(Circle().fill(Theme.green))
+                    .foregroundStyle(Color.white)
+                    .frame(width: 50, height: 50)
+                    .background(LitFill(color: Theme.accent, shape: Circle()))
                 VStack(alignment: .leading, spacing: 2) {
                     Button { renaming = true } label: {
                         HStack(spacing: 5) {
@@ -175,23 +173,20 @@ private struct MeCard: View {
                 }
             }
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+            .glowCard(Theme.accent)
             .sheet(isPresented: $renaming) { RenameView().environmentObject(online) }
         }
     }
 }
 
 private struct LeaderboardList: View {
+    static let medals: [Color] = [Theme.gold, Color(hex: 0xc9ced8), Color(hex: 0xdc9466)]
     @EnvironmentObject var online: Online
     @State private var byTycoon = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("Rank by", selection: $byTycoon) {
-                Text("Collection value").tag(false)
-                Text("Tycoon net worth").tag(true)
-            }
-            .pickerStyle(.segmented)
+            GlowPicker("Rank by", selection: $byTycoon, [(false, "Collection value"), (true, "Tycoon net worth")])
             .onChange(of: byTycoon) { value in
                 Task { await online.loadLeaders(by: value ? "tycoon_net_worth" : "collection_value") }
             }
@@ -201,8 +196,14 @@ private struct LeaderboardList: View {
                         Text("\(i + 1)")
                             .font(.system(size: 16, weight: .heavy)).monospacedDigit()
                             .frame(width: 32, height: 32)
-                            .background(Circle().fill(i == 0 ? Theme.gold : (i < 3 ? Color.white.opacity(0.25) : Theme.panel)))
-                            .foregroundStyle(i == 0 ? Color.black : Color.white)
+                            .background {
+                                if i < 3 {
+                                    LitFill(color: LeaderboardList.medals[i], shape: RoundedRectangle(cornerRadius: 10, style: .continuous), glow: 0.35)
+                                } else {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.07))
+                                }
+                            }
+                            .foregroundStyle(i < 3 ? Color.black.opacity(0.85) : Color.white)
                         Text(p.username).font(.system(size: 16, weight: p.id == online.me?.id ? .heavy : .semibold))
                         if p.id == online.me?.id { Text("you").font(.system(size: 11)).foregroundStyle(Theme.soft) }
                         Spacer()
@@ -210,7 +211,7 @@ private struct LeaderboardList: View {
                             .font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.value).monospacedDigit()
                     }
                     .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+                    .glowCard(p.id == online.me?.id ? Theme.accent : nil, radius: 16)
                 }
                 .buttonStyle(.springy)
             }
@@ -230,8 +231,8 @@ private struct FriendsList: View {
                 TextField("Add a friend by username", text: $search)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.panel))
+                    .padding(12)
+                    .fieldWell()
                 Button("Find") {
                     Task {
                         found = await online.find(search)
@@ -253,10 +254,10 @@ private struct FriendsList: View {
                     }
                     .font(.system(size: 14, weight: .bold))
                     .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Capsule().fill(Theme.green))
+                    .glowButton()
                 }
                 .padding(12)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+                .glowCard(radius: 16)
             }
             if !note.isEmpty { Text(note).font(.system(size: 13)).foregroundStyle(Theme.soft) }
             if online.friends.isEmpty {
@@ -271,7 +272,7 @@ private struct FriendsList: View {
                         Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.soft)
                     }
                     .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+                    .glowCard(radius: 16)
                 }
                 .buttonStyle(.springy)
             }
@@ -303,7 +304,7 @@ struct PlayerView: View {
                         }
                         Button("Propose a trade") { trading = true }
                             .buttonStyle(.borderedProminent)
-                            .tint(Theme.green)
+                            .tint(Theme.accent)
                     }
                 }
                 if !(player.shelf ?? []).isEmpty { ShelfView(items: player.shelf ?? []) }
@@ -342,7 +343,7 @@ struct TradeItemTile: View {
                 .overlay(alignment: .topTrailing) {
                     if picked {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 20)).foregroundStyle(Theme.value)
+                            .font(.system(size: 20)).foregroundStyle(Theme.accentText)
                             .background(Circle().fill(Color.black))
                             .offset(x: 4, y: -4)
                     }
@@ -351,7 +352,7 @@ struct TradeItemTile: View {
             Text(item.name).font(.system(size: 10)).foregroundStyle(Theme.soft).lineLimit(1)
         }
         .padding(4)
-        .background(RoundedRectangle(cornerRadius: 10).stroke(picked ? Theme.value : Color.clear, lineWidth: 2))
+        .background(RoundedRectangle(cornerRadius: 10).stroke(picked ? Theme.accentText : Color.clear, lineWidth: 2))
     }
 }
 
@@ -395,7 +396,7 @@ struct TradeComposer: View {
                                 .onTapGesture { toggleGet(item.id) }
                         }
                     }
-                    if !error.isEmpty { Text(error).foregroundStyle(Color(hex: 0xff6b6b)) }
+                    if !error.isEmpty { Text(error).foregroundStyle(Theme.loss) }
                 }
                 .padding(16)
             }
@@ -447,7 +448,7 @@ private struct TradesList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if online.trades.isEmpty { Text("No trades yet. Open a friend's profile to propose one.").foregroundStyle(Theme.soft) }
-            if !error.isEmpty { Text(error).font(.system(size: 13)).foregroundStyle(Color(hex: 0xff6b6b)) }
+            if !error.isEmpty { Text(error).font(.system(size: 13)).foregroundStyle(Theme.loss) }
             ForEach(online.trades) { trade in
                 TradeCard(trade: trade, onAnswer: { accept in
                     Task {
@@ -491,14 +492,14 @@ private struct TradeCard: View {
                         Button("Cancel trade", role: .destructive, action: onCancel)
                     } else {
                         Button("Decline") { onAnswer(false) }.buttonStyle(.bordered)
-                        Button("Accept") { onAnswer(true) }.buttonStyle(.borderedProminent).tint(Theme.green)
+                        Button("Accept") { onAnswer(true) }.buttonStyle(.borderedProminent).tint(Theme.accent)
                     }
                 }
                 .font(.system(size: 14, weight: .semibold))
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+        .glowCard(radius: 16)
     }
 
     private func row(_ title: String, _ items: [TradeItem]) -> some View {

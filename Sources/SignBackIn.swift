@@ -29,9 +29,9 @@ struct PinField: View {
                     Text(i < chars.count ? String(chars[i]) : "")
                         .font(.system(size: 28, weight: .bold)).monospacedDigit()
                         .frame(width: 56, height: 64)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
-                        .overlay(RoundedRectangle(cornerRadius: 12)
-                            .stroke(focused && i == min(chars.count, 3) ? Theme.value : Theme.line, lineWidth: 2))
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.well))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(focused && i == min(chars.count, 3) ? Theme.accentText : Theme.line, lineWidth: 2))
                 }
             }
             .allowsHitTesting(false)
@@ -64,11 +64,11 @@ struct SignBackInView: View {
                         .autocorrectionDisabled()
                         .font(.system(size: 20, weight: .semibold))
                         .padding(14)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+                        .fieldWell()
                     Text("PIN").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.soft)
                     PinField(pin: $pin).frame(maxWidth: .infinity)
                     if !error.isEmpty {
-                        Text(error).font(.system(size: 13)).foregroundStyle(Color(hex: 0xff6b6b))
+                        Text(error).font(.system(size: 13)).foregroundStyle(Theme.loss)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Button {
@@ -77,7 +77,7 @@ struct SignBackInView: View {
                         Text(busy ? "Signing in…" : "Sign back in")
                             .font(.system(size: 18, weight: .bold))
                             .frame(maxWidth: .infinity, minHeight: 52)
-                            .background(Capsule().fill(Theme.green))
+                            .glowButton()
                             .foregroundStyle(Color.white)
                     }
                     .buttonStyle(.springy)
@@ -145,7 +145,7 @@ struct SetPinView: View {
                     Text("Type it again").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.soft)
                     PinField(pin: $again, label: "PIN again").frame(maxWidth: .infinity)
                     if !error.isEmpty {
-                        Text(error).font(.system(size: 13)).foregroundStyle(Color(hex: 0xff6b6b))
+                        Text(error).font(.system(size: 13)).foregroundStyle(Theme.loss)
                     }
                     Button {
                         Task { await save() }
@@ -153,7 +153,7 @@ struct SetPinView: View {
                         Text(busy ? "Saving…" : "Save PIN")
                             .font(.system(size: 18, weight: .bold))
                             .frame(maxWidth: .infinity, minHeight: 52)
-                            .background(Capsule().fill(Theme.green))
+                            .glowButton()
                             .foregroundStyle(Color.white)
                     }
                     .buttonStyle(.springy)
@@ -203,10 +203,7 @@ struct PinReminderCard: View {
     var body: some View {
         if online.hasPin == false {
             HStack(spacing: 12) {
-                Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Theme.value)
-                    .frame(width: 40, height: 40)
+                IconChip(icon: "lock.shield.fill", tint: Theme.gold, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Set a sign-in PIN").font(.system(size: 15, weight: .bold))
                     Text("So a fresh copy of the app can get your account back")
@@ -219,14 +216,14 @@ struct PinReminderCard: View {
                         .font(.system(size: 14, weight: .bold))
                         .padding(.horizontal, 14)
                         .frame(minHeight: 44)
-                        .background(Capsule().fill(Theme.green))
+                        .glowButton()
                         .foregroundStyle(.white)
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.springy)
             }
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+            .glowCard(Theme.gold)
             .sheet(isPresented: $setting) { SetPinView().environmentObject(online) }
         }
     }

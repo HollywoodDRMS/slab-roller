@@ -173,10 +173,10 @@ struct DexEntryView: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 16)
+                RoundedRectangle(cornerRadius: 20)
                     .fill(LinearGradient(colors: [Color(hex: 0x2a1c1f), Color(hex: 0x1b2621)], startPoint: .topLeading, endPoint: .bottomTrailing))
             )
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(hex: 0xff5a5a).opacity(0.45), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color(hex: 0xff5a5a).opacity(0.45), lineWidth: 1))
         }
     }
 
@@ -198,7 +198,7 @@ struct DexEntryView: View {
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: 14)
+                    RoundedRectangle(cornerRadius: 20)
                         .fill(Theme.panel)
                 )
                 .overlay(alignment: .leading) {
@@ -241,7 +241,7 @@ struct DexEntryView: View {
                 }
             }
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+            .glowCard()
         }
     }
 
@@ -289,7 +289,7 @@ struct DexEntryView: View {
                     }
                     .padding(12)
                 }
-                .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+                .glowCard()
             }
         }
     }
@@ -312,8 +312,7 @@ struct DexEntryView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.gold.opacity(0.35), lineWidth: 1))
+        .glowCard(Theme.gold)
     }
 
     private func yourCard(_ card: AlbumCard) -> some View {
@@ -333,7 +332,7 @@ struct DexEntryView: View {
                 Spacer(minLength: 0)
             }
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+            .glowCard()
         }
     }
 }
@@ -379,7 +378,7 @@ private struct FactTile: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+        .glowCard(radius: 16)
     }
 }
 

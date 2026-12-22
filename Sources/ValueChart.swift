@@ -127,43 +127,53 @@ struct ValueChartCard: View {
         let first = recent.first?.cards ?? 0, last = store.pullsValue
         let change = last - first
         let up = change >= 0
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Collection value").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.soft)
-                Text(money(last, cents: false)).font(.system(size: 22, weight: .heavy)).monospacedDigit()
-                    .rolling(last)
-                if recent.count > 1 {
-                    HStack(spacing: 3) {
-                        Image(systemName: up ? "arrow.up.right" : "arrow.down.right").font(.system(size: 10, weight: .bold))
-                        Text("\(money(abs(change), cents: false)) · 30 days").font(.system(size: 12, weight: .semibold)).monospacedDigit()
-                    }
-                    .foregroundStyle(up ? Theme.value : Color(hex: 0xff6b6b))
-                } else {
-                    Text("Grows a point every day").font(.system(size: 12)).foregroundStyle(Theme.soft)
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Collection value").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.soft)
+                Spacer()
+                GlowTag(text: "Live", tint: Theme.value)
             }
-            Spacer(minLength: 4)
+            Text(money(last, cents: false))
+                .font(.system(size: 42, weight: .heavy)).monospacedDigit()
+                .rolling(last)
+                .lineLimit(1).minimumScaleFactor(0.5)
+                .foregroundStyle(Theme.accentText)
+                .shadow(color: Theme.accent.opacity(0.65), radius: 14)
+                .padding(.top, 6)
+            HStack(spacing: 6) {
+                if recent.count > 1 {
+                    ChangeText(up: up, text: money(abs(change), cents: false))
+                    Text("in 30 days").font(.system(size: 13)).foregroundStyle(Theme.soft)
+                } else {
+                    Text("Grows a point every day").font(.system(size: 13)).foregroundStyle(Theme.soft)
+                }
+                Spacer()
+                Text("See chart").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accentText)
+                Image(systemName: "arrow.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.accentText)
+            }
+            .padding(.top, 2)
             if recent.count > 1 {
                 Chart(recent) { p in
                     AreaMark(x: .value("Day", p.date), y: .value("Value", p.cards))
-                        .foregroundStyle(LinearGradient(colors: [(up ? Theme.value : Color(hex: 0xff6b6b)).opacity(0.35), .clear],
+                        .foregroundStyle(LinearGradient(colors: [Theme.accent.opacity(0.45), Theme.accent.opacity(0)],
                                                         startPoint: .top, endPoint: .bottom))
                         .interpolationMethod(.monotone)
                     LineMark(x: .value("Day", p.date), y: .value("Value", p.cards))
-                        .foregroundStyle(up ? Theme.value : Color(hex: 0xff6b6b))
-                        .lineStyle(StrokeStyle(lineWidth: 2))
+                        .foregroundStyle(Theme.accentText)
+                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                         .interpolationMethod(.monotone)
                 }
                 .chartXAxis(.hidden)
                 .chartYAxis(.hidden)
                 .chartYScale(domain: .automatic(includesZero: false))
-                .frame(width: 130, height: 54)
+                .frame(height: 62)
+                .shadow(color: Theme.accent.opacity(0.5), radius: 8)
+                .padding(.top, 12)
             }
-            Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.soft)
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: 1))
+        .foregroundStyle(Color.white)
+        .padding(18)
+        .glowCard(Theme.accent)
         .onAppear { history.record(store: store, tycoon: tycoon) }
     }
 }
@@ -188,29 +198,32 @@ struct ValueChartView: View {
         let last = shown.last.map(series.value) ?? 0
         let change = last - first
         let up = change >= 0
-        let tint = up ? Theme.value : Color(hex: 0xff6b6b)
+        let tint = up ? Theme.value : Theme.loss
         let focus = touched.map(series.value) ?? last
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Picker("Show", selection: $series) {
-                    ForEach(ValueSeries.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                GlowPicker("Show", selection: $series, ValueSeries.allCases.map { ($0, $0.rawValue) })
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(money(focus)).font(.system(size: 36, weight: .heavy)).monospacedDigit()
-                    if let touched {
-                        Text(touched.date, style: .date).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.soft)
-                    } else if shown.count > 1 {
-                        HStack(spacing: 4) {
-                            Image(systemName: up ? "arrow.up.right" : "arrow.down.right")
-                            Text("\(up ? "+" : "−")\(money(abs(change))) (\(first > 0 ? String(format: "%.1f", abs(change) / first * 100) : "0")%)")
-                            Text(range == .all ? "all time" : "past \(range.days ?? 0) days").foregroundStyle(Theme.soft)
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(series.rawValue).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.soft)
+                            Spacer()
+                            GlowTag(text: range == .all ? "All time" : "Last \(range.days ?? 0) days")
                         }
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(tint)
+                        Text(money(focus)).font(.system(size: 38, weight: .heavy)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.5)
+                            .foregroundStyle(tint)
+                            .shadow(color: tint.opacity(0.5), radius: 14)
+                        if let touched {
+                            Text(touched.date, style: .date).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.soft)
+                        } else if shown.count > 1 {
+                            HStack(spacing: 6) {
+                                ChangeText(up: up, text: "\(money(abs(change))) (\(first > 0 ? String(format: "%.1f", abs(change) / first * 100) : "0")%)", size: 14)
+                                Text("since the start").font(.system(size: 14)).foregroundStyle(Theme.soft)
+                            }
+                        }
                     }
-                }
 
                 if shown.count < 2 {
                     Text("Your chart starts today and grows a point every day you play.")
@@ -264,16 +277,16 @@ struct ValueChartView: View {
                     }
                     .frame(height: 260)
                 }
-
-                Picker("Range", selection: $range) {
-                    ForEach(ValueRange.allCases) { Text($0.rawValue).tag($0) }
                 }
-                .pickerStyle(.segmented)
+                .padding(16)
+                .glowCard(tint)
+
+                GlowPicker("Range", selection: $range, ValueRange.allCases.map { ($0, $0.rawValue) })
 
                 if let best = shown.max(by: { series.value($0) < series.value($1) }), let low = shown.min(by: { series.value($0) < series.value($1) }) {
                     HStack(spacing: 10) {
-                        stat("Highest", money(series.value(best), cents: false), best.date)
-                        stat("Lowest", money(series.value(low), cents: false), low.date)
+                        stat("Highest", money(series.value(best), cents: false), best.date, Theme.value)
+                        stat("Lowest", money(series.value(low), cents: false), low.date, Theme.loss)
                     }
                 }
                 Text("Drag across the chart to see any day. Card values use today's prices, so a price change moves the whole line.")
@@ -287,7 +300,7 @@ struct ValueChartView: View {
         .onAppear { history.record(store: store, tycoon: tycoon) }
     }
 
-    private func stat(_ title: String, _ value: String, _ date: Date) -> some View {
+    private func stat(_ title: String, _ value: String, _ date: Date, _ tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.system(size: 12)).foregroundStyle(Theme.soft)
             Text(value).font(.system(size: 18, weight: .bold)).monospacedDigit()
@@ -295,6 +308,6 @@ struct ValueChartView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+        .glowCard(tint)
     }
 }

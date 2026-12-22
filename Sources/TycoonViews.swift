@@ -3,9 +3,6 @@ import SwiftUI
 // Screens for Tycoon mode: the shop, a set's products, ripping packs card by card,
 // the results (keep or sell each pack), and binders for every set you collect.
 
-private let tycoonGreen = Color(hex: 0x2fd27a)
-private let tycoonPanel = Color(hex: 0x141c19)
-private let tycoonLine = Color(hex: 0x24332d)
 
 /// 0 (grey) ... 5 (gold), for colours and effects
 func rarityLevel(_ c: RarityClass) -> Int {
@@ -98,7 +95,7 @@ struct TycoonView: View {
                 .padding(16)
             }
             .refreshable { _ = await data.refresh() }
-            .background(AppBackground())
+            .background(AppBackground(Theme.value, Theme.orange))
             .navigationTitle("Tycoon")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -162,101 +159,91 @@ struct TycoonView: View {
     static var auto: Int { UserDefaults.standard.integer(forKey: "autoTycoon") }
 
     private var bindersRow: some View {
-        HStack {
-            Image(systemName: "books.vertical.fill").foregroundStyle(tycoonGreen)
-            Text("My binders").font(.system(size: 16, weight: .semibold))
-            Spacer()
-            Text("\(tycoon.cards.count) cards").foregroundStyle(Theme.soft)
-            Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.soft)
-        }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14).fill(tycoonPanel))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(tycoonLine))
-        .foregroundStyle(Color.white)
+        EntryRow(icon: "books.vertical.fill", title: "My binders",
+                 detail: "\(tycoon.cards.count) card\(tycoon.cards.count == 1 ? "" : "s")", tint: Theme.accent)
     }
 
     private var slabsRow: some View {
-        HStack {
-            Image(systemName: "seal.fill").foregroundStyle(Theme.gold)
-            Text("My slabs").font(.system(size: 16, weight: .semibold))
-            Spacer()
-            Text("\(tycoon.slabs.count) slabs").foregroundStyle(Theme.soft)
-            Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.soft)
-        }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14).fill(tycoonPanel))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(tycoonLine))
-        .foregroundStyle(Color.white)
+        EntryRow(icon: "seal.fill", title: "My slabs",
+                 detail: "\(tycoon.slabs.count) slab\(tycoon.slabs.count == 1 ? "" : "s")", tint: Theme.gold)
     }
 
     private var shopControls: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Shop").font(.system(size: 22, weight: .bold))
-            Picker("Game", selection: $game) {
-                Text("Pokémon").tag("pokemon")
-                Text("One Piece").tag("onepiece")
-                Text("Japan").tag("pokemon-jp")
-            }
-            .pickerStyle(.segmented)
-            Picker("Era", selection: $era) {
-                ForEach(Era.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            GlowPicker("Game", selection: $game, [("pokemon", "Pokémon"), ("onepiece", "One Piece"), ("pokemon-jp", "Japan")])
+            GlowPicker("Era", selection: $era, Era.allCases.map { ($0, $0.rawValue) })
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.soft)
                 TextField("Search sets", text: $search)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
             }
-            .padding(10)
-            .background(RoundedRectangle(cornerRadius: 10).fill(tycoonPanel))
+            .padding(12)
+            .fieldWell()
         }
     }
 }
 
-/// Balance and totals, like a bank card
+/// The balance as the headline, with what it's made of in tiles underneath
 struct TycoonHeader: View {
     @EnvironmentObject var tycoon: TycoonStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("TYCOON BALANCE")
-                .font(.system(size: 11, weight: .bold))
-                .tracking(1.2)
-                .foregroundStyle(Color.white.opacity(0.6))
-            Text(money(tycoon.balance))
-                .rolling(tycoon.balance)
-                .font(.system(size: 36, weight: .heavy))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .foregroundStyle(Color.white)
-            HStack(spacing: 0) {
-                stat("Collection", money(tycoon.collectionValue))
-                stat("Net worth", money(tycoon.netWorth))
-                stat("Packs", "\(tycoon.packsOpened)")
+        // how much of your net worth is cards, and how much is cash
+        let cash: Double = max(0, tycoon.balance)
+        let cards: Double = max(0, tycoon.netWorth - tycoon.balance)
+        let share: Double = cash + cards > 0 ? cash / (cash + cards) : 1
+        VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("Tycoon balance").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.soft)
+                    Spacer()
+                    GlowTag(text: "Play money")
+                }
+                Text(money(tycoon.balance))
+                    .rolling(tycoon.balance)
+                    .font(.system(size: 42, weight: .heavy))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .foregroundStyle(Theme.value)
+                    .shadow(color: Theme.value.opacity(0.5), radius: 14)
+                    .padding(.top, 6)
+                GeometryReader { geo in
+                    HStack(spacing: 4) {
+                        Capsule().fill(Theme.value)
+                            .frame(width: max(6, (geo.size.width - 4) * CGFloat(share)))
+                        if cards > 0 { Capsule().fill(Theme.accent) }
+                    }
+                }
+                .frame(height: 8)
+                .padding(.top, 14)
+                HStack {
+                    key("Cash", money(cash), Theme.value)
+                    Spacer()
+                    key("Cards", money(cards), Theme.accentText)
+                }
+                .padding(.top, 9)
+            }
+            .padding(18)
+            .glowCard(Theme.value)
+            HStack(spacing: 12) {
+                StatTile(icon: "chart.line.uptrend.xyaxis", value: money(tycoon.netWorth), label: "Net worth", tint: Theme.accent)
+                StatTile(icon: "shippingbox.fill", value: "\(tycoon.packsOpened)", label: tycoon.packsOpened == 1 ? "Pack opened" : "Packs opened", tint: Theme.orange)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 18)
-                .fill(LinearGradient(colors: [Color(hex: 0x17663f), Color(hex: 0x0f3a26), Color(hex: 0x0c2219)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-        )
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(tycoonGreen.opacity(0.5), lineWidth: 1))
-        .overlay(alignment: .topTrailing) {
-            Spark().fill(Color.white.opacity(0.12)).frame(width: 70, height: 70).padding(12)
-        }
+        .foregroundStyle(Color.white)
     }
 
-    private func stat(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(size: 11)).foregroundStyle(Color.white.opacity(0.6))
-            Text(value).font(.system(size: 14, weight: .bold)).monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Color.white)
+    private func key(_ title: String, _ value: String, _ tint: Color) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(tint).frame(width: 8, height: 8).shadow(color: tint.opacity(0.8), radius: 4)
+            Text(title).foregroundStyle(Theme.soft)
+            Text(value).fontWeight(.bold).monospacedDigit()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .font(.system(size: 13))
+        .lineLimit(1).minimumScaleFactor(0.7)
     }
 }
 
@@ -277,14 +264,13 @@ struct SetRow: View {
             Spacer(minLength: 6)
             if let pack = info.pack {
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(money(pack.price)).font(.system(size: 15, weight: .bold)).foregroundStyle(tycoonGreen)
+                    Text(money(pack.price)).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.value)
                     Text("per pack").font(.system(size: 10)).foregroundStyle(Theme.soft)
                 }
             }
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 14).fill(tycoonPanel))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(tycoonLine))
+        .glowCard()
         .foregroundStyle(Color.white)
     }
 }
@@ -346,7 +332,7 @@ struct SetShop: View {
                             ForEach(hits) { card in
                                 VStack(spacing: 4) {
                                     RemoteImage(urls: card.smallImages).frame(width: 96, height: 134)
-                                    Text(money(card.price)).font(.system(size: 13, weight: .bold)).foregroundStyle(tycoonGreen)
+                                    Text(money(card.price)).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.value)
                                     Text(card.rarity).font(.system(size: 10)).foregroundStyle(Theme.soft).lineLimit(1)
                                 }
                                 .frame(width: 100)
@@ -389,7 +375,7 @@ struct SetShop: View {
                                 .foregroundStyle(Color.white.opacity(0.7))
                             Spacer()
                             Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(picked ? tycoonGreen : Color.white.opacity(0.3))
+                                .foregroundStyle(picked ? Theme.accentText : Color.white.opacity(0.3))
                         }
                         Text(money(p.price)).font(.system(size: 20, weight: .bold)).monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.6)
@@ -398,8 +384,8 @@ struct SetShop: View {
                             .font(.system(size: 12)).foregroundStyle(Theme.soft)
                     }
                     .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(picked ? tycoonGreen.opacity(0.12) : tycoonPanel))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(picked ? tycoonGreen : tycoonLine, lineWidth: picked ? 1.5 : 1))
+                    .glowCard(picked ? Theme.accent : nil, radius: 16)
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(picked ? Theme.accentText : Color.clear, lineWidth: 1.5))
                 }
                 .buttonStyle(.springy)
             }
@@ -418,9 +404,7 @@ struct SetShop: View {
                 .font(.system(size: 18, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: 54)
                 .foregroundStyle(Color.white)
-                .background(Capsule().fill(LinearGradient(colors: [Color(hex: 0x2fd27a), Color(hex: 0x17804a)],
-                                                          startPoint: .top, endPoint: .bottom)))
-                .shadow(color: tycoonGreen.opacity(0.4), radius: 12, y: 4)
+                .glowButton()
         }
         .disabled(!can || !ready)
         .opacity(can && ready ? 1 : 0.5)
@@ -457,9 +441,9 @@ struct SealedVault: View {
     var body: some View {
         if !tycoon.sealed.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Capsule().fill(Theme.gold).frame(width: 4, height: 20)
-                    Text("Sealed vault").font(.system(size: 20, weight: .bold))
+                HStack(spacing: 14) {
+                    IconChip(icon: "lock.fill", tint: Theme.gold, size: 42)
+                    Text("Sealed vault").font(.system(size: 16, weight: .bold))
                     Spacer()
                     Text(money(tycoon.sealedValue)).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.gold)
                 }
@@ -474,14 +458,14 @@ struct SealedVault: View {
                             Text(item.setName).font(.system(size: 12)).foregroundStyle(Theme.soft).lineLimit(1)
                             Text("Paid \(money(item.paid)) · now \(money(item.value)) (" + (change >= 0 ? "+" : "−") + money(abs(change)) + ")")
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(change >= 0 ? Color(hex: 0x2fd27a) : Color(hex: 0xff6b6b))
+                                .foregroundStyle(change >= 0 ? Theme.value : Theme.loss)
                         }
                         Spacer(minLength: 4)
                         VStack(spacing: 6) {
                             Button("Open") { open(item) }
                                 .font(.system(size: 12, weight: .bold))
                                 .padding(.horizontal, 12).padding(.vertical, 5)
-                                .background(Capsule().fill(Color(hex: 0x17804a)))
+                                .glowButton(Theme.mint)
                                 .disabled(busy)
                             Button("Sell") {
                                 tycoon.sellSealed(item)
@@ -495,8 +479,7 @@ struct SealedVault: View {
                 }
             }
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0x141c19)))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.gold.opacity(0.35)))
+            .glowCard(Theme.gold)
             .foregroundStyle(Color.white)
             .fullScreenCover(item: $opened) { o in TycoonRip(opened: o).holdsPopups() }
         }
@@ -704,12 +687,12 @@ struct TycoonRip: View {
         VStack(spacing: 14) {
             Spacer()
             Text("Pack \(packIndex + 1) done").font(.system(size: 22, weight: .bold))
-            Text(money(pack?.value ?? 0)).font(.system(size: 34, weight: .heavy)).foregroundStyle(tycoonGreen)
+            Text(money(pack?.value ?? 0)).font(.system(size: 34, weight: .heavy)).foregroundStyle(Theme.value)
             Button { nextPack() } label: {
                 Text("Rip pack \(packIndex + 2)")
                     .font(.system(size: 17, weight: .bold))
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Capsule().fill(Color(hex: 0x17804a)))
+                    .glowButton(Theme.mint)
             }
             Button("See all \(packs.count) packs") { showResults() }
                 .font(.system(size: 15, weight: .semibold))
@@ -860,9 +843,9 @@ struct TycoonResults: View {
                     let diff: Double = total - paid
                     Text((diff >= 0 ? "+" : "−") + money(abs(diff)))
                         .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(diff >= 0 ? tycoonGreen : Color(hex: 0xff5d5d))
+                        .foregroundStyle(diff >= 0 ? Theme.value : Color(hex: 0xff5d5d))
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Capsule().fill((diff >= 0 ? tycoonGreen : Color(hex: 0xff5d5d)).opacity(0.15)))
+                        .background(Capsule().fill((diff >= 0 ? Theme.value : Color(hex: 0xff5d5d)).opacity(0.15)))
                 }
                 Text("\(money(total)) pulled from \(packs.count) pack\(packs.count == 1 ? "" : "s") · paid \(money(paid))")
                     .font(.system(size: 12)).foregroundStyle(Theme.soft)
@@ -894,7 +877,7 @@ struct TycoonResults: View {
                     Text(open.isEmpty ? "Done" : "Keep all")
                         .font(.system(size: 17, weight: .bold))
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x2b59d9)))
+                        .glowButton(Theme.accent, radius: 18)
                 }
                 Button {
                     for i in packs.indices where !packs[i].decided {
@@ -909,7 +892,7 @@ struct TycoonResults: View {
                         .font(.system(size: 17, weight: .bold))
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0x17804a)))
+                        .glowButton(Theme.mint, radius: 18)
                 }
                 .disabled(open.isEmpty)
             }
@@ -935,12 +918,12 @@ private struct BestPullSpotlight: View {
                 Text("BEST PULL").font(.system(size: 11, weight: .heavy)).tracking(1)
                 Text("· top of \(cardCount) cards").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.soft)
             }
-            .foregroundStyle(hot ? Theme.gold : tycoonGreen)
+            .foregroundStyle(hot ? Theme.gold : Theme.accentText)
             RemoteImage(urls: card.largeImages)
                 .frame(width: 190, height: 190 / 0.716)
                 .clipShape(RoundedRectangle(cornerRadius: 9))
-                .overlay(RoundedRectangle(cornerRadius: 9).stroke((hot ? Theme.gold : tycoonGreen).opacity(0.6), lineWidth: 1.5))
-                .shadow(color: (hot ? Theme.gold : tycoonGreen).opacity(glow ? 0.55 : 0.2), radius: glow ? 26 : 12)
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke((hot ? Theme.gold : Theme.accentText).opacity(0.6), lineWidth: 1.5))
+                .shadow(color: (hot ? Theme.gold : Theme.accentText).opacity(glow ? 0.55 : 0.2), radius: glow ? 26 : 12)
             Text(card.name).font(.system(size: 17, weight: .bold)).multilineTextAlignment(.center).lineLimit(2)
             HStack(spacing: 8) {
                 if !card.number.isEmpty {
@@ -953,17 +936,17 @@ private struct BestPullSpotlight: View {
                 }
             }
             Text(money(card.price)).font(.system(size: 28, weight: .heavy)).monospacedDigit()
-                .foregroundStyle(hot ? Theme.gold : tycoonGreen)
+                .foregroundStyle(hot ? Theme.gold : Theme.accentText)
             Text("Tap to look closer").font(.system(size: 11)).foregroundStyle(Theme.soft)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 18)
         .background(
-            RoundedRectangle(cornerRadius: 18)
-                .fill(RadialGradient(colors: [(hot ? Theme.gold : tycoonGreen).opacity(0.16), Color.white.opacity(0.03)],
+            RoundedRectangle(cornerRadius: 20)
+                .fill(RadialGradient(colors: [(hot ? Theme.gold : Theme.accentText).opacity(0.16), Color.white.opacity(0.03)],
                                      center: .top, startRadius: 10, endRadius: 320))
         )
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.08)))
         .padding(.horizontal, 16)
         .onAppear {
             withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { glow = true }
@@ -980,7 +963,7 @@ private struct PackResultRow: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Pack \(pack.number)").font(.system(size: 15, weight: .bold))
-                Text(money(pack.value)).font(.system(size: 13, weight: .semibold)).foregroundStyle(tycoonGreen)
+                Text(money(pack.value)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.value)
                 Spacer()
                 if pack.decided {
                     Text(pack.sold ? "Sold" : "Kept")
@@ -1006,7 +989,7 @@ private struct PackResultRow: View {
                         Text("Sell Pack")
                             .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 14).frame(height: 36)
-                            .background(Capsule().fill(Color(hex: 0x17804a)))
+                            .glowButton(Theme.mint)
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.springy)
@@ -1021,7 +1004,7 @@ private struct PackResultRow: View {
                                 .frame(width: 92, height: 128)
                                 .clipShape(RoundedRectangle(cornerRadius: 5))
                             Text(money(card.price)).font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(card.price >= 5 ? Theme.gold : tycoonGreen)
+                                .foregroundStyle(card.price >= 5 ? Theme.gold : Theme.value)
                         }
                         .onTapGesture { onView(card) }
                     }
@@ -1196,7 +1179,7 @@ struct TycoonBinders: View {
                             HStack {
                                 Text(shelf.name).font(.system(size: 16, weight: .bold)).lineLimit(1)
                                 Spacer()
-                                Text(money(shelf.value)).font(.system(size: 15, weight: .bold)).foregroundStyle(tycoonGreen)
+                                Text(money(shelf.value)).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.value)
                             }
                             HStack {
                                 Text("\(shelf.unique) / \(shelf.total) collected")
@@ -1212,8 +1195,8 @@ struct TycoonBinders: View {
                                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.gold.opacity(0.8))
                                 }
                             }
-                            ProgressView(value: Double(shelf.unique), total: Double(max(shelf.total, shelf.unique)))
-                                .tint(tycoon.stats.completedSets.contains(shelf.id) ? Theme.gold : tycoonGreen)
+                            GlowBar(value: Double(shelf.unique), total: Double(max(shelf.total, shelf.unique)))
+                                .tint(tycoon.stats.completedSets.contains(shelf.id) ? Theme.gold : Theme.accentText)
                             HStack(spacing: 6) {
                                 ForEach(shelf.top) { c in
                                     RemoteImage(urls: c.smallImages).frame(width: 46, height: 64)
@@ -1221,9 +1204,9 @@ struct TycoonBinders: View {
                             }
                         }
                         .padding(14)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(tycoonPanel))
-                        .overlay(RoundedRectangle(cornerRadius: 14)
-                            .stroke(tycoon.stats.completedSets.contains(shelf.id) ? Theme.gold : tycoonLine,
+                        .glowCard()
+                        .overlay(RoundedRectangle(cornerRadius: 20)
+                            .stroke(tycoon.stats.completedSets.contains(shelf.id) ? Theme.gold : Theme.line,
                                     lineWidth: tycoon.stats.completedSets.contains(shelf.id) ? 1.5 : 1))
                     }
                     .buttonStyle(.springy)
@@ -1260,11 +1243,7 @@ struct BinderDetail: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                Picker("Show", selection: $showMissing) {
-                    Text("Owned (\(owned.count))").tag(false)
-                    Text("Missing").tag(true)
-                }
-                .pickerStyle(.segmented)
+                GlowPicker("Show", selection: $showMissing, [(false, "Owned (\(owned.count))"), (true, "Missing")])
                 HStack {
                     Button("Sell dupes") {
                         let n: Int = tycoon.sellDuplicates(in: setID)
@@ -1272,7 +1251,7 @@ struct BinderDetail: View {
                     }
                     .font(.system(size: 14, weight: .semibold))
                     .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Capsule().fill(Color(hex: 0x17804a)))
+                    .glowButton(Theme.mint)
                     Text(soldNote).font(.system(size: 12)).foregroundStyle(Theme.soft)
                     Spacer()
                 }
@@ -1292,7 +1271,7 @@ struct BinderDetail: View {
                                             .background(Capsule().fill(Color.black.opacity(0.75)))
                                     }
                                 }
-                            Text(money(card.price)).font(.system(size: 12, weight: .bold)).foregroundStyle(tycoonGreen)
+                            Text(money(card.price)).font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.value)
                         }
                         .onTapGesture { if let first = mine.first { viewing = first } }
                     }

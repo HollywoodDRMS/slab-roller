@@ -12,19 +12,6 @@ extension Color {
     }
 }
 
-enum Theme {
-    static let bg = Color(hex: 0x0b1411)
-    static let bgTop = Color(hex: 0x1d3a30)
-    static let panel = Color(hex: 0x16251f)
-    static let line = Color(hex: 0x24372f)
-    static let soft = Color(hex: 0x9cb0a7)
-    static let green = Color(hex: 0x1f9d5a)
-    static let value = Color(hex: 0x41dc87)
-    static let red = Color(hex: 0xd6262b)
-    static let gold = Color(hex: 0xd9a72a)
-}
-
-
 func money(_ value: Double, cents: Bool = true) -> String {
     let f = NumberFormatter()
     f.numberStyle = .currency

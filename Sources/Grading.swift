@@ -141,7 +141,7 @@ enum Backlog: String {
 
     var color: Color {
         switch self {
-        case .light: return Color(hex: 0x2fd27a)
+        case .light: return Theme.value
         case .moderate: return Color(hex: 0xf5c542)
         case .heavy: return Color(hex: 0xff6b5b)
         }
@@ -261,19 +261,15 @@ struct GradingPanel: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let now: Date = context.date
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Capsule().fill(Color(hex: 0x2fd27a)).frame(width: 4, height: 20)
-                    Text("Grading").font(.system(size: 20, weight: .bold))
+                HStack(spacing: 14) {
+                    IconChip(icon: "shield.lefthalf.filled", tint: Theme.sky, size: 42)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Grading").font(.system(size: 16, weight: .bold))
+                        Text("\(tycoon.atGrader(now)) at the grader").font(.system(size: 13)).foregroundStyle(Theme.soft)
+                    }
                     Spacer()
+                    GlowTag(text: "Backlog: \(tycoon.backlog.rawValue)", tint: tycoon.backlog.color)
                 }
-                HStack(spacing: 6) {
-                    Circle().fill(tycoon.backlog.color).frame(width: 7, height: 7)
-                    Text("BACKLOG: \(tycoon.backlog.rawValue.uppercased()) · \(tycoon.atGrader(now)) AT GRADER")
-                        .font(.system(size: 11, weight: .bold)).tracking(0.6)
-                        .foregroundStyle(Color.white.opacity(0.75))
-                }
-                .padding(.horizontal, 10).padding(.vertical, 5)
-                .background(Capsule().fill(Color.white.opacity(0.07)))
                 if tycoon.grading.isEmpty {
                     Text("Open your binder, tap a card and choose Grade. Newer cards usually come back a 9 or 10. Vintage can land anywhere.")
                         .font(.system(size: 13)).foregroundStyle(Theme.soft)
@@ -299,8 +295,7 @@ struct GradingPanel: View {
                 }
             }
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Color(hex: 0x141c19)))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(hex: 0x24332d)))
+            .glowCard(Theme.sky)
         }
         .foregroundStyle(Color.white)
     }
@@ -331,7 +326,7 @@ private struct GradingRow: View {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.white.opacity(0.08))
-                        Capsule().fill(ready ? Theme.gold : Color(hex: 0x2fd27a))
+                        Capsule().fill(ready ? Theme.gold : Theme.sky)
                             .frame(width: geo.size.width * CGFloat(job.progress(now)))
                     }
                 }
@@ -380,8 +375,7 @@ struct GradeSheet: View {
                         .font(.system(size: 18, weight: .bold))
                         .frame(maxWidth: .infinity, minHeight: 54)
                         .foregroundStyle(Color.white)
-                        .background(Capsule().fill(LinearGradient(colors: [Color(hex: 0x2fd27a), Color(hex: 0x17804a)],
-                                                                  startPoint: .top, endPoint: .bottom)))
+                        .glowButton()
                 }
                 .disabled(!tycoon.canGrade(service))
                 .opacity(tycoon.canGrade(service) ? 1 : 0.5)
@@ -390,7 +384,7 @@ struct GradeSheet: View {
             }
             .padding(20)
         }
-        .background(Color(hex: 0x0f1513).ignoresSafeArea())
+        .background(AppBackground(Theme.sky, Theme.gold))
         .foregroundStyle(Color.white)
         .task {
             if TycoonStore.quickGrading {
@@ -403,7 +397,7 @@ struct GradeSheet: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("GRADING").font(.system(size: 11, weight: .bold)).tracking(1).foregroundStyle(Color(hex: 0x2fd27a))
+                Text("GRADING").font(.system(size: 11, weight: .bold)).tracking(1).foregroundStyle(Theme.value)
                 Text(card.name).font(.system(size: 26, weight: .heavy)).lineLimit(2)
                 Text("\(card.setName.uppercased())\(card.number.isEmpty ? "" : " · #" + card.number)")
                     .font(.system(size: 12, weight: .semibold)).tracking(0.5).foregroundStyle(Theme.soft)
@@ -434,7 +428,7 @@ struct GradeSheet: View {
     }
 
     private var oddsBar: some View {
-        let colors: [Color] = [Theme.gold, Color(hex: 0x2fd27a), Color(hex: 0x3d9bff), Color(hex: 0x8a8f99)]
+        let colors: [Color] = [Theme.gold, Theme.value, Color(hex: 0x3d9bff), Color(hex: 0x8a8f99)]
         let parts: [Double] = [odds[0].chance, odds[1].chance, odds[2].chance,
                                odds.dropFirst(3).reduce(0) { $0 + $1.chance }]
         let labels: [String] = ["10", "9", "8", "≤7"]
@@ -478,7 +472,7 @@ struct GradeSheet: View {
             }
         }
         .padding(4)
-        .background(RoundedRectangle(cornerRadius: 15).fill(Color.white.opacity(0.04)))
+        .glowCard()
     }
 
     private var valueTable: some View {
@@ -497,7 +491,7 @@ struct GradeSheet: View {
                     Text("Grade \(g)").frame(maxWidth: .infinity, alignment: .leading)
                     Text(money(slab(g))).frame(maxWidth: .infinity, alignment: .leading)
                     Text((gain >= 0 ? "+" : "−") + money(abs(gain)))
-                        .foregroundStyle(gain >= 0 ? Color(hex: 0x2fd27a) : Color(hex: 0xff6b6b))
+                        .foregroundStyle(gain >= 0 ? Theme.value : Theme.loss)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .font(.system(size: 15, weight: .semibold)).monospacedDigit()
@@ -508,13 +502,13 @@ struct GradeSheet: View {
                 Text("Raw \(money(card.price)) · fee \(money(service.fee))").foregroundStyle(Theme.soft)
                 Spacer()
                 Text("Expected " + (expected >= 0 ? "+" : "−") + money(abs(expected)))
-                    .foregroundStyle(expected >= 0 ? Color(hex: 0x2fd27a) : Color(hex: 0xff6b6b))
+                    .foregroundStyle(expected >= 0 ? Theme.value : Theme.loss)
             }
             .font(.system(size: 12, weight: .semibold))
             .padding(.vertical, 10)
         }
         .padding(.horizontal, 14)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.04)))
+        .glowCard()
     }
 
     private func send() {
@@ -578,7 +572,7 @@ struct GradeReveal: View {
                     Spacer()
                     Text("FROM GRADING")
                         .font(.system(size: 12, weight: .bold)).tracking(0.8)
-                        .foregroundStyle(Color(hex: 0x2fd27a))
+                        .foregroundStyle(Theme.value)
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .background(Capsule().fill(Color.white.opacity(0.08)))
                     Spacer()
@@ -657,10 +651,10 @@ struct GradeReveal: View {
                 Text("\(job.grade)").font(.system(size: 40, weight: .heavy))
             }
             CountUp(target: job.value, start: start)
-                .foregroundStyle(Color(hex: 0x2fd27a))
+                .foregroundStyle(Theme.value)
             Text((gain >= 0 ? "+" : "−") + money(abs(gain)) + " vs selling it raw")
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(gain >= 0 ? Color(hex: 0x2fd27a) : Color(hex: 0xff6b6b))
+                .foregroundStyle(gain >= 0 ? Theme.value : Theme.loss)
             Text("CERT \(slab?.cert ?? "") · \(job.card.name.uppercased())")
                 .font(.system(size: 11, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.soft)
                 .lineLimit(1)
@@ -713,7 +707,7 @@ struct TycoonSlabs: View {
                     }
                     .font(.system(size: 13, weight: .bold))
                     .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Capsule().fill(Color(hex: 0x17804a)))
+                    .glowButton(Theme.mint)
                 }
                 if !note.isEmpty { Text(note).font(.system(size: 12)).foregroundStyle(Theme.soft) }
                 if tycoon.slabs.isEmpty {
@@ -723,7 +717,7 @@ struct TycoonSlabs: View {
                     ForEach(tycoon.slabs.sorted { $0.price > $1.price }) { slab in
                         VStack(spacing: 4) {
                             SlabCase(facts: slab.slabFacts)
-                            Text(money(slab.price)).font(.system(size: 13, weight: .bold)).foregroundStyle(Color(hex: 0x2fd27a))
+                            Text(money(slab.price)).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.value)
                             Text("\(gradeName(slab.grade ?? 0)) \(slab.grade ?? 0)").font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(Theme.soft)
                         }

@@ -171,11 +171,7 @@ struct RecapView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Picker("Week", selection: $lastWeek) {
-                Text("This week").tag(false)
-                Text("Last week").tag(true)
-            }
-            .pickerStyle(.segmented)
+            GlowPicker("Week", selection: $lastWeek, [(false, "This week"), (true, "Last week")])
             .padding(.horizontal, 16)
             TabView(selection: $page) {
                 slides
@@ -204,7 +200,7 @@ struct RecapView: View {
 
     @ViewBuilder
     private var slides: some View {
-        RecapSlide(tint: Color(hex: 0x1f9d5a), tag: 0) {
+        RecapSlide(tint: Theme.mint, tag: 0) {
             Text("Your week")
                 .font(.system(size: 34, weight: .heavy))
             Text(dateRange).foregroundStyle(Color.white.opacity(0.75))
@@ -365,7 +361,7 @@ private struct RecapSlide<Content: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             RoundedRectangle(cornerRadius: 26)
-                .fill(LinearGradient(colors: [tint, tint.opacity(0.55), Color(hex: 0x0b1411)],
+                .fill(LinearGradient(colors: [tint, tint.opacity(0.55), Theme.bg],
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
         )
         .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.white.opacity(0.12), lineWidth: 1))

@@ -32,7 +32,7 @@ struct HigherLowerView: View {
                     HStack(alignment: .top, spacing: 14) {
                         cardSide(left, price: money(left.price), color: .white)
                         cardSide(right, price: revealed ? money(right.price) : "?",
-                                 color: revealed ? (wasRight ? Theme.value : Color(hex: 0xff6b6b)) : Theme.soft)
+                                 color: revealed ? (wasRight ? Theme.value : Theme.loss) : Theme.soft)
                     }
                     .padding(.horizontal, 16)
                     .id(left.id + right.id)
@@ -46,7 +46,7 @@ struct HigherLowerView: View {
                         Text("Is \(right.name) worth more or less?")
                             .font(.system(size: 15, weight: .semibold)).multilineTextAlignment(.center).padding(.horizontal, 20)
                         HStack(spacing: 12) {
-                            guessButton("Higher", "arrow.up", Theme.green) { guess(higher: true) }
+                            guessButton("Higher", "arrow.up", Theme.mint) { guess(higher: true) }
                             guessButton("Lower", "arrow.down", Color(hex: 0xd6262b)) { guess(higher: false) }
                         }
                         .padding(.horizontal, 16)
@@ -86,7 +86,7 @@ struct HigherLowerView: View {
         Button(action: action) {
             Label(title, systemImage: icon).font(.system(size: 18, weight: .bold))
                 .frame(maxWidth: .infinity).padding(.vertical, 16)
-                .background(color, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(.white)
+                .background(color, in: RoundedRectangle(cornerRadius: 20)).foregroundStyle(.white)
         }
     }
 
@@ -97,7 +97,7 @@ struct HigherLowerView: View {
             Button(action: start) {
                 Text("Play again").font(.system(size: 17, weight: .bold))
                     .frame(maxWidth: .infinity).padding(.vertical, 15)
-                    .background(Theme.green, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(.white)
+                    .glowButton(radius: 18).foregroundStyle(.white)
             }
             .padding(.horizontal, 16)
         }

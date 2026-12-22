@@ -116,10 +116,10 @@ struct AdminPanel: View {
             }
 
             Section("Players & activity") {
-                NavigationLink { AdminPlayersView() } label: { Label("All players", systemImage: "person.3.fill") }
-                NavigationLink { AdminActivityView() } label: { Label("All activity", systemImage: "list.bullet.rectangle.portrait") }
-                NavigationLink { AdminEventsView() } label: { Label("Events & announcements", systemImage: "megaphone.fill") }
-                NavigationLink { AdminTransferView() } label: { Label("Move a player's data", systemImage: "arrow.right.arrow.left.circle.fill") }
+                NavigationLink { AdminPlayersView() } label: { Label("All players", systemImage: "person.3.fill").labelStyle(.chip(Theme.sky)) }
+                NavigationLink { AdminActivityView() } label: { Label("All activity", systemImage: "list.bullet.rectangle.portrait").labelStyle(.chip(Theme.accent)) }
+                NavigationLink { AdminEventsView() } label: { Label("Events & announcements", systemImage: "megaphone.fill").labelStyle(.chip(Theme.pink)) }
+                NavigationLink { AdminTransferView() } label: { Label("Move a player's data", systemImage: "arrow.right.arrow.left.circle.fill").labelStyle(.chip(Theme.orange)) }
             }
 
             Section("Money") {
@@ -457,11 +457,7 @@ struct AdminPlayerDetail: View {
                 LabeledContent("Player id", value: String(player.id.uuidString.prefix(8)))
             }
             Section("Send something") {
-                Picker("Kind", selection: $kind) {
-                    Text("Tycoon cash").tag("tycoon")
-                    Text("Play money").tag("play")
-                }
-                .pickerStyle(.segmented)
+                GlowPicker("Kind", selection: $kind, [("tycoon", "Tycoon cash"), ("play", "Play money")])
                 TextField("Amount", text: $amount).keyboardType(.decimalPad)
                 TextField("Note (optional)", text: $note)
                 Button("Send money") {
@@ -617,13 +613,7 @@ struct AdminEventsView: View {
     var body: some View {
         List {
             Section("New event") {
-                Picker("Kind", selection: $kind) {
-                    Text("Note").tag("announcement")
-                    Text("Luck").tag("boost")
-                    Text("Drop").tag("drop")
-                    Text("Challenge").tag("challenge")
-                }
-                .pickerStyle(.segmented)
+                GlowPicker("Kind", selection: $kind, [("announcement", "Note"), ("boost", "Luck"), ("drop", "Drop"), ("challenge", "Challenge")])
                 TextField("Title", text: $title)
                 if kind == "announcement" {
                     TextField("Message", text: $message, axis: .vertical).lineLimit(3...6)

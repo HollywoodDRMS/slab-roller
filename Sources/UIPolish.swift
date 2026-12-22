@@ -79,42 +79,6 @@ private struct BreathingGlow: ViewModifier {
     }
 }
 
-// MARK: - The background
-
-/// The app's background: the dark green glow, with two soft lights slowly drifting behind everything
-struct AppBackground: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var drift = false
-
-    var body: some View {
-        ZStack {
-            RadialGradient(colors: [Theme.bgTop, Theme.bg], center: .top, startRadius: 0, endRadius: 700)
-            GeometryReader { geo in
-                let w = geo.size.width, h = geo.size.height
-                ZStack {
-                    Circle()
-                        .fill(Theme.value.opacity(0.10))
-                        .frame(width: w * 0.9, height: w * 0.9)
-                        .blur(radius: 70)
-                        .offset(x: drift ? -w * 0.25 : w * 0.2, y: drift ? -h * 0.28 : -h * 0.12)
-                    Circle()
-                        .fill(Color(hex: 0x3d6bff).opacity(0.07))
-                        .frame(width: w * 0.8, height: w * 0.8)
-                        .blur(radius: 80)
-                        .offset(x: drift ? w * 0.28 : -w * 0.15, y: drift ? h * 0.3 : h * 0.12)
-                }
-                .frame(width: w, height: h)
-            }
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 14).repeatForever(autoreverses: true)) { drift = true }
-        }
-    }
-}
-
 // MARK: - Cards flying into the Collection tab
 
 @MainActor

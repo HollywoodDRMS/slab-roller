@@ -112,15 +112,14 @@ struct RealCardsView: View {
                         Label("Scan with camera", systemImage: "camera.viewfinder")
                             .font(.system(size: 15, weight: .bold))
                             .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.green))
+                            .glowButton(radius: 18)
                             .foregroundStyle(.white)
                     }
                     PhotosPicker(selection: $photo, matching: .images) {
                         Label(reading ? "Reading…" : "From a photo", systemImage: "photo.on.rectangle")
                             .font(.system(size: 15, weight: .bold))
                             .frame(maxWidth: .infinity, minHeight: 50)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: 1))
+                            .glowCard()
                             .foregroundStyle(.white)
                     }
                     .disabled(reading || !prices.ready)
@@ -138,11 +137,7 @@ struct RealCardsView: View {
                 if real.cards.isEmpty {
                     empty
                 } else {
-                    Picker("Sort", selection: $byValue) {
-                        Text("Most valuable").tag(true)
-                        Text("Newest").tag(false)
-                    }
-                    .pickerStyle(.segmented)
+                    GlowPicker("Sort", selection: $byValue, [(true, "Most valuable"), (false, "Newest")])
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(sorted) { card in
                             Button { picked = card } label: { RealTile(card: card) }
@@ -157,7 +152,7 @@ struct RealCardsView: View {
             }
             .padding(16)
         }
-        .background(AppBackground())
+        .background(AppBackground(Theme.sky, Theme.value))
         .navigationTitle("My real cards")
         .fullScreenCover(isPresented: $scanning) { RealScanView() }
         .sheet(item: $picked) { card in
@@ -189,9 +184,7 @@ struct RealCardsView: View {
 
     private var empty: some View {
         VStack(spacing: 12) {
-            Image(systemName: "rectangle.stack.badge.plus")
-                .font(.system(size: 40))
-                .foregroundStyle(Theme.value)
+            IconChip(icon: "camera.viewfinder", tint: Theme.sky, size: 58)
             Text("Scan the real cards you own")
                 .font(.system(size: 18, weight: .bold))
             Text("Point the camera at your cards on a table, or pick a photo. Each card is read by its name and number and gets today's price.")
@@ -201,7 +194,7 @@ struct RealCardsView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panel))
+        .glowCard(Theme.sky)
     }
 
     private func read(_ item: PhotosPickerItem) async {
@@ -282,7 +275,7 @@ private struct RealCardDetail: View {
                             } label: {
                                 HStack {
                                     Image(systemName: (current.printing ?? info.defaultPrinting) == p.printing ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(Theme.value)
+                                        .foregroundStyle(Theme.accentText)
                                     Text(p.printing)
                                     Spacer()
                                     Text(money(p.price)).monospacedDigit().foregroundStyle(Theme.soft)
@@ -294,7 +287,7 @@ private struct RealCardDetail: View {
                         }
                     }
                     .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+                    .glowCard()
                 }
                 if let lr = current.leftRight, let tb = current.topBottom {
                     HStack {
@@ -305,7 +298,7 @@ private struct RealCardDetail: View {
                             .foregroundStyle(Theme.soft)
                     }
                     .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+                    .glowCard()
                 }
                 HStack {
                     Label("Added", systemImage: "calendar")
@@ -313,13 +306,13 @@ private struct RealCardDetail: View {
                     Text(current.added, style: .date).foregroundStyle(Theme.soft)
                 }
                 .padding(14)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+                .glowCard()
                 if let link = current.link {
                     Button { openURL(link) } label: {
                         Label("See it on TCGplayer", systemImage: "safari")
                             .font(.system(size: 16, weight: .semibold))
                             .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+                            .glowCard()
                     }
                     .buttonStyle(.springy)
                 }
@@ -382,11 +375,8 @@ struct RealScanView: View {
                             .background(Capsule().fill(Color.black.opacity(0.6)))
                     }
                     Spacer()
-                    Picker("Mode", selection: $engine.mode) {
-                        ForEach(LiveEngine.Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 190)
+                    GlowPicker("Mode", selection: $engine.mode, LiveEngine.Mode.allCases.map { ($0, $0.rawValue) })
+                    .frame(width: 210)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -434,7 +424,7 @@ struct RealScanView: View {
                 Text(message)
                     .multilineTextAlignment(.center)
                     .padding(20)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panel))
+                    .glowCard()
                     .padding(30)
             }
         }

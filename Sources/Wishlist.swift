@@ -214,7 +214,7 @@ struct CardInfoView: View {
                         Label("Fun facts", systemImage: "info.circle.fill")
                             .font(.system(size: 15, weight: .bold))
                             .padding(.horizontal, 18).padding(.vertical, 10)
-                            .background(Capsule().fill(Theme.panel))
+                            .quietButton()
                             .foregroundStyle(.white)
                     }
                 }
@@ -229,7 +229,7 @@ struct CardInfoView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+                .glowCard(radius: 16)
                 PriceChart(productID: PriceHistory.productID(from: key))
             }
             .padding(16)

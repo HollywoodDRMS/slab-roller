@@ -109,7 +109,7 @@ struct PriceGuessView: View {
             Button(action: start) {
                 Text("Start").font(.system(size: 18, weight: .bold))
                     .frame(maxWidth: .infinity).padding(.vertical, 16)
-                    .background(Theme.green, in: RoundedRectangle(cornerRadius: 14))
+                    .glowButton(radius: 18)
                     .foregroundStyle(.white)
             }
             .disabled(pool.cards.isEmpty)
@@ -173,7 +173,7 @@ struct PriceGuessView: View {
         let chosen = picked == price
         let fill: Color = {
             guard picked != nil else { return Theme.panel }
-            if isRight { return Theme.green }
+            if isRight { return Theme.mint }
             if chosen { return Theme.red }
             return Theme.panel.opacity(0.5)
         }()
@@ -205,7 +205,7 @@ struct PriceGuessView: View {
             Button(action: start) {
                 Text("Play again").font(.system(size: 18, weight: .bold))
                     .frame(maxWidth: .infinity).padding(.vertical, 16)
-                    .background(Theme.green, in: RoundedRectangle(cornerRadius: 14))
+                    .glowButton(radius: 18)
                     .foregroundStyle(.white)
             }
             .padding(.horizontal, 24).padding(.bottom, 24)

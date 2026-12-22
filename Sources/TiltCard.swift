@@ -801,7 +801,7 @@ struct SplitActionBar: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(SlantEdge().fill(Color(hex: 0x17804a)))
+                    .background(SlantEdge().fill(Theme.mint))
             }
             .disabled(sold)
             Button(action: onKeep) {

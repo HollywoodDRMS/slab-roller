@@ -16,10 +16,10 @@ struct SlabWidgets: WidgetBundle {
 
 // MARK: - Look
 
-private let green = Color(red: 0.07, green: 0.16, blue: 0.12)
-private let deep = Color(red: 0.03, green: 0.07, blue: 0.05)
-private let valueGreen = Color(red: 0.25, green: 0.86, blue: 0.53)
-private let gold = Color(red: 0.85, green: 0.65, blue: 0.16)
+private let base = Color(red: 0.03, green: 0.03, blue: 0.05)
+private let accent = Color(red: 0.39, green: 0.38, blue: 0.95)
+private let valueGreen = Color(red: 0.18, green: 0.85, blue: 0.65)
+private let gold = Color(red: 1.0, green: 0.71, blue: 0.28)
 
 private func widgetMoney(_ v: Double) -> String {
     let f = NumberFormatter()
@@ -62,7 +62,11 @@ private struct CardPicture: View {
 
 private struct Background: View {
     var body: some View {
-        LinearGradient(colors: [green, deep], startPoint: .top, endPoint: .bottom)
+        ZStack {
+            base
+            RadialGradient(colors: [accent.opacity(0.5), .clear], center: .topLeading, startRadius: 0, endRadius: 220)
+            RadialGradient(colors: [valueGreen.opacity(0.28), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 200)
+        }
     }
 }
 

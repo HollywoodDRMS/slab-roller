@@ -30,12 +30,7 @@ struct BinderListView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Picker("Game", selection: $game) {
-                    Text("Pokémon").tag("pokemon")
-                    Text("Japanese").tag("pokemon-jp")
-                    Text("One Piece").tag("onepiece")
-                }
-                .pickerStyle(.segmented)
+                GlowPicker("Game", selection: $game, [("pokemon", "Pokémon"), ("pokemon-jp", "Japanese"), ("onepiece", "One Piece")])
                 Text("Every card you pull fills its spot, even if you sell it later. Reach 25%, 50%, 75% and 100% of a set for play money, and 50% or more for a medal.")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.soft)
@@ -47,7 +42,7 @@ struct BinderListView: View {
                         .foregroundStyle(Theme.gold)
                         .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
                         .padding(.horizontal, 12)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+                        .glowCard(Theme.gold, radius: 16)
                 }
                 .buttonStyle(.springy)
                 if game != "onepiece" {
@@ -68,7 +63,7 @@ struct BinderListView: View {
             .padding(16)
         }
         .searchable(text: $search, prompt: "Find a set")
-        .background(AppBackground())
+        .background(AppBackground(Theme.accent, Theme.violet))
         .navigationTitle("Set binders")
         .navigationDestination(isPresented: $showAuto) {
             if let autoOpen { BinderPageView(info: autoOpen) }
@@ -118,8 +113,8 @@ private struct BinderRow: View {
                         }
                     }
                 }
-                ProgressView(value: share)
-                    .tint(share >= 1 ? Theme.gold : Theme.value)
+                GlowBar(value: share)
+                    .tint(share >= 1 ? Theme.gold : Theme.accentText)
                 if reward > 0 {
                     Text("\(money(reward, cents: false)) reward ready")
                         .font(.system(size: 12, weight: .bold))
@@ -128,8 +123,7 @@ private struct BinderRow: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(reward > 0 ? Theme.gold.opacity(0.7) : Theme.line, lineWidth: 1))
+        .glowCard(reward > 0 || share >= 1 ? Theme.gold : (have > 0 ? Theme.accent : nil), strength: 0.8)
     }
 }
 
@@ -146,7 +140,7 @@ private struct BinderCover: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 6).fill(Color(hex: 0x0f1a16))
+            RoundedRectangle(cornerRadius: 6).fill(Theme.well)
             Group {
                 if let cover {
                     RemoteImage(urls: cover.smallImages) { Color.clear }
@@ -167,7 +161,7 @@ private struct BinderCover: View {
             ZStack(alignment: .bottom) {
                 Rectangle().fill(Color.black.opacity(0.55))
                 Rectangle()
-                    .fill(LinearGradient(colors: done ? [Theme.gold, Color(hex: 0xf5d77a)] : [Theme.green, Theme.value],
+                    .fill(LinearGradient(colors: done ? [Theme.gold, Color(hex: 0xf5d77a)] : [Theme.accent, Theme.accentText],
                                          startPoint: .bottom, endPoint: .top))
                     .frame(height: h * max(0.04, share))
                 VStack(spacing: 7) {
@@ -225,7 +219,7 @@ struct BinderPageView: View {
             }
             .padding(14)
         }
-        .background(AppBackground())
+        .background(AppBackground(Theme.accent, Theme.gold))
         .navigationTitle(info.name)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $picked) { c in
@@ -252,7 +246,7 @@ struct BinderPageView: View {
                     .foregroundStyle(Theme.soft)
                 Spacer()
             }
-            ProgressView(value: share).tint(share >= 1 ? Theme.gold : Theme.value)
+            GlowBar(value: share).tint(share >= 1 ? Theme.gold : Theme.accentText)
             HStack(spacing: 8) {
                 ForEach(0..<4, id: \.self) { i in
                     let hit: Bool = share >= Album.milestones[i] - 0.000001
@@ -269,7 +263,7 @@ struct BinderPageView: View {
                 }
             }
             .padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+            .glowCard(radius: 16)
             if reward > 0 {
                 Button {
                     claimedAmount = album.claim(info.name, total: total, store: store)
@@ -280,7 +274,7 @@ struct BinderPageView: View {
                         .font(.system(size: 17, weight: .bold))
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .foregroundStyle(Color.black)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.gold))
+                        .glowButton(Theme.gold, radius: 18)
                 }
             } else if claimedAmount > 0 {
                 Text("Added \(money(claimedAmount, cents: false)) to your Packs money")
@@ -289,7 +283,7 @@ struct BinderPageView: View {
             }
             Toggle("Only show missing cards", isOn: $showMissing)
                 .font(.system(size: 15))
-                .tint(Theme.green)
+                .tint(Theme.accent)
         }
     }
 
@@ -322,7 +316,7 @@ private struct BinderSlot: View {
             }
             .aspectRatio(63.0 / 88.0, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(owned ? Theme.value.opacity(0.5) : Color.white.opacity(0.08), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(owned ? Theme.accentText.opacity(0.5) : Color.white.opacity(0.08), lineWidth: 1))
             Text(card.name.components(separatedBy: " - ").first ?? card.name)
                 .font(.system(size: 10))
                 .foregroundStyle(owned ? Color.white : Theme.soft.opacity(0.6))
@@ -373,11 +367,11 @@ struct PokedexView: View {
                         Text("Show all").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.soft)
                     }
                     .toggleStyle(.switch)
-                    .tint(Color(hex: 0xff5a5a))
+                    .tint(Theme.loss)
                     .fixedSize()
                 }
-                ProgressView(value: Double(caught.count), total: Double(max(1, facts.speciesCount)))
-                    .tint(Color(hex: 0xff5a5a))
+                GlowBar(value: Double(caught.count), total: Double(max(1, facts.speciesCount)))
+                    .tint(Theme.loss)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         GenChip(title: "All", on: gen == 0) { gen = 0 }
@@ -400,7 +394,7 @@ struct PokedexView: View {
             }
             .padding(14)
         }
-        .background(AppBackground())
+        .background(AppBackground(Theme.loss, Theme.sky))
         .navigationTitle("Pokédex")
         .sheet(item: $picked) { p in
             DexEntryView(caught: caught, number: p.number)
@@ -433,9 +427,9 @@ private struct GenChip: View {
                 .font(.system(size: 13, weight: .semibold))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .foregroundStyle(on ? Color.black : Color.white)
-                .background(Capsule().fill(on ? Theme.value : Theme.panel))
-                .overlay(Capsule().stroke(Theme.line, lineWidth: on ? 0 : 1))
+                .foregroundStyle(on ? Color.white : Theme.soft)
+                .background(Capsule().fill(on ? Color(hex: 0xe04a5d) : Color.white.opacity(0.07)))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(on ? 0.3 : 0.12), lineWidth: 1))
         }
     }
 }
@@ -452,7 +446,7 @@ private struct DexCell: View {
     var body: some View {
         VStack(spacing: 3) {
             ZStack {
-                RoundedRectangle(cornerRadius: 8)
+                RoundedRectangle(cornerRadius: 11)
                     .fill(card == nil ? Color.black.opacity(0.3) : Theme.panel)
                 if let card {
                     RemoteImage(urls: card.smallImages) { Color.clear }
@@ -476,20 +470,20 @@ private struct DexCell: View {
                 }
             }
             .frame(height: 74)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(card == nil ? Color.white.opacity(0.06) : Color(hex: 0xff5a5a).opacity(0.5), lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 11))
+            .overlay(RoundedRectangle(cornerRadius: 11).stroke(card == nil ? Color.white.opacity(0.06) : tint.opacity(0.6), lineWidth: 1))
             .overlay(alignment: .topTrailing) {
                 if card != nil {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 11))
-                        .foregroundStyle(Color(hex: 0xff5a5a), .white)
+                        .foregroundStyle(Color.black.opacity(0.8), tint)
                         .padding(3)
                 }
             }
             Text(String(format: "#%03d", number))
                 .font(.system(size: 10, weight: .bold))
                 .monospacedDigit()
-                .foregroundStyle(card == nil ? Theme.soft.opacity(0.5) : Color(hex: 0xff8a8a))
+                .foregroundStyle(card == nil ? Theme.soft.opacity(0.5) : tint)
             Text(card == nil && !showAll ? "???" : name)
                 .font(.system(size: 10))
                 .lineLimit(1)

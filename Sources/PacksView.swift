@@ -9,22 +9,28 @@ struct BalancePill: View {
 
     var body: some View {
         Button { confirmReset = true } label: {
-            HStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "dollarsign")
+                    .font(.system(size: 12, weight: .heavy))
+                    .foregroundStyle(Color.black.opacity(0.82))
+                    .frame(width: 24, height: 24)
+                    .background(LitFill(color: Theme.value, shape: Circle(), glow: 0.4))
                 Text(money(store.balance))
-                    .padding(.horizontal, 12).padding(.vertical, 7)
                     .monospacedDigit()
                     .rolling(store.balance)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 Image(systemName: "arrow.counterclockwise")
-                    .font(.system(size: 13, weight: .bold))
-                    .padding(.horizontal, 10).padding(.vertical, 7)
-                    .background(Theme.green)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Theme.soft)
             }
-            .font(.system(size: 14, weight: .semibold))
+            .font(.system(size: 15, weight: .bold))
             .foregroundStyle(.white)
-            .background(Theme.panel)
-            .clipShape(Capsule())
-            .overlay(Capsule().stroke(Theme.line))
+            .padding(.leading, 8).padding(.trailing, 12)
+            .frame(height: 40)
+            .quietButton()
         }
+        .accessibilityLabel("Play money \(money(store.balance)). Tap to reset.")
         .confirmationDialog("Reset your play money to \(money(store.startBalance))?",
                             isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Reset to \(money(store.startBalance))") { store.resetBalance() }
@@ -81,7 +87,8 @@ struct OpenRequest: Identifiable {
 /// x1 / x3 / x5 / x10 chips above the Open button
 struct CountPicker: View {
     @Binding var count: Int
-    let accent: Color
+    /// The chosen one is lit in the pack's own colour
+    let fill: Color
 
     static let choices: [Int] = [1, 3, 5, 10]
 
@@ -95,11 +102,19 @@ struct CountPicker: View {
                     Text("×\(n)")
                         .font(.system(size: 15, weight: .bold))
                         .monospacedDigit()
-                        .frame(maxWidth: .infinity, minHeight: 34)
-                        .foregroundStyle(count == n ? Color.white : Color.white.opacity(0.6))
-                        .background(Capsule().fill(count == n ? accent.opacity(0.35) : Color.white.opacity(0.06)))
-                        .overlay(Capsule().stroke(count == n ? accent : Color.white.opacity(0.12), lineWidth: 1))
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .foregroundStyle(count == n ? Color.white : Theme.soft)
+                        .background {
+                            let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            if count == n {
+                                LitFill(color: fill, shape: shape, glow: 0.35)
+                            } else {
+                                shape.fill(Color.white.opacity(0.05))
+                                    .overlay(shape.strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
+                            }
+                        }
                 }
+                .buttonStyle(.springy)
             }
         }
     }
@@ -146,64 +161,73 @@ struct PacksView: View {
                 PackCarousel(index: $index)
                     .frame(maxHeight: 400)
 
-                Text(tier.name)
-                    .font(.system(size: 24, weight: .bold))
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(tier.name)
+                            .font(.system(size: 25, weight: .heavy))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        Text("Pack \(index + 1) of \(Packs.tiers.count)")
+                            .font(.system(size: 13)).foregroundStyle(Theme.soft).monospacedDigit()
+                    }
                     .contentTransition(.opacity)
                     .animation(.easeInOut(duration: 0.2), value: index)
-
-                HStack(spacing: 8) {
+                    Spacer()
                     Button { oddsFor = tier } label: {
-                        Label("What's inside", systemImage: "eye")
-                            .font(.system(size: 14, weight: .medium))
-                            .padding(.horizontal, 14).padding(.vertical, 8)
-                            .background(Capsule().fill(Color.white.opacity(0.06)))
-                            .overlay(Capsule().stroke(Color.white.opacity(0.12)))
+                        Label("What's inside", systemImage: "eye.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .quietButton()
+                            .contentShape(Capsule())
                     }
-                    Text("\(index + 1)/\(Packs.tiers.count)")
-                        .font(.system(size: 14, weight: .medium))
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(Capsule().fill(Color.white.opacity(0.06)))
-                        .overlay(Capsule().stroke(Color.white.opacity(0.12)))
+                    .buttonStyle(.springy)
+                    .foregroundStyle(.white)
                 }
-                .foregroundStyle(Color.white.opacity(0.8))
+                .padding(.horizontal, 20)
 
-                // Min value | Max pull | Odds, with thin divider lines like a price tag
-                VStack(spacing: 2) {
-                    HStack(spacing: 10) {
-                        Rectangle().fill(Color.white.opacity(0.15)).frame(height: 1)
-                        Text("Max Pull").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.soft)
-                            .fixedSize()
-                        Rectangle().fill(Color.white.opacity(0.15)).frame(height: 1)
-                    }
-                    HStack(alignment: .lastTextBaseline) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("Min Value").font(.system(size: 12)).foregroundStyle(Theme.soft)
-                            let low: Double = tier.wife ? wife.cheapest(pool) : tier.minValue
-                            Text(money(low, cents: low < 10))
-                                .font(.system(size: 18, weight: .semibold))
-                        }
-                        Spacer()
-                        Text(money(tier.wife ? wife.best(pool) : tier.maxValue, cents: false))
-                            .font(.system(size: 30, weight: .bold))
-                            .monospacedDigit()
+                // the most you can pull is the headline; the least and the odds sit either side of it
+                HStack(alignment: .lastTextBaseline, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("At least").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.soft)
+                        let low: Double = tier.wife ? wife.cheapest(pool) : tier.minValue
+                        Text(money(low, cents: low < 10))
+                            .font(.system(size: 17, weight: .bold)).monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.6)
-                        Spacer()
-                        Button { oddsFor = tier } label: {
-                            VStack(alignment: .trailing, spacing: 0) {
-                                Text("Pack odds").font(.system(size: 12)).foregroundStyle(Theme.soft)
-                                HStack(spacing: 2) {
-                                    Text(tier.wife ? "Her faves" : "Normal").font(.system(size: 18, weight: .semibold))
-                                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
-                                }
+                    }
+                    .frame(maxWidth: 84, alignment: .leading)
+                    Spacer(minLength: 0)
+                    VStack(spacing: 1) {
+                        Text("Up to").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.soft)
+                        Text(money(tier.wife ? wife.best(pool) : tier.maxValue, cents: false))
+                            .font(.system(size: 32, weight: .heavy))
+                            .monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.5)
+                            .foregroundStyle(style.accent)
+                            .shadow(color: style.accent.opacity(0.55), radius: 12)
+                    }
+                    Spacer(minLength: 0)
+                    Button { oddsFor = tier } label: {
+                        VStack(alignment: .trailing, spacing: 3) {
+                            Text("Odds").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.soft)
+                            HStack(spacing: 2) {
+                                Text(tier.wife ? "Her faves" : "Normal").font(.system(size: 15, weight: .bold))
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                                Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
                             }
                         }
-                        .foregroundStyle(.white)
+                        .frame(minHeight: 44, alignment: .bottom)
+                        .contentShape(Rectangle())
                     }
+                    .frame(maxWidth: 84, alignment: .trailing)
+                    .foregroundStyle(.white)
                 }
-                .padding(.horizontal, 22)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .glowCard(style.accent)
+                .padding(.horizontal, 16)
 
                 VStack(spacing: 8) {
-                    CountPicker(count: $count, accent: style.accent)
+                    CountPicker(count: $count, fill: style.button[0])
                     Button { opening = OpenRequest(tier: tier, count: count) } label: {
                         Text(openLabel)
                             .font(.system(size: 18, weight: .bold))
@@ -274,7 +298,7 @@ struct OddsSheet: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.panel))
+        .glowCard(radius: 16)
     }
 
     var body: some View {
@@ -291,8 +315,8 @@ struct OddsSheet: View {
                                 .lineLimit(1).minimumScaleFactor(0.7)
                             GeometryReader { geo in
                                 ZStack(alignment: .leading) {
-                                    RoundedRectangle(cornerRadius: 4).fill(Theme.panel)
-                                    RoundedRectangle(cornerRadius: 4)
+                                    RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(0.07))
+                                    RoundedRectangle(cornerRadius: 7)
                                         .fill(Packs.bandColors[i % Packs.bandColors.count])
                                         .frame(width: max(4, geo.size.width * band.percent / 60))
                                 }
@@ -325,13 +349,13 @@ struct OddsSheet: View {
                                 Text(money(card.price)).font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.value)
                             }
                             .padding(10)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+                            .glowCard()
                         }
                     }
                 }
                 .padding(16)
             }
-            .background(AppBackground())
+            .background(AppBackground(PackStyle.of(tier).accent, Theme.accent))
             .navigationTitle(tier.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

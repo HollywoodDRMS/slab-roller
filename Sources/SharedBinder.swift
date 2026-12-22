@@ -192,7 +192,7 @@ struct TogetherSection: View {
                         Spacer()
                     }
                     .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+                    .glowCard(radius: 16)
                 }
                 if shared.binders.isEmpty {
                     Text("Pick a set and fill it with a friend. Every card either of you pulls counts.")
@@ -256,8 +256,8 @@ private struct InviteRow: View {
             .buttonStyle(.springy)
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Together.them.opacity(0.1)))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Together.them.opacity(0.4), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 20).fill(Together.them.opacity(0.1)))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Together.them.opacity(0.4), lineWidth: 1))
     }
 }
 
@@ -289,8 +289,8 @@ private struct SharedBinderRow: View {
             Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.soft)
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(LinearGradient(colors: [Together.me.opacity(0.5), Together.them.opacity(0.5)],
+        .glowCard()
+        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(LinearGradient(colors: [Together.me.opacity(0.5), Together.them.opacity(0.5)],
                                                                           startPoint: .leading, endPoint: .trailing), lineWidth: 1))
         .task { await shared.loadSlots(binder, online: online) }
     }
@@ -384,7 +384,7 @@ private struct StartSharedBinder: View {
                     }
                 }
                 if !shared.error.isEmpty {
-                    Text(shared.error).foregroundStyle(Color(hex: 0xff6b6b))
+                    Text(shared.error).foregroundStyle(Theme.loss)
                 }
             }
             .searchable(text: $search, prompt: "Search sets")
@@ -447,13 +447,7 @@ struct SharedBinderPage: View {
                 Text(mine == theirs ? "Neck and neck!" : mine > theirs ? "You've found \(mine - theirs) more" : "\(partner) has found \(theirs - mine) more")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(mine >= theirs ? Together.me : Together.them)
-                Picker("Show", selection: $filter) {
-                    Text("All").tag(0)
-                    Text("Missing").tag(1)
-                    Text("Yours").tag(2)
-                    Text("Theirs").tag(3)
-                }
-                .pickerStyle(.segmented)
+                GlowPicker("Show", selection: $filter, [(0, "All"), (1, "Missing"), (2, "Yours"), (3, "Theirs")])
                 if set == nil {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 30)
                 }

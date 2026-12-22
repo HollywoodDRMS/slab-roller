@@ -24,23 +24,12 @@ struct VersusHub: View {
                     .background(Theme.gold.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
             }
             HStack(spacing: 10) {
-                bigButton("Pack battle", "Same packs. Higher total takes every card.", "flame.fill", Color(hex: 0xd6542b)) { newBattle = true }
-                bigButton("Trade-up", "Same 3 cards each step. Pick the priciest.", "arrow.up.right.circle.fill", Color(hex: 0x3a6fd8)) { newLadder = true }
+                bigButton("Pack battle", "Same packs. Higher total takes every card.", "flame.fill", Theme.orange) { newBattle = true }
+                bigButton("Trade-up", "Same 3 cards each step. Pick the priciest.", "arrow.up.right", Theme.sky) { newLadder = true }
             }
             .disabled(online.friends.isEmpty)
             Button { newLive = true } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "bolt.fill").font(.system(size: 20))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Live pack battle").font(.system(size: 16, weight: .heavy))
-                        Text("Rip at the same time, card by card").font(.system(size: 11)).opacity(0.85)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                }
-                .foregroundStyle(.white).padding(14)
-                .background(LinearGradient(colors: [Color(hex: 0x8a3fd8), Color(hex: 0x4a1f9e)], startPoint: .leading, endPoint: .trailing),
-                            in: RoundedRectangle(cornerRadius: 14))
+                EntryRow(icon: "bolt.fill", title: "Live pack battle", detail: "Rip at the same time, card by card", tint: Theme.violet)
             }
             .buttonStyle(.springy)
             .disabled(online.friends.isEmpty)
@@ -51,7 +40,7 @@ struct VersusHub: View {
             if online.friends.isEmpty {
                 Text("Add a friend first (Friends tab) to challenge them.").font(.system(size: 12)).foregroundStyle(Theme.soft)
             }
-            if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Color(hex: 0xff6b6b)) }
+            if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Theme.loss) }
 
             if !online.battles.isEmpty {
                 Text("Pack battles").font(.system(size: 17, weight: .heavy)).padding(.top, 4)
@@ -90,16 +79,16 @@ struct VersusHub: View {
 
     private func bigButton(_ title: String, _ detail: String, _ icon: String, _ color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 6) {
-                Image(systemName: icon).font(.system(size: 22))
-                Text(title).font(.system(size: 16, weight: .heavy))
-                Text(detail).font(.system(size: 11)).opacity(0.85).multilineTextAlignment(.leading)
+            VStack(alignment: .leading, spacing: 0) {
+                IconChip(icon: icon, tint: color, size: 36)
+                Text(title).font(.system(size: 16, weight: .heavy)).padding(.top, 12)
+                Text(detail).font(.system(size: 12)).foregroundStyle(Theme.soft).multilineTextAlignment(.leading)
+                    .padding(.top, 2)
             }
             .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
-            .padding(12)
-            .background(LinearGradient(colors: [color, color.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                        in: RoundedRectangle(cornerRadius: 14))
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 138, alignment: .topLeading)
+            .glowCard(color)
         }
         .buttonStyle(.springy)
     }
@@ -127,7 +116,8 @@ struct RaceCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("Weekly race", systemImage: "flag.checkered").font(.system(size: 17, weight: .heavy))
+                IconChip(icon: "flag.checkered", tint: Theme.gold, size: 34)
+                Text("Weekly race").font(.system(size: 17, weight: .heavy))
                 Spacer()
                 Text("ends \(Race.ends(), style: .relative)").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.soft)
             }
@@ -144,7 +134,7 @@ struct RaceCard: View {
                     Spacer()
                     Text((gain >= 0 ? "+" : "−") + money(abs(gain)))
                         .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(gain >= 0 ? Theme.value : Color(hex: 0xff6b6b))
+                        .foregroundStyle(gain >= 0 ? Theme.value : Theme.loss)
                 }
             }
             if let lastWinner {
@@ -153,8 +143,7 @@ struct RaceCard: View {
             }
         }
         .padding(14)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: 1))
+        .glowCard(Theme.gold)
     }
 }
 
@@ -171,7 +160,7 @@ struct FriendPicker: View {
                     Button { friend = p } label: {
                         Text(p.username).font(.system(size: 14, weight: .semibold))
                             .padding(.horizontal, 14).padding(.vertical, 8)
-                            .background(Capsule().fill(friend?.id == p.id ? Theme.green : Theme.panel))
+                            .background(Capsule().fill(friend?.id == p.id ? Theme.accent : Color.white.opacity(0.08)))
                             .foregroundStyle(.white)
                     }
                 }
@@ -223,10 +212,7 @@ struct NewBattleSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Against").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.soft)
                 FriendPicker(friend: $friend)
-                Picker("Packs", selection: $count) {
-                    Text("1 pack").tag(1); Text("3 packs").tag(3); Text("5 packs").tag(5)
-                }
-                .pickerStyle(.segmented)
+                GlowPicker("Packs", selection: $count, [(1, "1 pack"), (3, "3 packs"), (5, "5 packs")])
                 TextField("Search sets", text: $search)
                     .textFieldStyle(.roundedBorder)
                 List(sets) { s in
@@ -238,14 +224,14 @@ struct NewBattleSheet: View {
                             }
                             Spacer()
                             Text(money(s.pack?.price ?? 0)).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.value)
-                            if chosen?.id == s.id { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.green) }
+                            if chosen?.id == s.id { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accentText) }
                         }
                     }
-                    .listRowBackground(chosen?.id == s.id ? Theme.green.opacity(0.2) : Theme.panel)
+                    .listRowBackground(chosen?.id == s.id ? Theme.accent.opacity(0.25) : Theme.panel)
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
-                if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Color(hex: 0xff6b6b)) }
+                if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Theme.loss) }
                 Text("You both pay for your own packs. Whoever pulls the higher total value takes every card from both sides. A tie: you each keep yours.")
                     .font(.system(size: 11)).foregroundStyle(Theme.soft)
                 Button(action: start) {
@@ -339,10 +325,10 @@ struct BattleCard: View {
                 }
             }
             if let result { Text(result).font(.system(size: 14, weight: .heavy)).foregroundStyle(Theme.gold) }
-            if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Color(hex: 0xff6b6b)) }
+            if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Theme.loss) }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+        .glowCard(radius: 16)
         .fullScreenCover(item: $ripping) { opened in
             TycoonRip(opened: opened, battleDone: { cards in finish(cards) }).holdsPopups()
         }
@@ -363,7 +349,7 @@ struct BattleCard: View {
     }
 
     private var statusColor: Color {
-        if battle.status == "done" { return battle.winner == online.me?.id ? Theme.value : (battle.winner == nil ? Theme.soft : Color(hex: 0xff6b6b)) }
+        if battle.status == "done" { return battle.winner == online.me?.id ? Theme.value : (battle.winner == nil ? Theme.soft : Theme.loss) }
         return battle.status == "open" && !mine ? Theme.gold : Theme.soft
     }
 
@@ -452,8 +438,8 @@ struct NewLadderSheet: View {
                 }
                 .font(.system(size: 13)).foregroundStyle(Theme.soft)
                 .padding(14)
-                .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
-                if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Color(hex: 0xff6b6b)) }
+                .glowCard(radius: 16)
+                if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Theme.loss) }
                 Spacer()
                 Button(action: start) {
                     Text(busy ? "Sending…" : "Send challenge")
@@ -545,10 +531,10 @@ struct LadderCard: View {
                     Text("Your total: \(money(myScore)). Waiting for \(other).").font(.system(size: 13))
                 }
             }
-            if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Color(hex: 0xff6b6b)) }
+            if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Theme.loss) }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+        .glowCard(radius: 16)
     }
 
     private var statusText: String {
@@ -613,7 +599,7 @@ struct LadderPlay: View {
     private var ladderBar: some View {
         HStack(spacing: 6) {
             ForEach(0..<ladder.steps.count, id: \.self) { i in
-                Capsule().fill(i < picks.count ? Theme.value : Color.white.opacity(0.15)).frame(height: 6)
+                Capsule().fill(i < picks.count ? Theme.accentText : Color.white.opacity(0.15)).frame(height: 6)
             }
         }
         .padding(.horizontal, 16)
@@ -679,12 +665,12 @@ struct LadderPlay: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 Text("Win and you keep \(card.name)").font(.system(size: 13)).foregroundStyle(Theme.soft)
             }
-            if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Color(hex: 0xff6b6b)) }
+            if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Theme.loss) }
             Spacer()
             Button { dismiss() } label: {
                 Text(sending ? "Saving…" : "Done").font(.system(size: 16, weight: .bold))
                     .frame(maxWidth: .infinity).padding(.vertical, 14)
-                    .background(Theme.green, in: RoundedRectangle(cornerRadius: 12))
+                    .glowButton(radius: 18)
             }
             .disabled(sending)
             .padding(.horizontal, 16).padding(.bottom, 20)

@@ -77,8 +77,7 @@ struct ForgeFab: View {
                 .foregroundColor(Color.white)
                 .rotationEffect(.degrees(-12))
                 .frame(width: 54, height: 54)
-                .background(Circle().fill(Color(hex: 0x2c2c38)))
-                .overlay(Circle().stroke(Color.white.opacity(0.28), lineWidth: 1.5))
+                .background(LitFill(color: Theme.accent, shape: Circle(), glow: 0.6))
                 .shadow(color: Color.black.opacity(0.5), radius: 10, x: 0, y: 6)
         }
         .accessibilityLabel("Forge")
@@ -91,7 +90,7 @@ struct ForgeMark: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(on ? Color(hex: 0x5a5a72) : Color.white.opacity(0.06))
+            Circle().fill(on ? Theme.accent : Color.white.opacity(0.06))
             Circle().stroke(Color.white.opacity(on ? 0.5 : 0.22), lineWidth: 1)
             if on {
                 Image(systemName: "hammer.fill")
@@ -138,7 +137,7 @@ struct ForgeBar: View {
                 if let onSelectAll {
                     Button(allPicked ? "Clear" : "Select all", action: onSelectAll)
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(Theme.value)
+                        .foregroundColor(Theme.accentText)
                         .frame(minHeight: 44)
                         .padding(.trailing, 4)
                 }
@@ -169,8 +168,7 @@ struct ForgeBar: View {
         .foregroundColor(Color.white)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(hex: 0x22222c)))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.2), lineWidth: 1))
+        .background(CardSurface(tint: Theme.accent))
         .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 4)
         .padding(.horizontal, 10)
     }
@@ -210,7 +208,7 @@ struct ForgeBar: View {
                 .foregroundColor(Color.white.opacity(count < 2 || computing ? 0.4 : 1))
                 .padding(.horizontal, 26)
                 .frame(height: 38)
-                .background(Capsule().fill(Color(hex: 0x4a4960)))
+                .glowButton(count < 2 || computing ? Color(hex: 0x3a3a46) : Theme.accent, glow: count < 2 ? 0 : 0.45)
         }
         .disabled(count < 2 || computing)
     }
@@ -1414,7 +1412,7 @@ private struct ForgedResult: View {
                 Label(sold ? "Sold" : "Sell", systemImage: sold ? "checkmark" : "banknote")
                     .font(.system(size: 17, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(SlantedSide().fill(Color(hex: 0x17804a)))
+                    .background(SlantedSide().fill(Theme.mint))
             }
             .disabled(sold)
             Button(action: onKeep) {

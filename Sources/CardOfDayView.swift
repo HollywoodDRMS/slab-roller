@@ -29,7 +29,7 @@ struct CardOfDayView: View {
                     .padding(.top, 120)
                 }
             }
-            .background(AppBackground())
+            .background(AppBackground(Theme.gold, Theme.accent))
             .navigationTitle("Card of the day")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -116,8 +116,8 @@ struct CardOfDayView: View {
                             .font(.system(size: 16, weight: .bold))
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .foregroundStyle(wishlist.contains(poolCard.id) ? Theme.gold : Color.white)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.06)))
-                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.12)))
+                            .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(0.06)))
+                            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.12)))
                     }
                 }
                 Text("A new card every day. Add the Slab Roller widget to your Home Screen to see it there too.")
@@ -140,11 +140,7 @@ private struct DailyFact: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(tint.opacity(0.15)))
+            IconChip(icon: icon, tint: tint, size: 34)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.soft)
                 Text(text).font(.system(size: 15)).fixedSize(horizontal: false, vertical: true)
@@ -152,8 +148,7 @@ private struct DailyFact: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.05)))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.08)))
+        .glowCard(tint, strength: 0.7)
     }
 }
 

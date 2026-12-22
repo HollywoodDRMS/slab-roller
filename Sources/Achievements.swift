@@ -266,8 +266,8 @@ struct AchievementBanner: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0x1a1d22)))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.gold.opacity(0.6), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 20).fill(Theme.panelTop))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.gold.opacity(0.6), lineWidth: 1))
         .shadow(color: Color.black.opacity(0.5), radius: 14, y: 6)
         .padding(.horizontal, 12)
     }
@@ -294,7 +294,7 @@ struct MilestoneView: View {
                 pop.gravity = 520
                 pop.drag = 1.7
                 pop.size = 2.6...4.4
-                pop.colors = [Color(hex: 0x2fd27a), Color(hex: 0xffd257), Color.white, Color(hex: 0x5ee39b)]
+                pop.colors = [Theme.value, Color(hex: 0xffd257), Color.white, Color(hex: 0x5ee39b)]
                 pop.wobble = 20
                 pop.draw(&ctx, t: t, x: Double(size.width) / 2, y: Double(size.height) * 0.62)
             }
@@ -302,15 +302,15 @@ struct MilestoneView: View {
             VStack(spacing: 14) {
                 Image(systemName: "banknote.fill")
                     .font(.system(size: 54))
-                    .foregroundStyle(Color(hex: 0x2fd27a))
-                    .shadow(color: Color(hex: 0x2fd27a).opacity(0.6), radius: 18)
+                    .foregroundStyle(Theme.value)
+                    .shadow(color: Theme.value.opacity(0.6), radius: 18)
                 Text("You've kept").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.white.opacity(0.8))
                 Text(money(amount, cents: false))
                     .font(.system(size: 56, weight: .heavy))
                     .foregroundStyle(Color.white)
                 Text("in your pocket")
                     .font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.white.opacity(0.8))
-                Text("That's real money you didn't spend on packs. Every rip here was free. 💚")
+                Text("That's real money you didn't spend on packs. Every rip here was free.")
                     .font(.system(size: 15))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Color.white.opacity(0.7))
@@ -321,7 +321,7 @@ struct MilestoneView: View {
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(Color.white)
                         .frame(width: 200, height: 52)
-                        .background(Capsule().fill(Color(hex: 0x17804a)))
+                        .glowButton(Theme.mint)
                 }
                 .padding(.top, 14)
             }
@@ -346,7 +346,7 @@ struct AchievementsView: View {
                         Spacer()
                         Text(money(kept)).foregroundStyle(Theme.value).bold()
                     }
-                    ProgressView(value: min(kept, next), total: max(next, 1)).tint(Theme.value)
+                    GlowBar(value: min(kept, next), total: max(next, 1)).tint(Theme.value)
                     Text("Next celebration at \(money(next, cents: false))").font(.system(size: 12)).foregroundStyle(Theme.soft)
                 }
             }
@@ -359,13 +359,16 @@ struct AchievementsView: View {
                             .font(.system(size: 17, weight: .bold))
                             .foregroundStyle(done ? Color.black.opacity(0.8) : Color.white.opacity(0.35))
                             .frame(width: 38, height: 38)
-                            .background(Circle().fill(done ? Theme.gold : Color.white.opacity(0.08)))
+                            .background {
+                                let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                if done { LitFill(color: Theme.gold, shape: shape, glow: 0.35) } else { shape.fill(Color.white.opacity(0.07)) }
+                            }
                         VStack(alignment: .leading, spacing: 3) {
                             Text(feat.title).font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(done ? Color.white : Color.white.opacity(0.6))
                             Text(feat.detail).font(.system(size: 12)).foregroundStyle(Theme.soft)
                             if !done && feat.goal > 1 {
-                                ProgressView(value: min(value, feat.goal), total: feat.goal).tint(Theme.gold)
+                                GlowBar(value: min(value, feat.goal), total: feat.goal).tint(Theme.gold)
                             }
                         }
                         Spacer()
@@ -376,6 +379,8 @@ struct AchievementsView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(AppBackground(Theme.gold, Theme.accent))
         .navigationTitle("Achievements")
     }
 }

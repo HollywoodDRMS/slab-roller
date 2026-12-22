@@ -35,11 +35,7 @@ struct RollView: View {
                         .font(.system(size: 19, weight: .bold))
                         .frame(maxWidth: .infinity, minHeight: 58)
                         .foregroundStyle(.white)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16)
-                                .fill(LinearGradient(colors: [Color(hex: 0x26b166), Color(hex: 0x178448)],
-                                                     startPoint: .top, endPoint: .bottom))
-                        )
+                        .glowButton(radius: 20)
                 }
                 .disabled(rolling)
                 .opacity(rolling ? 0.7 : 1)
@@ -54,8 +50,8 @@ struct RollView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 58)
                     .foregroundStyle(.white)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panel))
-                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.value.opacity(0.6), lineWidth: 1.5))
+                    .glowCard()
+                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.gold.opacity(0.6), lineWidth: 1.5))
                 }
                 .disabled(rolling)
                 .opacity(rolling ? 0.7 : 1)
@@ -99,7 +95,7 @@ struct RollView: View {
                     .padding(.horizontal, 12).padding(.vertical, 7)
                 Text("Free")
                     .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(Theme.green)
+                    .background(Theme.accent)
             }
             .font(.system(size: 14, weight: .semibold))
             .background(Theme.panel)
@@ -157,9 +153,9 @@ struct RollView: View {
 
     private var stats: some View {
         HStack(spacing: 8) {
-            StatBox(value: "\(store.rolls)", label: "rolls")
-            StatBox(value: money(store.kept, cents: false), label: "kept in pocket", valueColor: Theme.value)
-            StatBox(value: "\(store.grails)", label: "grails")
+            StatBox(value: "\(store.rolls)", label: "rolls", tint: Theme.accent)
+            StatBox(value: money(store.kept, cents: false), label: "kept in pocket", valueColor: Theme.value, tint: Theme.value)
+            StatBox(value: "\(store.grails)", label: "grails", tint: Theme.gold)
         }
     }
 
@@ -213,6 +209,7 @@ struct StatBox: View {
     let value: String
     let label: String
     var valueColor: Color = .white
+    var tint: Color? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -229,8 +226,7 @@ struct StatBox: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
+        .glowCard(tint)
     }
 }
 

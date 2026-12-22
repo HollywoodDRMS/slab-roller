@@ -353,7 +353,7 @@ struct LiveFeed: View {
             ForEach(online.feed.prefix(15)) { post in row(post) }
         }
         .padding(14)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
+        .glowCard()
     }
 
     private func row(_ post: FeedPost) -> some View {
@@ -374,7 +374,7 @@ struct LiveFeed: View {
                         Button { Task { await online.react(post, e) } } label: {
                             Text(count > 0 ? "\(e) \(count)" : e).font(.system(size: 13))
                                 .padding(.horizontal, 8).padding(.vertical, 4)
-                                .background(Capsule().fill(mine ? Theme.green.opacity(0.35) : Color.white.opacity(0.07)))
+                                .background(Capsule().fill(mine ? Theme.accent.opacity(0.4) : Color.white.opacity(0.07)))
                         }
                         .buttonStyle(.springy)
                     }
@@ -417,12 +417,12 @@ struct GiftSheet: View {
                     TextField("Add a note (optional)", text: $note, axis: .vertical)
                         .lineLimit(2...4).textFieldStyle(.roundedBorder)
                 }
-                if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Color(hex: 0xff6b6b)) }
+                if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Theme.loss) }
                 Spacer()
                 Button(action: send) {
                     Label(sending ? "Wrapping…" : "Send gift", systemImage: "gift.fill")
                         .font(.system(size: 17, weight: .bold)).frame(maxWidth: .infinity).padding(.vertical, 15)
-                        .background(Color(hex: 0xff5fa8), in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(.white)
+                        .background(Color(hex: 0xff5fa8), in: RoundedRectangle(cornerRadius: 20)).foregroundStyle(.white)
                 }
                 .disabled(friend == nil || sending)
                 Text("The card leaves your collection and appears wrapped on their phone.")
@@ -517,7 +517,7 @@ struct GiftOpenView: View {
                     Button { dismiss() } label: {
                         Text("Add to my collection").font(.system(size: 17, weight: .bold))
                             .frame(maxWidth: .infinity).padding(.vertical, 15)
-                            .background(Color(hex: 0xff5fa8), in: RoundedRectangle(cornerRadius: 14))
+                            .background(Color(hex: 0xff5fa8), in: RoundedRectangle(cornerRadius: 20))
                     }
                     .padding(.horizontal, 24)
                 } else {
@@ -534,7 +534,7 @@ struct GiftOpenView: View {
 
     private var present: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 18).fill(LinearGradient(colors: [Color(hex: 0xff6fb5), Color(hex: 0xc2185b)],
+            RoundedRectangle(cornerRadius: 20).fill(LinearGradient(colors: [Color(hex: 0xff6fb5), Color(hex: 0xc2185b)],
                                                                    startPoint: .top, endPoint: .bottom))
                 .frame(width: 200, height: 170).offset(y: 30)
             Rectangle().fill(Color(hex: 0xffe08a)).frame(width: 30, height: 170).offset(y: 30)
@@ -601,10 +601,7 @@ struct NewLiveSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Against").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.soft)
                 FriendPicker(friend: $friend)
-                Picker("Packs", selection: $count) {
-                    Text("1 pack").tag(1); Text("3 packs").tag(3); Text("5 packs").tag(5)
-                }
-                .pickerStyle(.segmented)
+                GlowPicker("Packs", selection: $count, [(1, "1 pack"), (3, "3 packs"), (5, "5 packs")])
                 TextField("Search sets", text: $search).textFieldStyle(.roundedBorder)
                 List(sets) { s in
                     Button { chosen = s } label: {
@@ -612,13 +609,13 @@ struct NewLiveSheet: View {
                             Text(s.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
                             Spacer()
                             Text(money(s.pack?.price ?? 0)).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.value)
-                            if chosen?.id == s.id { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.green) }
+                            if chosen?.id == s.id { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accentText) }
                         }
                     }
-                    .listRowBackground(chosen?.id == s.id ? Theme.green.opacity(0.2) : Theme.panel)
+                    .listRowBackground(chosen?.id == s.id ? Theme.accent.opacity(0.25) : Theme.panel)
                 }
                 .listStyle(.plain).scrollContentBackground(.hidden)
-                if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Color(hex: 0xff6b6b)) }
+                if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Theme.loss) }
                 Text("You both rip at the same time, card by card. Higher total takes every card. Your friend needs the app open to join; you'll wait in a lobby.")
                     .font(.system(size: 11)).foregroundStyle(Theme.soft)
                 Button(action: host) {
@@ -742,7 +739,7 @@ struct LiveBattleScreen: View {
                         .onAppear { finish(b) }
                     Button { dismiss() } label: {
                         Text("Done").font(.system(size: 17, weight: .bold)).frame(maxWidth: .infinity).padding(.vertical, 15)
-                            .background(Color(hex: 0x8a3fd8), in: RoundedRectangle(cornerRadius: 14))
+                            .background(Color(hex: 0x8a3fd8), in: RoundedRectangle(cornerRadius: 20))
                     }
                     .padding(.horizontal, 24).padding(.bottom, 20)
                 }
@@ -823,11 +820,11 @@ struct LiveBattleCard: View {
             } else if battle.status == "live" {
                 Button("Watch", action: onOpen).buttonStyle(.bordered)
             }
-            if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Color(hex: 0xff6b6b)) }
+            if !error.isEmpty { Text(error).font(.system(size: 12)).foregroundStyle(Theme.loss) }
         }
         .font(.system(size: 14, weight: .semibold))
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+        .glowCard(radius: 16)
     }
 
     private var statusText: String {
@@ -952,7 +949,7 @@ struct ShelfEditor: View {
                             }
                             Spacer()
                             Text(money(item.price)).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.value)
-                            Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Theme.green : Theme.soft)
+                            Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Theme.accentText : Theme.soft)
                         }
                     }
                     .listRowBackground(Theme.panel)

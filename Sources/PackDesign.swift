@@ -11,6 +11,11 @@ struct PackStyle {
     let button: [Color]        // buy button gradient (top, bottom)
     let lightFoil: Bool        // pale foils get darker text shadows
 
+    /// The colour of a pack by its name ("Gold Pack"), for cards that came out of it
+    static func accent(named name: String) -> Color {
+        Packs.tiers.first { $0.name == name }.map { of($0).accent } ?? Theme.accent
+    }
+
     static func of(_ tier: PackTier) -> PackStyle {
         switch tier.id {
         case "starter":
@@ -460,8 +465,8 @@ struct StreakBackground: View {
 
     var body: some View {
         ZStack {
-            Color(hex: 0x0a1210)
-            RadialGradient(colors: [accent.opacity(0.22), .clear], center: UnitPoint(x: 0.5, y: 0.32),
+            Theme.bg
+            RadialGradient(colors: [accent.opacity(0.26), .clear], center: UnitPoint(x: 0.5, y: 0.32),
                            startRadius: 0, endRadius: 360)
             Canvas { ctx, size in
                 let w = size.width, h = size.height

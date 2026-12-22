@@ -21,9 +21,12 @@ struct ShareCardPicture: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(hex: 0x1d3a30), Color(hex: 0x0b1411)], startPoint: .top, endPoint: .bottom)
-            RadialGradient(colors: [Theme.value.opacity(0.28), Color.clear], center: UnitPoint(x: 0.5, y: 0.36),
-                           startRadius: 0, endRadius: 220)
+            Theme.bg
+            RadialGradient(colors: [Theme.accent.opacity(0.42), .clear], center: .topLeading, startRadius: 0, endRadius: 300)
+            RadialGradient(colors: [Theme.value.opacity(0.30), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 270)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                .padding(8)
             VStack(spacing: 10) {
                 ZStack(alignment: .top) {
                     if info.grade != nil {
@@ -72,6 +75,7 @@ struct ShareCardPicture: View {
                 Text(money(info.price))
                     .font(.system(size: 30, weight: .heavy))
                     .foregroundStyle(Theme.value)
+                    .shadow(color: Theme.value.opacity(0.5), radius: 10)
                 Text(info.setLine)
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.soft)

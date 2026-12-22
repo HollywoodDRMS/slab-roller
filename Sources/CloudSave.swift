@@ -183,7 +183,7 @@ struct RestoreWaitingView: View {
             Spacer()
             Image(systemName: done ? "checkmark.circle.fill" : "icloud.and.arrow.down.fill")
                 .font(.system(size: 56))
-                .foregroundStyle(Theme.value)
+                .foregroundStyle(Theme.accentText)
             Text(done ? "All back!" : "Welcome back!")
                 .font(.system(size: 28, weight: .heavy))
             Text(done
@@ -194,7 +194,7 @@ struct RestoreWaitingView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if !cloud.message.isEmpty {
-                Text(cloud.message).font(.system(size: 13)).foregroundStyle(Color(hex: 0xff6b6b))
+                Text(cloud.message).font(.system(size: 13)).foregroundStyle(Theme.loss)
             }
             Spacer()
             if done {
@@ -204,7 +204,7 @@ struct RestoreWaitingView: View {
                     Text("Close the app")
                         .font(.system(size: 18, weight: .bold))
                         .frame(maxWidth: .infinity, minHeight: 54)
-                        .background(Capsule().fill(Theme.green))
+                        .glowButton()
                         .foregroundStyle(.white)
                 }
             } else {
@@ -219,7 +219,7 @@ struct RestoreWaitingView: View {
                     Text(cloud.busy ? "Restoring…" : "Restore my data")
                         .font(.system(size: 18, weight: .bold))
                         .frame(maxWidth: .infinity, minHeight: 54)
-                        .background(Capsule().fill(Theme.green))
+                        .glowButton()
                         .foregroundStyle(.white)
                 }
                 .disabled(cloud.busy)
@@ -256,12 +256,12 @@ struct RenameView: View {
                     .autocorrectionDisabled()
                     .font(.system(size: 20, weight: .semibold))
                     .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+                    .fieldWell()
                 Text("2–20 letters, numbers or _")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.soft)
                 if !error.isEmpty {
-                    Text(error).font(.system(size: 13)).foregroundStyle(Color(hex: 0xff6b6b))
+                    Text(error).font(.system(size: 13)).foregroundStyle(Theme.loss)
                 }
                 Button {
                     Task {
@@ -279,7 +279,7 @@ struct RenameView: View {
                     Text(busy ? "Saving…" : "Save")
                         .font(.system(size: 18, weight: .bold))
                         .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Capsule().fill(Theme.green))
+                        .glowButton()
                         .foregroundStyle(.white)
                 }
                 .disabled(busy || name.trimmingCharacters(in: .whitespaces).count < 2)
@@ -312,20 +312,20 @@ struct CloudSaveView: View {
             Section {
                 if let me = online.me {
                     HStack {
-                        Label("Username", systemImage: "person.crop.circle")
+                        Label("Username", systemImage: "person.fill").labelStyle(.chip(Theme.accent))
                         Spacer()
                         Text(me.username).foregroundStyle(Theme.soft)
                     }
-                    Button { renaming = true } label: { Label("Change username", systemImage: "pencil") }
+                    Button { renaming = true } label: { Label("Change username", systemImage: "pencil").labelStyle(.chip(Theme.sky)) }
                     Button { settingPin = true } label: {
                         HStack {
-                            Label(online.hasPin == true ? "Change sign-in PIN" : "Set a sign-in PIN", systemImage: "lock.shield")
+                            Label(online.hasPin == true ? "Change sign-in PIN" : "Set a sign-in PIN", systemImage: "lock.shield").labelStyle(.chip(Theme.gold))
                             Spacer()
                             if online.hasPin == true { Text("On").foregroundStyle(Theme.value) }
                         }
                     }
                     Button { signingBackIn = true } label: {
-                        Label("Move my old account here", systemImage: "arrow.down.to.line")
+                        Label("Move my old account here", systemImage: "arrow.down.to.line").labelStyle(.chip(Theme.violet))
                     }
                 } else {
                     Text("Pick a username in the Friends tab first. The cloud save is tied to it.")
@@ -337,7 +337,7 @@ struct CloudSaveView: View {
             if online.me != nil {
                 Section {
                     HStack {
-                        Label("Last saved", systemImage: "icloud.fill")
+                        Label("Last saved", systemImage: "icloud.fill").labelStyle(.chip(Theme.sky))
                         Spacer()
                         if let last = cloud.lastSaved {
                             (Text(last, style: .relative) + Text(" ago")).foregroundColor(Theme.soft)
@@ -347,7 +347,7 @@ struct CloudSaveView: View {
                     }
                     if cloud.lastSize > 0 {
                         HStack {
-                            Label("Size", systemImage: "internaldrive")
+                            Label("Size", systemImage: "internaldrive").labelStyle(.chip(Theme.orange))
                             Spacer()
                             Text(ByteCountFormatter.string(fromByteCount: Int64(cloud.lastSize), countStyle: .file)).foregroundStyle(Theme.soft)
                         }
@@ -355,15 +355,15 @@ struct CloudSaveView: View {
                     Button {
                         Task { await cloud.upload(online: online, force: true) }
                     } label: {
-                        Label(cloud.busy ? "Saving…" : "Save now", systemImage: "arrow.up.circle")
+                        Label(cloud.busy ? "Saving…" : "Save now", systemImage: "arrow.up").labelStyle(.chip(Theme.value))
                     }
                     .disabled(cloud.busy || cloud.waiting != nil)
                     if let from = cloud.waiting {
-                        Label("Data from \(from) is waiting: open the app again to restore it", systemImage: "icloud.and.arrow.down")
-                            .foregroundStyle(Theme.value)
+                        Label("Data from \(from) is waiting: open the app again to restore it", systemImage: "icloud.and.arrow.down").labelStyle(.chip(Theme.gold))
+                            .foregroundStyle(Theme.accentText)
                     }
                     if !cloud.message.isEmpty {
-                        Text(cloud.message).font(.system(size: 13)).foregroundStyle(Color(hex: 0xff6b6b))
+                        Text(cloud.message).font(.system(size: 13)).foregroundStyle(Theme.loss)
                     }
                 } header: {
                     Text("Cloud save")
@@ -373,7 +373,7 @@ struct CloudSaveView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(AppBackground())
+        .background(AppBackground(Theme.sky, Theme.accent))
         .navigationTitle("Account & cloud save")
         .sheet(isPresented: $renaming) { RenameView() }
         .sheet(isPresented: $settingPin) { SetPinView().environmentObject(online) }

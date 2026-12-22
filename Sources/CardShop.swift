@@ -244,23 +244,10 @@ struct ShopEntryRow: View {
     @EnvironmentObject var tycoon: TycoonStore
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "storefront.fill")
-                .font(.system(size: 22)).foregroundStyle(Theme.gold)
-                .frame(width: 44, height: 44)
-                .background(Theme.gold.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Your card shop").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
-                Text("Level \(shop.level) · \(shop.listed.count)/\(shop.slots) in the case"
-                     + (shop.offers.isEmpty ? "" : " · \(shop.offers.count) offer\(shop.offers.count == 1 ? "" : "s")"))
-                    .font(.system(size: 12)).foregroundStyle(Theme.soft)
-            }
-            Spacer()
-            Image(systemName: "chevron.right").foregroundStyle(Theme.soft)
-        }
-        .padding(12)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: 1))
+        EntryRow(icon: "storefront.fill", title: "Your card shop",
+                 detail: "Level \(shop.level) · \(shop.listed.count)/\(shop.slots) in the case"
+                    + (shop.offers.isEmpty ? "" : " · \(shop.offers.count) offer\(shop.offers.count == 1 ? "" : "s")"),
+                 tint: Theme.orange)
     }
 }
 
@@ -285,7 +272,7 @@ struct ShopFront: View {
             }
             .padding(16)
         }
-        .background(AppBackground())
+        .background(AppBackground(Theme.orange, Theme.gold))
         .navigationTitle("Card shop")
         .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .top) {
@@ -293,7 +280,7 @@ struct ShopFront: View {
                 Label(toast.text, systemImage: toast.amount > 0 ? "person.fill.checkmark" : "person.fill.questionmark")
                     .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
                     .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(toast.amount > 0 ? Theme.green : Theme.panel, in: Capsule())
+                    .background(toast.amount > 0 ? Theme.mint : Theme.panelTop, in: Capsule())
                     .shadow(radius: 8)
                     .padding(.top, 6)
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -333,7 +320,7 @@ struct ShopFront: View {
                 Spacer()
                 Text(money(shop.revenue)).font(.system(size: 22, weight: .heavy)).foregroundStyle(Theme.value)
             }
-            ProgressView(value: shop.levelProgress).tint(Theme.gold)
+            GlowBar(value: shop.levelProgress).tint(Theme.gold)
             HStack {
                 Text("\(shop.sales) sold · \(shop.visitors) visitors")
                 Spacer()
@@ -342,7 +329,7 @@ struct ShopFront: View {
             .font(.system(size: 11)).foregroundStyle(Theme.soft)
         }
         .padding(14)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
+        .glowCard(Theme.value)
     }
 
     private func awayNote(_ s: ShopSummary) -> some View {
@@ -361,7 +348,7 @@ struct ShopFront: View {
             .padding(-10)
         }
         .padding(12)
-        .background(Theme.gold.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+        .glowCard(Theme.gold, radius: 16)
     }
 
     private var priceTag: some View {
@@ -378,7 +365,7 @@ struct ShopFront: View {
                 .font(.system(size: 11)).foregroundStyle(Theme.soft)
         }
         .padding(14)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
+        .glowCard()
     }
 
     private var displayCase: some View {
@@ -403,10 +390,7 @@ struct ShopFront: View {
             }
         }
         .padding(14)
-        .background(
-            LinearGradient(colors: [Color(hex: 0x2a1d10), Color(hex: 0x17110a)], startPoint: .top, endPoint: .bottom),
-            in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.gold.opacity(0.35), lineWidth: 1))
+        .glowCard(Theme.orange)
         .confirmationDialog(viewing?.name ?? "", isPresented: Binding(get: { viewing != nil }, set: { if !$0 { viewing = nil } }),
                             titleVisibility: .visible) {
             if let card = viewing {
@@ -472,7 +456,7 @@ struct ShopFront: View {
                             Text("Buy")
                                 .font(.system(size: 14, weight: .bold))
                                 .frame(width: 76, height: 36)
-                                .background(Theme.green, in: Capsule()).foregroundStyle(.white)
+                                .glowButton().foregroundStyle(.white)
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.springy)
@@ -489,7 +473,7 @@ struct ShopFront: View {
                     }
                 }
                 .padding(10)
-                .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+                .glowCard(radius: 16)
             }
         }
     }
@@ -516,7 +500,7 @@ struct ShopFront: View {
             }
         }
         .padding(14)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
+        .glowCard()
     }
 }
 

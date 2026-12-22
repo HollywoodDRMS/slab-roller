@@ -111,8 +111,8 @@ struct TimePlayedView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
-                    TimeTile(title: "Today", value: PlayClock.words(today))
-                    TimeTile(title: "This week", value: PlayClock.words(week))
+                    TimeTile(title: "Today", value: PlayClock.words(today), tint: Theme.sky)
+                    TimeTile(title: "This week", value: PlayClock.words(week), tint: Theme.accent)
                 }
                 TimeTile(title: "Average on days you played (last 7 days)",
                          value: PlayClock.words(playedDays == 0 ? 0 : seven.reduce(0, +) / Double(playedDays)))
@@ -122,7 +122,7 @@ struct TimePlayedView: View {
                     Chart {
                         ForEach(Array(zip(lastSeven, seven)), id: \.0) { day, secs in
                             BarMark(x: .value("Day", day, unit: .day), y: .value("Minutes", secs / 60))
-                                .foregroundStyle(Theme.value.gradient)
+                                .foregroundStyle(LinearGradient(colors: [Theme.sky, Theme.accent], startPoint: .top, endPoint: .bottom))
                                 .cornerRadius(4)
                         }
                     }
@@ -135,7 +135,7 @@ struct TimePlayedView: View {
                     .frame(height: 200)
                 }
                 .padding(14)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+                .glowCard()
                 Text("Counts only while Slab Roller is open on screen. It's just for you, and isn't shared with friends.")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.soft)
@@ -143,7 +143,7 @@ struct TimePlayedView: View {
             .padding(16)
             .id(tick)
         }
-        .background(AppBackground())
+        .background(AppBackground(Theme.sky, Theme.violet))
         .navigationTitle("Time played")
         .onAppear { clock.flush() }
         .onReceive(timer) { _ in
@@ -156,6 +156,7 @@ struct TimePlayedView: View {
 private struct TimeTile: View {
     let title: String
     let value: String
+    var tint: Color? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -168,6 +169,6 @@ private struct TimeTile: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+        .glowCard(tint)
     }
 }

@@ -21,6 +21,9 @@ struct ForgeJob: Identifiable {
 struct CollectionView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var pool: PoolStore
+    @EnvironmentObject var tycoonData: TycoonData
+    @State private var caughtCount = 0
+    @State private var medalCount = 0
     @State private var sort = SortOrder.newest
     @State private var selected: Slab?
     @State private var selectedCert: CertSlab?
@@ -148,7 +151,7 @@ struct CollectionView: View {
             .padding(16)
             .padding(.bottom, showFab ? 64 : 0)
         }
-        .background(AppBackground())
+        .background(AppBackground(Theme.accent, Theme.violet))
         .navigationTitle("My collection")
         .navigationDestination(isPresented: $openBinders) { BinderListView() }
         .navigationDestination(isPresented: $openDex) { PokedexView() }
@@ -167,50 +170,51 @@ struct CollectionView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             NavigationLink { ValueChartView() } label: { ValueChartCard() }
                 .buttonStyle(.springy)
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 NavigationLink { BinderListView() } label: {
-                    AlbumButton(icon: "books.vertical.fill", title: "Set binders",
-                                detail: "\(album.perSet.count) sets started", tint: Theme.value)
+                    StatTile(icon: "books.vertical.fill", value: "\(album.perSet.count)", label: "Sets started",
+                             detail: "Set binders", tint: Theme.accent)
                 }
                 NavigationLink { PokedexView() } label: {
-                    AlbumButton(icon: "circle.grid.cross.fill", title: "Pokédex",
-                                detail: "Find all \(Facts.shared.speciesCount)", tint: Color(hex: 0xff6b6b))
+                    StatTile(icon: "circle.grid.cross.fill", value: "\(caughtCount)", label: "of \(Facts.shared.speciesCount) found",
+                             detail: "Pokédex", tint: Theme.loss)
                 }
             }
             .buttonStyle(.springy)
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 NavigationLink { RealCardsView() } label: {
-                    AlbumButton(icon: "camera.viewfinder", title: "My real cards",
-                                detail: real.cards.isEmpty ? "Scan what you own" : "\(real.cards.count) · \(money(real.total, cents: false))",
-                                tint: Color(hex: 0x6bc8ff))
+                    StatTile(icon: "camera.viewfinder", value: money(real.total, cents: false),
+                             label: real.cards.isEmpty ? "Scan what you own" : "\(real.cards.count) real card\(real.cards.count == 1 ? "" : "s")",
+                             detail: "My real cards", tint: Theme.sky)
                 }
                 NavigationLink { BadgeCaseView() } label: {
-                    AlbumButton(icon: "medal.fill", title: "Badge case", detail: "Medals & backs", tint: Theme.gold)
+                    StatTile(icon: "medal.fill", value: "\(medalCount)", label: medalCount == 1 ? "Medal earned" : "Medals earned",
+                             detail: "Badge case", tint: Theme.gold)
                 }
             }
             .buttonStyle(.springy)
             HStack(alignment: .firstTextBaseline) {
+                Text("Your shelf").font(.system(size: 20, weight: .bold))
+                Spacer()
                 Text(money(shelfValue, cents: false)).rolling(shelfValue)
-                    .font(.system(size: 28, weight: .bold))
+                    .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(Theme.value)
-                Text(section == .pulls ? "pack pulls · sellable" : "showcase · not sellable")
+                Text(section == .pulls ? "to sell" : "to show off")
+                    .font(.system(size: 13))
                     .foregroundStyle(Theme.soft)
             }
+            .padding(.top, 8)
 
-            Picker("Show", selection: $section) {
-                Text("Packs (\(store.pulls.count))").tag(Shelf.pulls)
-                Text("Free (\(store.slabs.count))").tag(Shelf.rolls)
-                Text("Certs (\(store.certs.count))").tag(Shelf.certs)
-            }
-            .pickerStyle(.segmented)
-
-            Picker("Sort", selection: $sort) {
-                ForEach(SortOrder.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            GlowPicker("Show", selection: $section, [(Shelf.pulls, "Packs (\(store.pulls.count))"), (Shelf.rolls, "Free (\(store.slabs.count))"), (Shelf.certs, "Certs (\(store.certs.count))")])
+            GlowPicker("Sort", selection: $sort, SortOrder.allCases.map { ($0, $0.rawValue) })
+        }
+        // counting these looks through every card, so only do it when the collection changes
+        .task(id: "\(album.cards.count)-\(tycoonData.sets.count)-\(Facts.shared.ready)") {
+            caughtCount = album.caught(facts: Facts.shared).count
+            medalCount = SetRewards.badges(album: album, data: tycoonData).count
         }
     }
 
@@ -441,11 +445,7 @@ struct SlabTile: View {
             }
         }
         .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 14)
-                .fill(LinearGradient(colors: [Color(hex: 0x1a2a24), Color(hex: 0x111b17)], startPoint: .top, endPoint: .bottom))
-        )
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
+        .glowCard(slab.card?.tier == .grail ? Theme.gold : Theme.accent, strength: 0.6)
     }
 }
 
@@ -513,11 +513,7 @@ struct CertTile: View {
             SourceTag(text: "PSA cert").padding(.top, 2)
         }
         .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 14)
-                .fill(LinearGradient(colors: [Color(hex: 0x1a2a24), Color(hex: 0x111b17)], startPoint: .top, endPoint: .bottom))
-        )
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
+        .glowCard(Theme.sky, strength: 0.6)
     }
 }
 
@@ -590,14 +586,12 @@ struct PullTile: View {
                 .lineLimit(1)
         }
         .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 14)
-                .fill(LinearGradient(colors: [Color(hex: 0x1a2a24), Color(hex: 0x111b17)], startPoint: .top, endPoint: .bottom))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .stroke(on ? Color.white.opacity(0.75) : Theme.line, lineWidth: on ? 2 : 1)
-        )
+        .glowCard(PackStyle.accent(named: pull.tier), strength: 0.75)
+        .overlay {
+            if on {
+                RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.accentText, lineWidth: 2)
+            }
+        }
         .overlay(alignment: .bottomTrailing) {
             if let forgeMark {
                 ForgeMark(on: forgeMark).padding(10)
@@ -639,51 +633,11 @@ struct PullDetail: View {
                         .font(.system(size: 17, weight: .bold))
                         .frame(maxWidth: .infinity, minHeight: 54)
                         .foregroundStyle(.white)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.green))
+                        .glowButton(radius: 18)
                 }
                 Spacer()
             }
             .padding(20)
         }
-    }
-}
-
-/// The Binders and Pokédex buttons at the top of the collection
-private struct AlbumButton: View {
-    let icon: String
-    let title: String
-    let detail: String
-    let tint: Color
-
-    var body: some View {
-        HStack(spacing: 10) {
-            ZStack {
-                Circle()
-                    .fill(LinearGradient(colors: [tint.opacity(0.35), tint.opacity(0.1)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                Circle()
-                    .stroke(LinearGradient(colors: [Color.white.opacity(0.35), tint.opacity(0.2)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                Image(systemName: icon)
-                    .font(.system(size: 17, weight: .semibold))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(LinearGradient(colors: [Color.white, tint], startPoint: .top, endPoint: .bottom))
-            }
-            .frame(width: 38, height: 38)
-            .shadow(color: tint.opacity(0.35), radius: 6)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 15, weight: .bold))
-                Text(detail).font(.system(size: 11)).foregroundStyle(Theme.soft).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: 14).fill(Theme.panel)
-                .overlay(alignment: .topLeading) {
-                    RadialGradient(colors: [tint.opacity(0.16), .clear], center: .topLeading, startRadius: 0, endRadius: 120)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                }
-        )
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: 1))
     }
 }

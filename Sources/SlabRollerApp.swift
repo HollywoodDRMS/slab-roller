@@ -54,7 +54,7 @@ struct SlabRollerApp: App {
                     .tabItem { Label("More", systemImage: "gearshape.fill") }
                     .tag(3)
             }
-            .tint(Theme.value)
+            .tint(Theme.accentText)
             .environmentObject(store)
             .environmentObject(pool)
             .environmentObject(tycoon)

@@ -129,7 +129,7 @@ struct EventStrip: View {
                             }
                         } label: {
                             chip(d.icon, "Claim \(d.data.count ?? 1) free \(Packs.tiers.first { $0.id == d.data.tier }?.name ?? "pack")",
-                                 Theme.green, ends: d.ends)
+                                 Theme.mint, ends: d.ends)
                         }
                         .buttonStyle(.springy)
                     }
@@ -169,7 +169,7 @@ struct AnnouncementView: View {
             Text(event.message).font(.system(size: 16)).multilineTextAlignment(.center).foregroundStyle(Theme.soft)
             Button { dismiss() } label: {
                 Text("Got it").font(.system(size: 17, weight: .bold)).frame(maxWidth: .infinity).padding(.vertical, 14)
-                    .background(Theme.green, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(.white)
+                    .glowButton(radius: 18).foregroundStyle(.white)
             }
         }
         .padding(28)

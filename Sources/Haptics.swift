@@ -95,10 +95,10 @@ struct IconPicker: View {
                                 .frame(width: 88, height: 88)
                                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    .stroke(current == icon.name ? Theme.value : Color.white.opacity(0.1),
+                                    .stroke(current == icon.name ? Theme.accentText : Color.white.opacity(0.1),
                                             lineWidth: current == icon.name ? 3 : 1))
                             Text(icon.title).font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(current == icon.name ? Theme.value : .white)
+                                .foregroundStyle(current == icon.name ? Theme.accentText : .white)
                         }
                     }
                     .buttonStyle(.springy)

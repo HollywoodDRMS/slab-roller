@@ -150,7 +150,7 @@ struct PriceAlertsSection: View {
             Toggle(isOn: $on) {
                 Label("Price alerts", systemImage: "bell.badge.fill")
             }
-            .tint(Theme.value)
+            .tint(Theme.accentText)
             .onChange(of: on) { now in if now { PriceAlerts.askPermission() } }
             if alerts.alerts.isEmpty {
                 Text("When a wishlist card's price moves 10% or more, it shows up here\(on ? " and you get a notification" : "").")
@@ -161,7 +161,7 @@ struct PriceAlertsSection: View {
                 HStack(spacing: 10) {
                     Image(systemName: a.new < a.old ? "arrow.down.right.circle.fill" : "arrow.up.right.circle.fill")
                         .font(.system(size: 22))
-                        .foregroundStyle(a.new < a.old ? Theme.value : Color(hex: 0xff6b6b))
+                        .foregroundStyle(a.new < a.old ? Theme.value : Theme.loss)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(a.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
                         Text("\(money(a.old)) → \(money(a.new)) · \(a.date.formatted(.relative(presentation: .named)))")
@@ -173,7 +173,7 @@ struct PriceAlertsSection: View {
                     Spacer(minLength: 0)
                     Text("\(a.new < a.old ? "-" : "+")\(Int((abs(a.change) * 100).rounded()))%")
                         .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(a.new < a.old ? Theme.value : Color(hex: 0xff6b6b))
+                        .foregroundStyle(a.new < a.old ? Theme.value : Theme.loss)
                 }
             }
             if !alerts.alerts.isEmpty {
