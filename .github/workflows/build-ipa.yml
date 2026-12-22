@@ -243,6 +243,7 @@ jobs:
 
       - name: Shrink the screenshots
         continue-on-error: true
+        timeout-minutes: 10
         run: |
           # half size JPEGs are plenty to look at and keep the upload small
           for f in shots/ui/*.png; do
