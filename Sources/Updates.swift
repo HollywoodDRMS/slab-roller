@@ -292,9 +292,9 @@ struct NewBuildView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text("How to update").font(.system(size: 15, weight: .bold))
-                    step(1, "On your computer, download SlabRoller.ipa from the GitHub page.")
-                    step(2, "Open Sideloadly, plug in your iPhone and install it, the same way as before.")
-                    step(3, "Don't delete the app first. Installing over the top keeps your collection, money and friends.")
+                    step(1, "Download SlabRoller.ipa from the GitHub page.")
+                    step(2, "Install it with Signulous or Sideloadly, the same way as last time.")
+                    step(3, "Don't delete the old app first. If a second copy shows up, open it and use Sign back in with your PIN.")
                 }
                 .padding(14)
                 .glowCard()
@@ -371,7 +371,7 @@ struct UpdatesView: View {
             } header: {
                 Text("App")
             } footer: {
-                Text("iPhone doesn't let apps replace their own code, so new features still need a reinstall with Sideloadly.")
+                Text("iPhone doesn't let apps replace their own code, so new features still need a reinstall.")
             }
 
             Section {
