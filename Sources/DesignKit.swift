@@ -274,14 +274,17 @@ struct GlowPicker<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(Value, String)]
     let tint: Color
+    /// For a second picker right under another one: the choice is grey instead of lit
+    let quiet: Bool
     @Namespace private var space
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(_ title: String, selection: Binding<Value>, _ options: [(Value, String)], tint: Color = Theme.accent) {
+    init(_ title: String, selection: Binding<Value>, _ options: [(Value, String)], tint: Color = Theme.accent, quiet: Bool = false) {
         self.title = title
         _selection = selection
         self.options = options
         self.tint = tint
+        self.quiet = quiet
     }
 
     var body: some View {
@@ -314,7 +317,7 @@ struct GlowPicker<Value: Hashable>: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background {
                     if on {
-                        LitFill(color: tint, shape: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        LitFill(color: quiet ? Color(hex: 0x33333f) : tint, shape: RoundedRectangle(cornerRadius: 13, style: .continuous), glow: quiet ? 0 : 0.45)
                             .padding(4)
                             .matchedGeometryEffect(id: "lit", in: space)
                     }

@@ -186,7 +186,7 @@ private struct LeaderboardList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            GlowPicker("Rank by", selection: $byTycoon, [(false, "Collection value"), (true, "Tycoon net worth")])
+            GlowPicker("Rank by", selection: $byTycoon, [(false, "Collection value"), (true, "Tycoon net worth")], quiet: true)
             .onChange(of: byTycoon) { value in
                 Task { await online.loadLeaders(by: value ? "tycoon_net_worth" : "collection_value") }
             }

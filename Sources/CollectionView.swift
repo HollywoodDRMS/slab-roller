@@ -18,6 +18,12 @@ struct ForgeJob: Identifiable {
     let result: PackPull
 }
 
+/// How far down the screen the shelf's pickers end
+private struct ShelfTop: PreferenceKey {
+    static let defaultValue: CGFloat = 1000
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
 struct CollectionView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var pool: PoolStore
@@ -99,7 +105,10 @@ struct CollectionView: View {
         return Store.forgeRange(total: total)
     }
 
-    private var showFab: Bool { section == .pulls && !forging && !store.pulls.isEmpty }
+    private var canForge: Bool { section == .pulls && !forging && !store.pulls.isEmpty }
+    /// The floating hammer waits until the Forge button at the top has scrolled out of the way
+    private var showFab: Bool { canForge && scrolled }
+    @State private var scrolled = false
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
@@ -149,7 +158,7 @@ struct CollectionView: View {
                 }
             }
             .padding(16)
-            .padding(.bottom, showFab ? 64 : 0)
+            .padding(.bottom, canForge ? 64 : 0)
         }
         .background(AppBackground(Theme.accent, Theme.violet))
         .navigationTitle("My collection")
@@ -159,6 +168,10 @@ struct CollectionView: View {
         .navigationDestination(isPresented: $openBadges) { BadgeCaseView() }
         .navigationDestination(isPresented: $openReal) { RealCardsView() }
         .overlay(alignment: .bottomTrailing) { fab }
+        .onPreferenceChange(ShelfTop.self) { y in
+            let now: Bool = y < 260
+            if now != scrolled { withAnimation(.easeOut(duration: 0.2)) { scrolled = now } }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) { forgeBar }
         .onChange(of: section) { _ in
             if forging { closeForge() }
@@ -196,20 +209,38 @@ struct CollectionView: View {
                 }
             }
             .buttonStyle(.springy)
-            HStack(alignment: .firstTextBaseline) {
-                Text("Your shelf").font(.system(size: 20, weight: .bold))
+            HStack {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Your shelf").font(.system(size: 20, weight: .bold))
+                    HStack(spacing: 5) {
+                        Text(money(shelfValue, cents: false)).rolling(shelfValue)
+                            .fontWeight(.bold)
+                            .foregroundStyle(Theme.value)
+                        Text(section == .pulls ? "to sell" : "to show off").foregroundStyle(Theme.soft)
+                    }
+                    .font(.system(size: 14))
+                }
                 Spacer()
-                Text(money(shelfValue, cents: false)).rolling(shelfValue)
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(Theme.value)
-                Text(section == .pulls ? "to sell" : "to show off")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.soft)
+                if canForge {
+                    Button { openForge() } label: {
+                        Label("Forge", systemImage: "hammer.fill")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(Color.white)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 44)
+                            .glowButton()
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.springy)
+                }
             }
             .padding(.top, 8)
 
             GlowPicker("Show", selection: $section, [(Shelf.pulls, "Packs (\(store.pulls.count))"), (Shelf.rolls, "Free (\(store.slabs.count))"), (Shelf.certs, "Certs (\(store.certs.count))")])
-            GlowPicker("Sort", selection: $sort, SortOrder.allCases.map { ($0, $0.rawValue) })
+            GlowPicker("Sort", selection: $sort, SortOrder.allCases.map { ($0, $0.rawValue) }, quiet: true)
+                .background(GeometryReader { geo in
+                    Color.clear.preference(key: ShelfTop.self, value: geo.frame(in: .global).maxY)
+                })
         }
         // counting these looks through every card, so only do it when the collection changes
         .task(id: "\(album.cards.count)-\(tycoonData.sets.count)-\(Facts.shared.ready)") {
@@ -267,6 +298,7 @@ struct CollectionView: View {
             ForgeFab { openForge() }
                 .padding(.trailing, 18)
                 .padding(.bottom, 16)
+                .transition(.scale.combined(with: .opacity))
         }
     }
 

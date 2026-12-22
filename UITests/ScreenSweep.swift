@@ -27,7 +27,7 @@ final class ScreenSweep: XCTestCase {
         Screen(name: "friends", args: ["-startTab", "1", "-demoVersus", "1"]),
         Screen(name: "friends-live", args: ["-startTab", "1", "-demoVersus", "1", "-autoLive", "1"], wait: 10),
         Screen(name: "ladder", args: ["-startTab", "1", "-demoVersus", "1", "-autoLadder", "1"], wait: 10),
-        Screen(name: "friends-play", args: ["-startTab", "1", "-autoPlayTab", "1"]),
+        Screen(name: "friends-play", args: ["-startTab", "1", "-demoVersus", "1", "-autoPlayTab", "1"], wait: 9, pages: 2),
         Screen(name: "join", args: ["-startTab", "1"], pages: 1),
         Screen(name: "sign-back-in", args: ["-startTab", "1", "-autoSignBackIn", "1"], wait: 7, pages: 1),
         Screen(name: "set-pin", args: ["-startTab", "1", "-demoVersus", "1", "-autoSetPin", "1"], wait: 8, pages: 1),

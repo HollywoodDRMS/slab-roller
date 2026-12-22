@@ -307,15 +307,14 @@ struct ConfirmForgeSheet: View {
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundColor(Color.white)
                 .frame(maxWidth: .infinity, minHeight: 54)
-                .background(Capsule().fill(Color(hex: 0x2a2a38)))
-                .overlay(Capsule().stroke(Color.white.opacity(0.4), lineWidth: 1.2))
+                .glowButton()
             }
             .disabled(working)
         }
         .padding(.horizontal, 20)
         .padding(.top, 30)
         .padding(.bottom, 16)
-        .background(Color(hex: 0x262633).ignoresSafeArea(edges: .bottom))
+        .background(Theme.panelTop.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) {
             Image(systemName: "arrow.down")
                 .font(.system(size: 13, weight: .bold))

@@ -172,7 +172,7 @@ struct TycoonView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Shop").font(.system(size: 22, weight: .bold))
             GlowPicker("Game", selection: $game, [("pokemon", "Pokémon"), ("onepiece", "One Piece"), ("pokemon-jp", "Japan")])
-            GlowPicker("Era", selection: $era, Era.allCases.map { ($0, $0.rawValue) })
+            GlowPicker("Era", selection: $era, Era.allCases.map { ($0, $0.rawValue) }, quiet: true)
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.soft)
                 TextField("Search sets", text: $search)
@@ -936,7 +936,7 @@ private struct BestPullSpotlight: View {
                 }
             }
             Text(money(card.price)).font(.system(size: 28, weight: .heavy)).monospacedDigit()
-                .foregroundStyle(hot ? Theme.gold : Theme.accentText)
+                .foregroundStyle(hot ? Theme.gold : Theme.value)
             Text("Tap to look closer").font(.system(size: 11)).foregroundStyle(Theme.soft)
         }
         .frame(maxWidth: .infinity)
