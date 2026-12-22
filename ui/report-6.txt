@@ -1,0 +1,27 @@
+more p1: text cut off: 'Text clipped' 
+more p1: text cut off: 'Text clipped' 
+updates p0: text cut off: 'Pokédex' x 35-137 y 436
+updates p0: text cut off: 'Text clipped' 
+updates p0: text cut off: '17 sec ago' x 289-370 y 482
+updates p0: text cut off: 'Tycoon sets' x 32-163 y 372
+updates p0: text cut off: 'Last download' x 33-182 y 517
+updates p0: text cut off: 'You have the newest build' x 16-386 y 138
+updates p0: text cut off: 'Text clipped' 
+updates p0: text cut off: 'Last check' x 33-154 y 443
+search p0: too small to tap: 'Clear text' x 351-371 y 128
+search p0: text cut off: 'Text clipped' 
+search p0: text cut off: 'Text clipped' 
+search p0: text cut off: 'Text clipped' 
+search p0: text cut off: 'Text clipped' 
+search p0: text cut off: 'Text clipped' 
+search p0: text cut off: 'Text clipped' 
+search p0: text cut off: 'Charizard, Gardevoir ex…' x 16-386 y 117
+search p0: text cut off: 'Text clipped' 
+search p0: text cut off: 'Text clipped' 
+search p1: text cut off: 'Text clipped' 
+search p1: text cut off: 'Text clipped' 
+search p1: text cut off: 'Text clipped' 
+search p1: text cut off: 'Charizard, Gardevoir ex…' x 16-386 y 117
+search p1: text cut off: 'Text clipped' 
+search p1: text cut off: 'Text clipped' 
+search p1: text cut off: 'Text clipped' 

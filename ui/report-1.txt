@@ -1,0 +1,4 @@
+packs p0: text cut off: 'GRADED' x 8-40 y 208
+packs p0: text cut off: 'GRADED' x 373-405 y 208
+pack-wife p0: text cut off: 'GRADED' x 373-405 y 208
+pack-grail p0: text cut off: 'GRADED' x 4-36 y 210

@@ -1,0 +1,2 @@
+roll p0: text cut off: 'GRADED' x 373-405 y 208
+roll p0: text cut off: 'GRADED' x 8-40 y 208

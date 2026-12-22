@@ -1,0 +1,12 @@
+admin p2: button 'unlock' goes off the side (x 396 to 458, screen 402)
+admin p2: button 'thud' goes off the side (x 466 to 516, screen 402)
+admin p2: button 'rise' goes off the side (x 524 to 569, screen 402)
+admin p3: button 'unlock' goes off the side (x 396 to 458, screen 402)
+admin p3: button 'thud' goes off the side (x 466 to 516, screen 402)
+admin p3: button 'rise' goes off the side (x 524 to 569, screen 402)
+admin p3: text cut off: 'Text clipped' 
+admin p3: text cut off: 'Text clipped' 
+admin p4: text cut off: 'Text clipped' 
+admin p4: text cut off: 'Text clipped' 
+admin p4: text cut off: 'Text clipped' 
+admin p4: text cut off: 'Text clipped' 

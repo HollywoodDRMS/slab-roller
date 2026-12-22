@@ -1,0 +1,21 @@
+tycoon-shop p0: too small to tap: 'Progress' x 30-372 y 189
+tycoon-shop p1: text cut off: 'Someone wants to sell you Lana's Fishing Rod - 073/049' x 30-359 y 594
+tycoon-shop p1: text cut off: '25 sec' x 30-62 y 670
+tycoon-shop p1: text cut off: '24 sec' x 30-62 y 618
+tycoon-shop p1: text cut off: '27 sec' x 30-62 y 774
+tycoon-shop p1: text cut off: 'Someone wants to sell you Team Galactic's Invention G-109 SP Radar' x 30-360 y 698
+tycoon-shop p1: text cut off: 'Team Galactic's Invention G-109 SP Radar' x 88-269 y 264
+tycoon-shop p1: text cut off: 'Lana's Fishing Rod - 073/049' x 88-270 y 468
+tycoon-shop p2: text cut off: 'Someone wants to sell you Lana's Fishing Rod - 073/049' x 30-359 y 405
+tycoon-shop p2: text cut off: '36 sec' x 30-63 y 428
+tycoon-shop p2: text cut off: 'Someone wants to sell you Team Galactic's Invention G-109 SP Radar' x 30-360 y 509
+tycoon-shop p2: text cut off: '39 sec' x 30-63 y 740
+tycoon-shop p2: text cut off: 'Lana's Fishing Rod - 073/049' x 88-270 y 278
+tycoon-shop p2: text cut off: '39 sec' x 30-63 y 532
+tycoon-shop p3: text cut off: 'Someone wants to sell you Lana's Fishing Rod - 073/049' x 30-359 y 405
+tycoon-shop p3: text cut off: '51 sec' x 30-61 y 584
+tycoon-shop p3: text cut off: 'Someone wants to sell you Team Galactic's Invention G-109 SP Radar' x 30-360 y 509
+tycoon-shop p3: text cut off: '52 sec' x 30-62 y 636
+tycoon-shop p3: text cut off: '52 sec' x 30-62 y 688
+tycoon-shop p3: text cut off: '52 sec' x 30-62 y 740
+tycoon-shop p3: text cut off: 'Lana's Fishing Rod - 073/049' x 88-270 y 278

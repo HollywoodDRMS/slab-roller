@@ -1,0 +1,8 @@
+friends-play p0: text cut off: '😂' x 209-244 y 612
+friends-play p0: text cut off: '😱 1' x 177-222 y 524
+friends-play p0: text cut off: '❤️' x 86-121 y 612
+friends-play p0: text cut off: '🔥' x 127-162 y 612
+friends-play p0: text cut off: '😱' x 168-203 y 612
+friends-play p0: text cut off: '😂' x 228-263 y 524
+friends-play p0: text cut off: '🔥 1' x 127-171 y 524
+friends-play p0: text cut off: '❤️' x 86-121 y 524

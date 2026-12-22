@@ -1,0 +1,3 @@
+forge p1: text cut off: 'Judge - 076/088 (Regional Championships) [Staff]' x 28-180 y 309
+together p0: text cut off: 'Find a set' x 16-386 y 169
+binders p0: text cut off: 'Find a set' x 16-386 y 169

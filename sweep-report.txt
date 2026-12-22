@@ -1,0 +1,118 @@
+SWEEP-REPORT-START
+SWEEP: packs p0: text cut off: 'GRADED' x 8-40 y 208
+SWEEP: packs p0: text cut off: 'GRADED' x 373-405 y 208
+SWEEP: pack-wife p0: text cut off: 'GRADED' x 373-405 y 208
+SWEEP: pack-grail p0: text cut off: 'GRADED' x 4-36 y 210
+SWEEP-REPORT-END (4 problems)
+SWEEP-REPORT-START
+SWEEP: roll p0: text cut off: 'GRADED' x 373-405 y 208
+SWEEP: roll p0: text cut off: 'GRADED' x 8-40 y 208
+SWEEP-REPORT-END (2 problems)
+SWEEP-REPORT-START
+SWEEP: friends-play p0: text cut off: '😂' x 209-244 y 612
+SWEEP: friends-play p0: text cut off: '😱 1' x 177-222 y 524
+SWEEP: friends-play p0: text cut off: '❤️' x 86-121 y 612
+SWEEP: friends-play p0: text cut off: '🔥' x 127-162 y 612
+SWEEP: friends-play p0: text cut off: '😱' x 168-203 y 612
+SWEEP: friends-play p0: text cut off: '😂' x 228-263 y 524
+SWEEP: friends-play p0: text cut off: '🔥 1' x 127-171 y 524
+SWEEP: friends-play p0: text cut off: '❤️' x 86-121 y 524
+SWEEP-REPORT-END (8 problems)
+SWEEP-REPORT-START
+SWEEP: forge p1: text cut off: 'Judge - 076/088 (Regional Championships) [Staff]' x 28-180 y 309
+SWEEP: together p0: text cut off: 'Find a set' x 16-386 y 169
+SWEEP: binders p0: text cut off: 'Find a set' x 16-386 y 169
+SWEEP-REPORT-END (3 problems)
+SWEEP-REPORT-START
+SWEEP: binder-page p0: too small to tap: 'Progress' x 14-388 y 176
+SWEEP: binder-page p0: text cut off: 'cards · 61%' x 163-252 y 142
+SWEEP: master-pick p0: text cut off: 'Pokémon name or number' x 16-386 y 133
+SWEEP: master-set p0: too small to tap: 'Progress' x 14-388 y 266
+SWEEP: master-set p0: text cut off: '2026 · Special Illustration Rare' x 271-385 y 584
+SWEEP: master-set p0: text cut off: '· 2%' x 205-240 y 151
+SWEEP: badges p0: too small to tap: 'Progress' x 80-340 y 568
+SWEEP: badges p0: too small to tap: 'Progress' x 80-340 y 657
+SWEEP: badges p0: too small to tap: 'Progress' x 80-340 y 747
+SWEEP: badges p1: too small to tap: 'Progress' x 80-340 y 482
+SWEEP: badges p1: too small to tap: 'Progress' x 80-340 y 572
+SWEEP: badges p1: too small to tap: 'Progress' x 80-340 y 662
+SWEEP: badges p1: too small to tap: 'Progress' x 80-340 y 751
+SWEEP: pokedex p0: button 'Gen 3 · 53/135' goes off the side (x 313 to 429, screen 402)
+SWEEP: pokedex p0: button 'Gen 4 · 38/107' goes off the side (x 437 to 553, screen 402)
+SWEEP: pokedex p0: button 'Gen 5 · 59/156' goes off the side (x 561 to 678, screen 402)
+SWEEP: pokedex p0: button 'Gen 6 · 18/72' goes off the side (x 686 to 793, screen 402)
+SWEEP: pokedex p0: button 'Gen 7 · 26/88' goes off the side (x 801 to 911, screen 402)
+SWEEP: pokedex p0: button 'Gen 8 · 23/96' goes off the side (x 919 to 1029, screen 402)
+SWEEP: pokedex p0: button 'Gen 9 · 24/120' goes off the side (x 1037 to 1153, screen 402)
+SWEEP: pokedex p0: too small to tap: 'Progress' x 14-388 y 254
+SWEEP: pokedex p0: text cut off: 'of 1,025 Pokémon found' x 89-230 y 198
+SWEEP-REPORT-END (22 problems)
+SWEEP-REPORT-START
+SWEEP: more p1: text cut off: 'Text clipped' 
+SWEEP: more p1: text cut off: 'Text clipped' 
+SWEEP: updates p0: text cut off: 'Pokédex' x 35-137 y 436
+SWEEP: updates p0: text cut off: 'Text clipped' 
+SWEEP: updates p0: text cut off: '17 sec ago' x 289-370 y 482
+SWEEP: updates p0: text cut off: 'Tycoon sets' x 32-163 y 372
+SWEEP: updates p0: text cut off: 'Last download' x 33-182 y 517
+SWEEP: updates p0: text cut off: 'You have the newest build' x 16-386 y 138
+SWEEP: updates p0: text cut off: 'Text clipped' 
+SWEEP: updates p0: text cut off: 'Last check' x 33-154 y 443
+SWEEP: search p0: too small to tap: 'Clear text' x 351-371 y 128
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Charizard, Gardevoir ex…' x 16-386 y 117
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Charizard, Gardevoir ex…' x 16-386 y 117
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP-REPORT-END (27 problems)
+SWEEP-REPORT-START
+SWEEP: admin p2: button 'unlock' goes off the side (x 396 to 458, screen 402)
+SWEEP: admin p2: button 'thud' goes off the side (x 466 to 516, screen 402)
+SWEEP: admin p2: button 'rise' goes off the side (x 524 to 569, screen 402)
+SWEEP: admin p3: button 'unlock' goes off the side (x 396 to 458, screen 402)
+SWEEP: admin p3: button 'thud' goes off the side (x 466 to 516, screen 402)
+SWEEP: admin p3: button 'rise' goes off the side (x 524 to 569, screen 402)
+SWEEP: admin p3: text cut off: 'Text clipped' 
+SWEEP: admin p3: text cut off: 'Text clipped' 
+SWEEP: admin p4: text cut off: 'Text clipped' 
+SWEEP: admin p4: text cut off: 'Text clipped' 
+SWEEP: admin p4: text cut off: 'Text clipped' 
+SWEEP: admin p4: text cut off: 'Text clipped' 
+SWEEP-REPORT-END (12 problems)
+SWEEP-REPORT-START
+SWEEP: tycoon-shop p0: too small to tap: 'Progress' x 30-372 y 189
+SWEEP: tycoon-shop p1: text cut off: 'Someone wants to sell you Lana's Fishing Rod - 073/049' x 30-359 y 594
+SWEEP: tycoon-shop p1: text cut off: '25 sec' x 30-62 y 670
+SWEEP: tycoon-shop p1: text cut off: '24 sec' x 30-62 y 618
+SWEEP: tycoon-shop p1: text cut off: '27 sec' x 30-62 y 774
+SWEEP: tycoon-shop p1: text cut off: 'Someone wants to sell you Team Galactic's Invention G-109 SP Radar' x 30-360 y 698
+SWEEP: tycoon-shop p1: text cut off: 'Team Galactic's Invention G-109 SP Radar' x 88-269 y 264
+SWEEP: tycoon-shop p1: text cut off: 'Lana's Fishing Rod - 073/049' x 88-270 y 468
+SWEEP: tycoon-shop p2: text cut off: 'Someone wants to sell you Lana's Fishing Rod - 073/049' x 30-359 y 405
+SWEEP: tycoon-shop p2: text cut off: '36 sec' x 30-63 y 428
+SWEEP: tycoon-shop p2: text cut off: 'Someone wants to sell you Team Galactic's Invention G-109 SP Radar' x 30-360 y 509
+SWEEP: tycoon-shop p2: text cut off: '39 sec' x 30-63 y 740
+SWEEP: tycoon-shop p2: text cut off: 'Lana's Fishing Rod - 073/049' x 88-270 y 278
+SWEEP: tycoon-shop p2: text cut off: '39 sec' x 30-63 y 532
+SWEEP: tycoon-shop p3: text cut off: 'Someone wants to sell you Lana's Fishing Rod - 073/049' x 30-359 y 405
+SWEEP: tycoon-shop p3: text cut off: '51 sec' x 30-61 y 584
+SWEEP: tycoon-shop p3: text cut off: 'Someone wants to sell you Team Galactic's Invention G-109 SP Radar' x 30-360 y 509
+SWEEP: tycoon-shop p3: text cut off: '52 sec' x 30-62 y 636
+SWEEP: tycoon-shop p3: text cut off: '52 sec' x 30-62 y 688
+SWEEP: tycoon-shop p3: text cut off: '52 sec' x 30-62 y 740
+SWEEP: tycoon-shop p3: text cut off: 'Lana's Fishing Rod - 073/049' x 88-270 y 278
+SWEEP-REPORT-END (21 problems)
+SWEEP-REPORT-START
+SWEEP: grading p0: audit didn't run (Invalid target app 88115)
+SWEEP-REPORT-END (1 problems)
