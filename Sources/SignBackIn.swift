@@ -214,13 +214,16 @@ struct PinReminderCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
-                Button("Set PIN") { setting = true }
-                    .font(.system(size: 14, weight: .bold))
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-                    .background(Capsule().fill(Theme.green))
-                    .foregroundStyle(.white)
-                    .buttonStyle(.springy)
+                Button { setting = true } label: {
+                    Text("Set PIN")
+                        .font(.system(size: 14, weight: .bold))
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(Theme.green))
+                        .foregroundStyle(.white)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.springy)
             }
             .padding(14)
             .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
