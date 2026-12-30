@@ -1,0 +1,42 @@
+222 sets
+skipped 922 cards with no photo on TCGplayer
+backup pictures for 28 of 28 classics; no match for: []
+added 206 Japanese cards worth $250+
+no picture for Art Academy Mudkip (D. Ochiai) (PSA 10)
+no picture for Art Academy Competition Xime Pikachu (PSA 10)
+no picture for Points ☆ (Gold Star) – 50,000 Exp Play Promo (PSA 10)
+no picture for Umbreon ☆ (Gold Star) – 70,000 Exp Play Promo (CGC Pristine 10 (reported))
+no picture for Secret Super Battle No. 2 Trainer (PSA 10)
+no picture for Squirtle – Snap 'Best Photo' (PSA 7)
+no picture for Charmander – Snap 'Best Photo' (PSA 6)
+no picture for Bulbasaur – Snap 'Best Photo' (PSA 8)
+no picture for Tamamushi University Magikarp (PSA 10)
+no picture for Gourgeist (Art Academy, rina) (PSA 10)
+no picture for Sableye (Art Academy, iwaiya) (PSA 10)
+no picture for Charizard – Topsun blue back (PSA 10)
+added 99 grails, 87 with real pictures
+added 50 high-end cards, 32 with real pictures
+wrote 27131 cards to out/pool.json using 1372 requests
+wife pack: 143 cards
+ME: 30th Celebration: added 30 cards from its subset
+Dragon Vault: pack $0.00 -> $0.00 (estimate)
+Undaunted: pack $0.00 -> $468.75 (estimate)
+Legends Awakened: pack $0.00 -> $616.91 (estimate)
+EX Power Keepers: pack $2,499.99 -> $537.35 (estimate)
+EX Dragon Frontiers: pack $4,000.00 -> $537.35 (estimate)
+EX Crystal Guardians: pack $0.00 -> $537.35 (estimate)
+EX Delta Species: pack $50,009.99 -> $962.50 (estimate)
+EX Unseen Forces: pack $0.00 -> $962.50 (estimate)
+EX Emerald: pack $4,000.00 -> $962.50 (estimate)
+EX Deoxys: pack $5,000.00 -> $962.50 (estimate)
+EX Team Rocket Returns: pack $0.00 -> $962.50 (estimate)
+EX FireRed & LeafGreen: pack $2,200.00 -> $962.50 (estimate)
+Skyridge: pack $0.00 -> $800.00 (estimate)
+Expedition: pack $4,800.00 -> $800.00 (estimate)
+Legendary Collection: pack $0.00 -> $762.50 (estimate)
+Neo Destiny: pack $0.00 -> $670.31 (estimate)
+Neo Genesis: pack $0.00 -> $407.88 (estimate)
+Base Set (Shadowless): pack $1,500.00 -> $390.37 (estimate)
+91 Japanese sets
+wrote 242 tycoon sets (129 Pokémon, 22 One Piece)
+1557 requests in total
