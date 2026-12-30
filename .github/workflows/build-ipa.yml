@@ -252,6 +252,9 @@ jobs:
         continue-on-error: true
         timeout-minutes: 10
         run: |
+          # the virtual iPhone keeps the Mac busy: close it, or shrinking and uploading crawl
+          xcrun simctl shutdown all || true
+          killall Simulator 2>/dev/null || true
           # half size JPEGs are plenty to look at and keep the upload small
           for f in shots/ui/*.png; do
             [ -f "$f" ] || continue
