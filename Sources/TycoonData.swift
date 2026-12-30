@@ -12,6 +12,8 @@ struct TycoonProduct: Codable, Hashable {
     let name: String
     let price: Double
     let image: String
+    /// Hardly ever sold: the price is worked out from the set's cards, or is only an asking price
+    var estimated: Bool? = nil
 
     var imageURLs: [URL] { cardImages(imageID: "", imageURL: image, large: true) }
 }

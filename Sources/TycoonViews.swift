@@ -380,7 +380,7 @@ struct SetShop: View {
                         Text(money(p.price)).font(.system(size: 20, weight: .bold)).monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.6)
                         let n: Int = packsIn(p.kind, set: info)
-                        Text("\(n) pack\(n == 1 ? "" : "s")")
+                        Text("\(n) pack\(n == 1 ? "" : "s")" + (p.estimated == true ? " · estimated" : ""))
                             .font(.system(size: 12)).foregroundStyle(Theme.soft)
                     }
                     .padding(12)

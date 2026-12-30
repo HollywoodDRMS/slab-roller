@@ -70,6 +70,8 @@ final class ScreenSweep: XCTestCase {
         Screen(name: "tycoon-manga", args: ["-startTab", "4", "-autoTycoon", "2", "-autoTycoonSet", "Romance Dawn", "-ciManga", "1",
                                             "-ciBalance", "5000"], wait: 18, pages: 2),
         Screen(name: "tycoon-japan", args: ["-startTab", "4", "-autoTycoon", "3", "-ciBalance", "5000"], wait: 16, pages: 2),
+        Screen(name: "vintage-shop", args: ["-startTab", "4", "-autoTycoon", "1", "-autoTycoonSet", "Unseen Forces", "-ciBalance", "100"], wait: 14, pages: 2),
+        Screen(name: "vintage-open", args: ["-startTab", "4", "-autoTycoon", "1", "-autoTycoonSet", "Unseen Forces", "-ciBalance", "5000"], wait: 16, pages: 2),
         Screen(name: "grading", args: ["-startTab", "4", "-autoGrade", "1"], wait: 12, pages: 2),
         Screen(name: "ar-slab", args: ["-startTab", "2", "-seedPack", "9", "-autoTilt", "1", "-autoAR", "1"], wait: 14, pages: 1),  // last: the AR view can stop the whole check on the simulator
     ]
