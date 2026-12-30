@@ -45,7 +45,8 @@ def field(product, name):
 
 def product_kind(name, japanese=False):
     """What kind of sealed product this is, from its name (None = not one we sell in the tycoon)"""
-    n = name.lower()
+    # "Jungle Booster Pack [Unlimited Edition]" is a plain booster pack
+    n = re.sub(r"\s*\[(revised )?(unlimited|1st)( edition)?\]$", "", name.lower())
     if "case" in n or ("japanese" in n and not japanese) or "code card" in n:
         return None
     if "sleeved booster" in n or "blister" in n:
@@ -139,6 +140,15 @@ SUBSETS = {
 }
 
 
+def without_first_edition(prices):
+    """Prices without the 1st Edition printings, for cards that also have a normal one: the tycoon sells
+    Unlimited packs, so what's inside must be worth the Unlimited price"""
+    def first(p):
+        return "1st edition" in (p.get("subTypeName") or "").lower()
+    normal = {p["productId"] for p in prices if not first(p) and sale_price(p)[0]}
+    return [p for p in prices if not first(p) or p["productId"] not in normal]
+
+
 def make_set(game, g, products, best, est=frozenset(), need_pack=True):
     """One set's file for the tycoon: its cards (with rarity) and its sealed products"""
     year = (g.get("publishedOn") or "")[:10]
@@ -161,8 +171,17 @@ def make_set(game, g, products, best, est=frozenset(), need_pack=True):
                           1 if prod["productId"] in est else 0])
         else:
             kind = product_kind(name, japanese=(game == "pokemon-jp"))
-            if kind and price > 0 and (kind not in sealed or sealed[kind]["price"] > price):
-                sealed[kind] = {"kind": kind, "name": name, "price": price, "image": prod.get("imageUrl", "")}
+            # TCGplayer lists old packs it has no price for: keep those, price_old_packs() works one out
+            unpriced_pack = game == "pokemon" and kind == "pack" and price <= 0
+            if kind and (price > 0 or unpriced_pack):
+                item = {"kind": kind, "name": name, "price": price, "image": prod.get("imageUrl", "")}
+                if unpriced_pack or prod["productId"] in est:
+                    item["estimated"] = True
+
+                def rank(x):    # normal packs before 1st Edition, priced before unpriced, then the cheapest
+                    return ("1st edition" in x["name"].lower(), x["price"] <= 0, x["price"])
+                if kind not in sealed or rank(item) < rank(sealed[kind]):
+                    sealed[kind] = item
     if need_pack and ("pack" not in sealed or len(cards) < 20):
         return None
     lowered = g.get("name", "").lower()
@@ -177,6 +196,40 @@ def make_set(game, g, products, best, est=frozenset(), need_pack=True):
         "cards": cards,
         "products": sorted(sealed.values(), key=lambda x: x["price"]),
     }
+
+
+def price_old_packs(sets):
+    """Old packs sell so rarely that TCGplayer often has no sale price for them, only one wild asking price or
+    nothing at all. Those get the middle price of the six sets released closest to them that do have real sales."""
+    from datetime import date
+    from statistics import median
+
+    def pack(st):
+        return next((p for p in st["products"] if p["kind"] == "pack"), None)
+
+    def day(st):
+        return date.fromisoformat(st["date"]).toordinal()
+
+    sold = [(day(st), pack(st)["price"], st["id"]) for st in sets if pack(st) and not pack(st).get("estimated")]
+    kept = []
+    for st in sets:
+        p = pack(st)
+        if p and p.get("estimated"):
+            near = sorted((x for x in sold if x[2] != st["id"]), key=lambda x: abs(x[0] - day(st)))[:6]
+            # a tiny set (under 40 cards) isn't like its neighbours, so don't guess for those
+            guess = round(median(x[1] for x in near), 2) if len(near) == 6 and len(st["cards"]) >= 40 else 0
+            if p["price"] <= 0 or (guess and p["price"] > guess * 2):
+                print(f"{st['name']}: pack ${p['price']:,.2f} -> ${guess:,.2f} (estimate)")
+                p["price"] = guess
+            if p["price"] <= 0:
+                continue
+        if p:
+            # nobody pays far more for a box than for the packs in it
+            st["products"] = [x for x in st["products"]
+                              if not (x["kind"] == "box" and x.get("estimated") and x["price"] > p["price"] * 36 * 1.5)]
+            st["products"].sort(key=lambda x: x["price"])
+        kept.append(st)
+    return kept
 
 
 def write_sets(out_dir, sets):
@@ -315,7 +368,7 @@ def main(out_path):
             sub = make_set("pokemon", g, products, best, est, need_pack=False)
             if sub:
                 subset_cards.setdefault(SUBSETS[g["name"]], []).extend(sub["cards"])
-        st = make_set("pokemon", g, products, best, est)
+        st = make_set("pokemon", g, products, *best_prices(without_first_edition(prices)))
         if st:
             tycoon_sets.append(st)
         # Jumbo (oversize) cards aren't real pack pulls: keep them out of the slab packs too
@@ -421,6 +474,7 @@ def main(out_path):
         if extra:
             st["cards"] += extra
             print(f"{st['name']}: added {len(extra)} cards from its subset")
+    tycoon_sets = price_old_packs(tycoon_sets)
     try:
         tycoon_sets += one_piece_sets()
     except Exception as e:
