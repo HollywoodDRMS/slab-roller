@@ -31,8 +31,8 @@ def fetch(url, timeout=60):
 
 
 def todays_prices(out_dir):
-    """productId -> cents, for cards worth $1+ in the slab pool and the tycoon sets"""
-    prices = {}
+    """productId -> cents, for cards worth $1+ in the slab pool and the tycoon sets, and the cards the two disagree on"""
+    prices, mixed = {}, set()
     pool = json.load(open(os.path.join(out_dir, "pool.json"), encoding="utf-8"))
     for row in pool.get("cards", []):
         rid = str(row[0])
@@ -43,9 +43,15 @@ def todays_prices(out_dir):
             continue
         st = json.load(open(path, encoding="utf-8"))
         for c in st.get("cards", []):
-            if c[4] >= 1:
-                prices[str(c[0])] = int(round(c[4] * 100))
-    return prices
+            pid, cents = str(c[0]), int(round(c[4] * 100))
+            # The history has always followed the priciest printing (1st Edition), like the slab pool. The tycoon's
+            # Unlimited price must never land in the same line, or the card seems to crash overnight.
+            if pid in prices:
+                if prices[pid] != cents:
+                    mixed.add(pid)
+            elif cents >= 100:
+                prices[pid] = cents
+    return prices, mixed
 
 
 def load_old():
@@ -109,7 +115,7 @@ def seed(wanted):
 
 def main(out_dir):
     today = datetime.date.today().isoformat()
-    now = todays_prices(out_dir)
+    now, mixed = todays_prices(out_dir)
     old = load_old()
     if old is None:
         print("No history yet: filling in the past six months from the archives")
@@ -119,6 +125,12 @@ def main(out_dir):
         table = {}
         for n in range(SHARDS):
             table.update(old[n]["p"])
+        # on this one day the Unlimited price was saved for cards with a 1st Edition: leave that day empty for them
+        if "2026-12-30" in days:
+            at = days.index("2026-12-30")
+            for pid in mixed:
+                if len(table.get(pid, [])) > at:
+                    table[pid][at] = None
     if not days or days[-1] != today:
         days.append(today)
         for pid in table:
