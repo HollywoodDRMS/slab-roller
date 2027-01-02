@@ -145,6 +145,7 @@ struct SlabRollerApp: App {
                 // Used only by the screenshot step: lots of play money so big packs can be filmed
                 let extra: Double = UserDefaults.standard.double(forKey: "ciBalance")
                 if extra > 0 { store.balance = extra }
+                if extra > 0, UserDefaults.standard.integer(forKey: "autoBulk") > 0 || UserDefaults.standard.bool(forKey: "autoVault") { tycoon.balance = extra }
             }
         }
     }
