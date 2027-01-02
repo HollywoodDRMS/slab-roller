@@ -1,0 +1,6 @@
+bulk-amount p0: text cut off: 'BOOSTER BUNDLE' x 218-330 y 521
+bulk-amount p0: text cut off: 'ELITE TRAINER BOX' x 28-149 y 624
+bulk-amount p1: text cut off: 'Special Illustration Rare' x 17-114 y 818
+bulk-amount p1: text cut off: 'BOOSTER BUNDLE' x 218-330 y 166
+bulk-amount p1: text cut off: 'ELITE TRAINER BOX' x 28-149 y 269
+bulk-amount p1: text cut off: 'Special Illustration Rare' x 237-334 y 818

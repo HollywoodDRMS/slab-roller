@@ -1,0 +1,150 @@
+    t =   396.75s             Requesting snapshot of accessibility hierarchy for app with pid 84362
+    t =   396.99s         Waiting 2.0s for "Nice!" Button to exist
+    t =   398.05s             Checking `Expect predicate `existsNoRetry == 1` for object "Nice!" Button`
+    t =   398.05s                 Checking existence of `"Nice!" Button`
+    t =   398.29s                 Capturing element debug description
+    t =   399.00s             Checking `Expect predicate `existsNoRetry == 1` for object "Nice!" Button`
+    t =   399.00s                 Checking existence of `"Nice!" Button`
+    t =   399.18s                 Capturing element debug description
+    t =   399.18s             Checking existence of `"Nice!" Button`
+    t =   399.40s         Collecting debug information to assist test failure triage
+    t =   399.40s             Requesting snapshot of accessibility hierarchy for app with pid 84362
+    t =   399.63s         Waiting 2.0s for "Nice!" Button to exist
+    t =   400.68s             Checking `Expect predicate `existsNoRetry == 1` for object "Nice!" Button`
+    t =   400.68s                 Checking existence of `"Nice!" Button`
+    t =   401.23s                 Capturing element debug description
+    t =   401.63s             Checking `Expect predicate `existsNoRetry == 1` for object "Nice!" Button`
+    t =   401.63s                 Checking existence of `"Nice!" Button`
+    t =   401.93s                 Capturing element debug description
+    t =   401.93s             Checking existence of `"Nice!" Button`
+    t =   405.09s         Collecting debug information to assist test failure triage
+    t =   405.09s             Requesting snapshot of accessibility hierarchy for app with pid 84362
+    t =   405.31s         Find the Window (First Match)
+    t =   405.94s         Find the Window (First Match)
+    t =   407.56s         Find the Target Application 'com.slabroller.app'
+    t =   408.26s         Find the Target Application 'com.slabroller.app'
+    t =   409.35s Added attachment named 'vault-0'
+    t =   414.33s         Press Target Application 'com.slabroller.app'[0.50, 0.70] for 0.1 seconds, then drag to Target Application 'com.slabroller.app'[0.50, 0.20] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   414.34s             Wait for com.slabroller.app to idle
+    t =   414.35s             Find the Target Application 'com.slabroller.app'
+    t =   414.68s             Check for interrupting elements affecting "Slab Roller" Application
+    t =   415.06s             Synthesize event
+    t =   415.07s                 Find the Target Application 'com.slabroller.app'
+    t =   415.18s                 Find the Target Application 'com.slabroller.app'
+    t =   415.29s                 Find the Target Application 'com.slabroller.app'
+    t =   415.46s                 Find the Target Application 'com.slabroller.app'
+    t =   415.59s                 Find the Target Application 'com.slabroller.app'
+    t =   416.86s             Wait for com.slabroller.app to idle
+    t =   418.96s         Find the Target Application 'com.slabroller.app'
+    t =   419.53s         Find the Target Application 'com.slabroller.app'
+    t =   420.44s Added attachment named 'vault-1'
+    t =   425.95s         Press Target Application 'com.slabroller.app'[0.50, 0.70] for 0.1 seconds, then drag to Target Application 'com.slabroller.app'[0.50, 0.20] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   425.96s             Wait for com.slabroller.app to idle
+    t =   425.96s             Find the Target Application 'com.slabroller.app'
+    t =   426.20s             Check for interrupting elements affecting "Slab Roller" Application
+    t =   426.44s             Synthesize event
+    t =   426.45s                 Find the Target Application 'com.slabroller.app'
+    t =   426.71s                 Find the Target Application 'com.slabroller.app'
+    t =   427.01s                 Find the Target Application 'com.slabroller.app'
+    t =   427.33s                 Find the Target Application 'com.slabroller.app'
+    t =   427.60s                 Find the Target Application 'com.slabroller.app'
+    t =   429.29s             Wait for com.slabroller.app to idle
+    t =   431.40s         Find the Target Application 'com.slabroller.app'
+    t =   433.01s         Find the Target Application 'com.slabroller.app'
+    t =   434.92s Added attachment named 'vault-2'
+    t =   441.60s         Terminate com.slabroller.app:84362
+    t =   442.62s         Wait for com.slabroller.app to become Not Running
+SWEEP-REPORT-START
+SWEEP: bulk-amount p0: text cut off: 'BOOSTER BUNDLE' x 218-330 y 521
+SWEEP: bulk-amount p0: text cut off: 'ELITE TRAINER BOX' x 28-149 y 624
+SWEEP: bulk-amount p1: text cut off: 'Special Illustration Rare' x 17-114 y 818
+SWEEP: bulk-amount p1: text cut off: 'BOOSTER BUNDLE' x 218-330 y 166
+SWEEP: bulk-amount p1: text cut off: 'ELITE TRAINER BOX' x 28-149 y 269
+SWEEP: bulk-amount p1: text cut off: 'Special Illustration Rare' x 237-334 y 818
+SWEEP-REPORT-END (6 problems)
+    t =   444.63s Added attachment named 'report-9'
+    t =   444.64s Tear Down
+Test Case '-[SlabRollerUITests.ScreenSweep test09]' passed (446.074 seconds).
+Test Case '-[SlabRollerUITests.ScreenSweep test10]' started.
+    t =     0.00s Start Test at 2027-01-02 07:38:14.790
+    t =     0.05s Set Up
+    t =     0.06s         Open com.slabroller.app
+    t =     0.06s             Launch com.slabroller.app
+2027-01-02 07:38:27.943 xcodebuild[7230:24644] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2027-01-02 07:38:27.943 xcodebuild[7230:24644] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    16.56s                 Setting up automation session
+    t =    17.99s                 Wait for com.slabroller.app to idle
+    t =    21.74s         Wait for com.slabroller.app to become Running Foreground
+    t =    33.76s         Find the Window (First Match)
+    t =    34.55s         Find the Window (First Match)
+    t =    34.62s         Find the Target Application 'com.slabroller.app'
+    t =    35.23s         Find the Target Application 'com.slabroller.app'
+    t =    36.01s Added attachment named 'grading-0'
+    t =    36.25s         Swipe up Target Application 'com.slabroller.app'
+    t =    36.25s             Wait for com.slabroller.app to idle
+    t =    36.25s             Find the Target Application 'com.slabroller.app'
+    t =    36.42s             Check for interrupting elements affecting "Slab Roller" Application
+    t =    36.45s                 Wait for com.apple.springboard to idle
+    t =    37.00s             Found 1 interrupting element:
+    t =    37.00s                 Find the "“Slab Roller” Would Like to Send You Notifications" Alert
+    t =    37.05s "“Slab Roller” Would Like to Send You Notifications" Alert from Application 'com.apple.springboard'
+    t =    37.05s             Invoking UI interruption monitors for "“Slab Roller” Would Like to Send You Notifications" Alert from Application 'com.apple.springboard'
+    t =    37.05s                 Find the "“Slab Roller” Would Like to Send You Notifications" Alert
+    t =    37.09s                 Checking existence of `Button (Elements matching predicate 'userTestingAttributes CONTAINS "cancel-button"')`
+    t =    37.15s                 Get all elements bound by accessibility element for: Elements matching predicate 'userTestingAttributes CONTAINS "default-button"'
+    t =    37.20s                 Checking existence of `"Allow" Button`
+    t =    37.28s Default interruption handler attempting to dismiss alert by tapping "Allow" Button.
+    t =    37.28s                 Tap "Allow" Button
+    t =    37.28s                     Wait for com.apple.springboard to idle
+    t =    37.29s                     Find the "Allow" Button
+    t =    37.38s                     Check for interrupting elements affecting "Allow" Button
+    t =    37.52s                     Synthesize event
+    t =    37.87s                     Wait for com.apple.springboard to idle
+    t =    38.17s                 Waiting 1.0s for Alert to not exist
+    t =    39.18s                     Checking `Expect predicate `existsNoRetry == 0` for object Alert`
+    t =    39.18s                         Checking existence of `Alert`
+    t =    39.24s                     Checking existence of `Alert`
+    t =    39.29s                 Verifying handling...
+    t =    39.48s Confirmed successful handling of interrupting element
+    t =    39.49s             Synthesize event
+    t =    40.00s             Wait for com.slabroller.app to idle
+    t =    41.27s         Find the Target Application 'com.slabroller.app'
+    t =    41.63s         Find the Target Application 'com.slabroller.app'
+    t =    42.99s Added attachment named 'grading-1'
+    t =    49.29s         Terminate com.slabroller.app:85659
+    t =    50.31s         Wait for com.slabroller.app to become Not Running
+    t =    52.31s         Open com.slabroller.app
+    t =    52.31s             Launch com.slabroller.app
+2027-01-02 07:39:07.110 xcodebuild[7230:24644] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2027-01-02 07:39:07.110 xcodebuild[7230:24644] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    53.25s                 Setting up automation session
+    t =    55.10s                 Wait for com.slabroller.app to idle
+    t =    62.60s         Wait for com.slabroller.app to become Running Foreground
+    t =    76.62s         Find the Window (First Match)
+    t =    77.47s         Find the Window (First Match)
+    t =    78.83s         Find the Target Application 'com.slabroller.app'
+    t =    80.10s         Find the Target Application 'com.slabroller.app'
+    t =    81.91s Added attachment named 'ar-slab-0'
+    t =    86.94s         Terminate com.slabroller.app:86275
+    t =    89.96s         Wait for com.slabroller.app to become Not Running
+SWEEP-REPORT-START
+SWEEP: grading p0: audit didn't run (Invalid target app 85659)
+SWEEP-REPORT-END (1 problems)
+    t =    91.97s Added attachment named 'report-10'
+    t =    91.98s Tear Down
+Test Case '-[SlabRollerUITests.ScreenSweep test10]' passed (92.736 seconds).
+Test Suite 'ScreenSweep' failed at 2027-01-02 07:39:47.527.
+	 Executed 10 tests, with 1 failure (0 unexpected) in 2818.035 (2818.122) seconds
+Test Suite 'SlabRollerUITests.xctest' failed at 2027-01-02 07:39:47.529.
+	 Executed 10 tests, with 1 failure (0 unexpected) in 2818.035 (2818.124) seconds
+Test Suite 'All tests' failed at 2027-01-02 07:39:47.530.
+	 Executed 10 tests, with 1 failure (0 unexpected) in 2818.035 (2818.125) seconds
+2027-01-02 07:39:50.723 xcodebuild[7230:24644] [MT] IDETestOperationsObserverDebug: 3013.036 elapsed -- Testing started completed.
+2027-01-02 07:39:50.723 xcodebuild[7230:24644] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-02 07:39:50.723 xcodebuild[7230:24644] [MT] IDETestOperationsObserverDebug: 3013.036 sec, +3013.036 sec -- end
+Test session results, code coverage, and logs:
+	/Users/runner/work/slab-roller/slab-roller/ui.xcresult
+Failing tests:
+	ScreenSweep.test01()
+** TEST FAILED **
+Testing started

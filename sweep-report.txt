@@ -1,0 +1,110 @@
+SWEEP-REPORT-START
+SWEEP-REPORT-END (0 problems)
+SWEEP-REPORT-START
+SWEEP: friends-play p0: text cut off: '😂' x 228-263 y 524
+SWEEP: friends-play p0: text cut off: '😂' x 209-244 y 612
+SWEEP: friends-play p0: text cut off: '🔥 1' x 127-171 y 524
+SWEEP: friends-play p0: text cut off: '😱' x 168-203 y 612
+SWEEP: friends-play p0: text cut off: '❤️' x 86-121 y 612
+SWEEP: friends-play p0: text cut off: '🔥' x 127-162 y 612
+SWEEP: friends-play p0: text cut off: '❤️' x 86-121 y 524
+SWEEP: friends-play p0: text cut off: '😱 1' x 177-222 y 524
+SWEEP-REPORT-END (8 problems)
+SWEEP-REPORT-START
+SWEEP: together p0: text cut off: 'Find a set' x 16-386 y 169
+SWEEP: together-page p0: text cut off: 'together · 66%' x 163-277 y 142
+SWEEP: binders p0: text cut off: 'Find a set' x 16-386 y 169
+SWEEP-REPORT-END (3 problems)
+SWEEP-REPORT-START
+SWEEP: binder-page p0: too small to tap: 'Progress' x 14-388 y 176
+SWEEP: binder-page p0: text cut off: 'cards · 62%' x 163-254 y 142
+SWEEP: master-pick p0: text cut off: 'Pokémon name or number' x 16-386 y 133
+SWEEP: master-set p0: too small to tap: 'Progress' x 14-388 y 266
+SWEEP: master-set p0: text cut off: '2026 · Special Illustration Rare' x 271-385 y 584
+SWEEP: master-set p0: text cut off: '· 1%' x 205-237 y 151
+SWEEP: master-set p1: text cut off: '2026 · Special Illustration Rare' x 16-131 y 153
+SWEEP: badges p0: too small to tap: 'Progress' x 80-340 y 568
+SWEEP: badges p0: too small to tap: 'Progress' x 80-340 y 657
+SWEEP: badges p0: too small to tap: 'Progress' x 80-340 y 747
+SWEEP: badges p1: too small to tap: 'Progress' x 80-340 y 482
+SWEEP: badges p1: too small to tap: 'Progress' x 80-340 y 572
+SWEEP: badges p1: too small to tap: 'Progress' x 80-340 y 662
+SWEEP: badges p1: too small to tap: 'Progress' x 80-340 y 751
+SWEEP: pokedex p0: button 'Gen 3 · 51/135' goes off the side (x 311 to 425, screen 402)
+SWEEP: pokedex p0: button 'Gen 4 · 36/107' goes off the side (x 433 to 548, screen 402)
+SWEEP: pokedex p0: button 'Gen 5 · 49/156' goes off the side (x 556 to 673, screen 402)
+SWEEP: pokedex p0: button 'Gen 6 · 21/72' goes off the side (x 681 to 788, screen 402)
+SWEEP: pokedex p0: button 'Gen 7 · 19/88' goes off the side (x 796 to 903, screen 402)
+SWEEP: pokedex p0: button 'Gen 8 · 27/96' goes off the side (x 911 to 1020, screen 402)
+SWEEP: pokedex p0: button 'Gen 9 · 24/120' goes off the side (x 1028 to 1144, screen 402)
+SWEEP: pokedex p0: too small to tap: 'Progress' x 14-388 y 254
+SWEEP: pokedex p0: text cut off: 'of 1,025 Pokémon found' x 89-230 y 198
+SWEEP-REPORT-END (23 problems)
+SWEEP-REPORT-START
+SWEEP: more p1: text cut off: 'Text clipped' 
+SWEEP: more p1: text cut off: 'Text clipped' 
+SWEEP: updates p0: text cut off: 'Last download' x 33-182 y 544
+SWEEP: updates p0: text cut off: '18 sec ago' x 288-370 y 488
+SWEEP: updates p0: text cut off: 'Text clipped' 
+SWEEP: updates p0: text cut off: 'Last check' x 33-154 y 479
+SWEEP: updates p0: text cut off: 'Pokédex' x 35-137 y 419
+SWEEP: updates p0: text cut off: 'Tycoon sets' x 32-163 y 361
+SWEEP: updates p0: text cut off: 'You have the newest build' x 16-386 y 150
+SWEEP: search p0: too small to tap: 'Clear text' x 351-371 y 128
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Charizard, Gardevoir ex…' x 16-386 y 117
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p0: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP: search p1: text cut off: 'Charizard, Gardevoir ex…' x 16-386 y 117
+SWEEP: search p1: text cut off: 'Text clipped' 
+SWEEP-REPORT-END (26 problems)
+SWEEP-REPORT-START
+SWEEP: admin p2: button 'unlock' goes off the side (x 396 to 458, screen 402)
+SWEEP: admin p2: button 'thud' goes off the side (x 466 to 516, screen 402)
+SWEEP: admin p2: button 'rise' goes off the side (x 524 to 569, screen 402)
+SWEEP: admin p2: text cut off: 'Text clipped' 
+SWEEP: admin p3: text cut off: 'Text clipped' 
+SWEEP: admin p3: text cut off: 'Text clipped' 
+SWEEP: admin p4: text cut off: 'Text clipped' 
+SWEEP: admin p5: text cut off: 'Text clipped' 
+SWEEP: admin p5: text cut off: 'Text clipped' 
+SWEEP-REPORT-END (9 problems)
+SWEEP-REPORT-START
+SWEEP: tycoon-shop p0: too small to tap: 'Progress' x 30-372 y 189
+SWEEP: tycoon-shop p1: text cut off: 'M2a: High Class Pack: MEGA Dream ex' x 88-270 y 466
+SWEEP: tycoon-shop p1: text cut off: 'Someone wants to sell you Mega Dragonite ex - 232/193' x 30-360 y 727
+SWEEP: tycoon-shop p1: text cut off: 'Mega Dragonite ex - 232/193' x 88-270 y 447
+SWEEP: tycoon-shop p1: text cut off: '21 sec' x 30-61 y 751
+SWEEP: tycoon-shop p1: text cut off: '21 sec' x 30-61 y 699
+SWEEP: tycoon-shop p2: text cut off: '39 sec' x 30-63 y 584
+SWEEP: tycoon-shop p2: text cut off: 'M2a: High Class Pack: MEGA Dream ex' x 88-270 y 143
+SWEEP: tycoon-shop p2: text cut off: 'Someone wants to sell you Mega Dragonite ex - 232/193' x 30-360 y 405
+SWEEP: tycoon-shop p2: text cut off: 'Mega Dragonite ex - 232/193' x 88-270 y 124
+SWEEP: tycoon-shop p2: text cut off: '38 sec' x 30-62 y 376
+SWEEP: tycoon-shop p3: text cut off: 'M2a: High Class Pack: MEGA Dream ex' x 88-270 y 143
+SWEEP: tycoon-shop p3: text cut off: 'Someone wants to sell you Mega Dragonite ex - 232/193' x 30-360 y 405
+SWEEP: tycoon-shop p3: text cut off: 'Mega Dragonite ex - 232/193' x 88-270 y 124
+SWEEP: tycoon-shop p3: text cut off: '55 sec' x 30-62 y 532
+SWEEP: tycoon-shop p3: text cut off: '56 sec' x 30-62 y 376
+SWEEP-REPORT-END (16 problems)
+SWEEP-REPORT-START
+SWEEP: bulk-amount p0: text cut off: 'BOOSTER BUNDLE' x 218-330 y 521
+SWEEP: bulk-amount p0: text cut off: 'ELITE TRAINER BOX' x 28-149 y 624
+SWEEP: bulk-amount p1: text cut off: 'Special Illustration Rare' x 17-114 y 818
+SWEEP: bulk-amount p1: text cut off: 'BOOSTER BUNDLE' x 218-330 y 166
+SWEEP: bulk-amount p1: text cut off: 'ELITE TRAINER BOX' x 28-149 y 269
+SWEEP: bulk-amount p1: text cut off: 'Special Illustration Rare' x 237-334 y 818
+SWEEP-REPORT-END (6 problems)
+SWEEP-REPORT-START
+SWEEP: grading p0: audit didn't run (Invalid target app 85659)
+SWEEP-REPORT-END (1 problems)

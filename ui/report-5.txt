@@ -1,0 +1,23 @@
+binder-page p0: too small to tap: 'Progress' x 14-388 y 176
+binder-page p0: text cut off: 'cards · 62%' x 163-254 y 142
+master-pick p0: text cut off: 'Pokémon name or number' x 16-386 y 133
+master-set p0: too small to tap: 'Progress' x 14-388 y 266
+master-set p0: text cut off: '2026 · Special Illustration Rare' x 271-385 y 584
+master-set p0: text cut off: '· 1%' x 205-237 y 151
+master-set p1: text cut off: '2026 · Special Illustration Rare' x 16-131 y 153
+badges p0: too small to tap: 'Progress' x 80-340 y 568
+badges p0: too small to tap: 'Progress' x 80-340 y 657
+badges p0: too small to tap: 'Progress' x 80-340 y 747
+badges p1: too small to tap: 'Progress' x 80-340 y 482
+badges p1: too small to tap: 'Progress' x 80-340 y 572
+badges p1: too small to tap: 'Progress' x 80-340 y 662
+badges p1: too small to tap: 'Progress' x 80-340 y 751
+pokedex p0: button 'Gen 3 · 51/135' goes off the side (x 311 to 425, screen 402)
+pokedex p0: button 'Gen 4 · 36/107' goes off the side (x 433 to 548, screen 402)
+pokedex p0: button 'Gen 5 · 49/156' goes off the side (x 556 to 673, screen 402)
+pokedex p0: button 'Gen 6 · 21/72' goes off the side (x 681 to 788, screen 402)
+pokedex p0: button 'Gen 7 · 19/88' goes off the side (x 796 to 903, screen 402)
+pokedex p0: button 'Gen 8 · 27/96' goes off the side (x 911 to 1020, screen 402)
+pokedex p0: button 'Gen 9 · 24/120' goes off the side (x 1028 to 1144, screen 402)
+pokedex p0: too small to tap: 'Progress' x 14-388 y 254
+pokedex p0: text cut off: 'of 1,025 Pokémon found' x 89-230 y 198

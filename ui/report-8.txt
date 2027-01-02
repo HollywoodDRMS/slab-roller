@@ -1,0 +1,16 @@
+tycoon-shop p0: too small to tap: 'Progress' x 30-372 y 189
+tycoon-shop p1: text cut off: 'M2a: High Class Pack: MEGA Dream ex' x 88-270 y 466
+tycoon-shop p1: text cut off: 'Someone wants to sell you Mega Dragonite ex - 232/193' x 30-360 y 727
+tycoon-shop p1: text cut off: 'Mega Dragonite ex - 232/193' x 88-270 y 447
+tycoon-shop p1: text cut off: '21 sec' x 30-61 y 751
+tycoon-shop p1: text cut off: '21 sec' x 30-61 y 699
+tycoon-shop p2: text cut off: '39 sec' x 30-63 y 584
+tycoon-shop p2: text cut off: 'M2a: High Class Pack: MEGA Dream ex' x 88-270 y 143
+tycoon-shop p2: text cut off: 'Someone wants to sell you Mega Dragonite ex - 232/193' x 30-360 y 405
+tycoon-shop p2: text cut off: 'Mega Dragonite ex - 232/193' x 88-270 y 124
+tycoon-shop p2: text cut off: '38 sec' x 30-62 y 376
+tycoon-shop p3: text cut off: 'M2a: High Class Pack: MEGA Dream ex' x 88-270 y 143
+tycoon-shop p3: text cut off: 'Someone wants to sell you Mega Dragonite ex - 232/193' x 30-360 y 405
+tycoon-shop p3: text cut off: 'Mega Dragonite ex - 232/193' x 88-270 y 124
+tycoon-shop p3: text cut off: '55 sec' x 30-62 y 532
+tycoon-shop p3: text cut off: '56 sec' x 30-62 y 376
