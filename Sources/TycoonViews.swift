@@ -138,6 +138,13 @@ struct TycoonView: View {
                     try? await Task.sleep(nanoseconds: 800_000_000)
                     autoShop = true
                 }
+                // used only by the screenshot step: fill the sealed vault
+                if UserDefaults.standard.bool(forKey: "autoVault") {
+                    let some = data.sets.filter { $0.game == "pokemon" && $0.products.contains { $0.kind == "box" } }.prefix(2)
+                    for (i, info) in some.enumerated() {
+                        if let box = info.products.first(where: { $0.kind == "box" }) { _ = tycoon.buySealed(box, set: info, count: i == 0 ? 6 : 1) }
+                    }
+                }
                 // used only by the screenshot step: open the newest set's shop by itself
                 if TycoonView.auto > 0, shopping == nil {
                     try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -294,6 +301,8 @@ struct SetShop: View {
     @State private var opened: OpenedProduct?
     @State private var loadFailed = false
     @State private var keptNote = ""
+    @State private var amount = 1
+    @State private var bulk: BulkOpening?
 
     private var product: TycoonProduct? { choice ?? info.pack }
     private var hits: [TycoonCard] {
@@ -320,7 +329,11 @@ struct SetShop: View {
                 Text("\(info.date) · \(info.count) cards · \(info.isOnePiece ? "12" : "10") cards a pack")
                     .font(.system(size: 13)).foregroundStyle(Theme.soft)
                 products
+                if let product {
+                    AmountPicker(kind: product.kind, packsEach: packsIn(product.kind, set: info), amount: $amount)
+                }
                 openButton
+                oneByOneButton
                 keepSealedButton
                 if !keptNote.isEmpty {
                     Text(keptNote).font(.system(size: 12)).foregroundStyle(Theme.gold).multilineTextAlignment(.center)
@@ -354,12 +367,19 @@ struct SetShop: View {
             loadFailed = set == nil
             if TycoonView.auto > 0, set != nil {
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
-                if let set, let pack = info.pack, let packs = tycoon.buy(pack, set: set) {
+                // "-autoBulk 10" picks that many boxes (or packs) and opens them; "-autoBulkLook 1" only picks them
+                let many = UserDefaults.standard.integer(forKey: "autoBulk")
+                if many > 0 {
+                    choice = info.products.first { $0.kind == "box" } ?? info.pack
+                    amount = many
+                    if !UserDefaults.standard.bool(forKey: "autoBulkLook") { open() }
+                } else if let set, let pack = info.pack, let packs = tycoon.buy(pack, set: set) {
                     opened = OpenedProduct(set: set, product: pack, packs: packs)
                 }
             }
         }
         .fullScreenCover(item: $opened) { o in TycoonRip(opened: o).holdsPopups() }
+        .background(Color.clear.fullScreenCover(item: $bulk) { b in BulkRip(opening: b).holdsPopups() })
     }
 
     private var products: some View {
@@ -367,7 +387,10 @@ struct SetShop: View {
         return LazyVGrid(columns: columns, spacing: 10) {
             ForEach(info.products, id: \.self) { p in
                 let picked: Bool = p == product
-                Button { choice = p } label: {
+                Button {
+                    choice = p
+                    amount = min(amount, AmountPicker.most(packsEach: packsIn(p.kind, set: info)))
+                } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
                             Text(productTitle(p.kind).uppercased())
@@ -392,15 +415,13 @@ struct SetShop: View {
         }
     }
 
+    private var cost: Double { (product?.price ?? 0) * Double(amount) }
+    private var can: Bool { product.map { tycoon.canBuy($0, count: amount) } ?? false }
+
     private var openButton: some View {
-        let can: Bool = product.map { tycoon.canBuy($0) } ?? false
         let ready: Bool = set != nil
-        return Button {
-            guard let set, let product, let packs = tycoon.buy(product, set: set) else { return }
-            Haptics.impact(.medium)
-            opened = OpenedProduct(set: set, product: product, packs: packs)
-        } label: {
-            Text(can ? "Open · \(money(product?.price ?? 0))" : "Not enough tycoon money")
+        return Button { open() } label: {
+            Text(can ? (amount > 1 ? "Open \(amount) · \(money(cost))" : "Open · \(money(cost))") : "Not enough tycoon money")
                 .font(.system(size: 18, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: 54)
                 .foregroundStyle(Color.white)
@@ -410,15 +431,47 @@ struct SetShop: View {
         .opacity(can && ready ? 1 : 0.5)
     }
 
+    private func open() {
+        guard let set, let product, let packs = tycoon.buy(product, set: set, count: amount) else { return }
+        Haptics.impact(.medium)
+        if amount == 1 {
+            opened = OpenedProduct(set: set, product: product, packs: packs)
+        } else {
+            tycoon.rememberOpening(packs)
+            bulk = BulkOpening(title: productCount(amount, product.kind), setName: info.name, images: (info.pack ?? product).imageURLs,
+                               paid: product.price * Double(amount), packs: packs)
+        }
+    }
+
+    /// A few loose packs can still be ripped by hand
+    @ViewBuilder
+    private var oneByOneButton: some View {
+        if let product, product.kind == "pack", amount > 1, amount <= 36 {
+            Button {
+                guard let set, let packs = tycoon.buy(product, set: set, count: amount) else { return }
+                Haptics.impact(.medium)
+                let all = TycoonProduct(kind: product.kind, name: product.name, price: cost, image: product.image)
+                opened = OpenedProduct(set: set, product: all, packs: packs)
+            } label: {
+                Text("Rip them one by one")
+                    .font(.system(size: 15, weight: .bold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .quietButton()
+            }
+            .disabled(!can || set == nil)
+            .opacity(can && set != nil ? 1 : 0.5)
+        }
+    }
+
     private var keepSealedButton: some View {
-        let can: Bool = product.map { tycoon.canBuy($0) } ?? false
-        return Button {
-            guard let product, tycoon.buySealed(product, set: info) else { return }
+        Button {
+            guard let product, tycoon.buySealed(product, set: info, count: amount) else { return }
             SFX.play(.thud)
             Haptics.notify(.success)
-            keptNote = "Added to your sealed vault. Its value follows the real price every day."
+            keptNote = amount > 1 ? "Added \(productCount(amount, product.kind)) to your sealed vault. Their value follows the real price every day."
+                                  : "Added to your sealed vault. Its value follows the real price every day."
         } label: {
-            Label("Keep it sealed", systemImage: "lock.fill")
+            Label(amount > 1 ? "Keep \(amount) sealed" : "Keep it sealed", systemImage: "lock.fill")
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(Theme.gold)
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -436,10 +489,40 @@ struct SealedVault: View {
     @EnvironmentObject var tycoon: TycoonStore
     @EnvironmentObject var data: TycoonData
     @State private var opened: OpenedProduct?
+    @State private var bulk: BulkOpening?
     @State private var busy = false
+    @State private var confirmAll = false
+
+    /// The same product bought more than once is one row
+    private struct Pile: Identifiable {
+        let id: String
+        var items: [SealedItem]
+        var first: SealedItem { items[0] }
+        var paid: Double { items.reduce(0) { $0 + $1.paid } }
+        var value: Double { items.reduce(0) { $0 + $1.value } }
+    }
+
+    private var piles: [Pile] {
+        var list: [Pile] = []
+        for item in tycoon.sealed {
+            let id = item.setID + "|" + item.kind
+            if let i = list.firstIndex(where: { $0.id == id }) { list[i].items.append(item) } else { list.append(Pile(id: id, items: [item])) }
+        }
+        return list
+    }
+
+    /// As many as fit in one opening, and how many packs that is
+    private func fitting(_ items: [SealedItem]) -> [SealedItem] {
+        var packs = 0
+        return Array(items.prefix { item in
+            packs += data.sets.first { $0.id == item.setID }.map { packsIn(item.kind, set: $0) } ?? 0
+            return packs <= BulkOpening.limit
+        })
+    }
 
     var body: some View {
         if !tycoon.sealed.isEmpty {
+            let piles = self.piles
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 14) {
                     IconChip(icon: "lock.fill", tint: Theme.gold, size: 42)
@@ -447,34 +530,19 @@ struct SealedVault: View {
                     Spacer()
                     Text(money(tycoon.sealedValue)).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.gold)
                 }
-                ForEach(tycoon.sealed) { item in
-                    let change: Double = item.value - item.paid
-                    HStack(spacing: 12) {
-                        PackImage(urls: item.imageURLs)
-                            .frame(width: 46, height: 60)
-                            .clipShape(RoundedRectangle(cornerRadius: 5))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(productTitle(item.kind)).font(.system(size: 14, weight: .bold))
-                            Text(item.setName).font(.system(size: 12)).foregroundStyle(Theme.soft).lineLimit(1)
-                            Text("Paid \(money(item.paid)) · now \(money(item.value)) (" + (change >= 0 ? "+" : "−") + money(abs(change)) + ")")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(change >= 0 ? Theme.value : Theme.loss)
-                        }
-                        Spacer(minLength: 4)
-                        VStack(spacing: 6) {
-                            Button("Open") { open(item) }
-                                .font(.system(size: 12, weight: .bold))
-                                .padding(.horizontal, 12).padding(.vertical, 5)
-                                .glowButton(Theme.mint)
-                                .disabled(busy)
-                            Button("Sell") {
-                                tycoon.sellSealed(item)
-                                SFX.play(.coin)
-                            }
-                            .font(.system(size: 12, weight: .bold))
-                            .padding(.horizontal, 12).padding(.vertical, 5)
-                            .background(Capsule().fill(Color.white.opacity(0.1)))
-                        }
+                ForEach(piles) { pile in row(pile) }
+                if piles.count > 1 {
+                    let some = fitting(tycoon.sealed)
+                    Button { confirmAll = true } label: {
+                        Text(some.count == tycoon.sealed.count ? "Open everything (\(some.count))" : "Open the first \(some.count)")
+                            .font(.system(size: 15, weight: .bold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .quietButton()
+                    }
+                    .disabled(busy)
+                    .confirmationDialog("Open \(some.count) sealed products at once?", isPresented: $confirmAll, titleVisibility: .visible) {
+                        Button("Open \(some.count)") { open(some) }
+                        Button("Cancel", role: .cancel) {}
                     }
                 }
             }
@@ -482,17 +550,89 @@ struct SealedVault: View {
             .glowCard(Theme.gold)
             .foregroundStyle(Color.white)
             .fullScreenCover(item: $opened) { o in TycoonRip(opened: o).holdsPopups() }
+            .background(Color.clear.fullScreenCover(item: $bulk) { b in BulkRip(opening: b).holdsPopups() })
         }
     }
 
-    private func open(_ item: SealedItem) {
-        guard let info = data.sets.first(where: { $0.id == item.setID }) else { return }
+    private func row(_ pile: Pile) -> some View {
+        let item = pile.first, count = pile.items.count
+        let change: Double = pile.value - pile.paid
+        return HStack(spacing: 12) {
+            PackImage(urls: item.imageURLs)
+                .frame(width: 46, height: 60)
+                .clipShape(RoundedRectangle(cornerRadius: 5))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(count > 1 ? productCount(count, item.kind) : productTitle(item.kind)).font(.system(size: 14, weight: .bold))
+                Text(item.setName).font(.system(size: 12)).foregroundStyle(Theme.soft).lineLimit(1)
+                Text("Paid \(money(pile.paid)) · now \(money(pile.value)) (" + (change >= 0 ? "+" : "−") + money(abs(change)) + ")")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(change >= 0 ? Theme.value : Theme.loss)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+            }
+            Spacer(minLength: 4)
+            VStack(spacing: 6) {
+                if count > 1 {
+                    let some = fitting(pile.items)
+                    Menu {
+                        Button("Open 1") { open([item]) }
+                        if some.count > 1 { Button("Open \(some.count) at once") { open(some) } }
+                    } label: { openLabel }
+                        .disabled(busy)
+                    Menu {
+                        Button("Sell 1 for \(money(tycoon.sellValue(item.value)))") { sell([item]) }
+                        Button("Sell all \(count) for \(money(pile.items.reduce(0) { $0 + tycoon.sellValue($1.value) }))") { sell(pile.items) }
+                    } label: { sellLabel }
+                } else {
+                    Button { open([item]) } label: { openLabel }.disabled(busy)
+                    Button { sell([item]) } label: { sellLabel }
+                }
+            }
+        }
+    }
+
+    private var openLabel: some View {
+        Text("Open")
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 12).padding(.vertical, 5)
+            .glowButton(Theme.mint)
+    }
+
+    private var sellLabel: some View {
+        Text("Sell")
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(Theme.accentText)
+            .padding(.horizontal, 12).padding(.vertical, 5)
+            .background(Capsule().fill(Color.white.opacity(0.1)))
+    }
+
+    private func sell(_ items: [SealedItem]) {
+        tycoon.sellSealed(items)
+        SFX.play(.coin)
+    }
+
+    private func open(_ items: [SealedItem]) {
+        guard !busy, let first = items.first else { return }
         busy = true
         Task {
-            if let set = await data.load(info) {
-                let packs: [OpenedPack] = tycoon.openSealed(item, set: set)
-                let product = TycoonProduct(kind: item.kind, name: item.name, price: 0, image: item.image)
+            var sets: [String: TycoonSet] = [:]
+            for id in Set(items.map(\.setID)) {
+                if let info = data.sets.first(where: { $0.id == id }) { sets[id] = await data.load(info) }
+            }
+            // a set that couldn't be loaded stays sealed
+            let here = items.filter { sets[$0.setID] != nil }
+            if here.count == 1, let set = sets[here[0].setID] {
+                let packs: [OpenedPack] = tycoon.openSealed(here[0], set: set)
+                let product = TycoonProduct(kind: here[0].kind, name: here[0].name, price: 0, image: here[0].image)
                 opened = OpenedProduct(set: set, product: product, packs: packs)
+            } else if here.count > 1 {
+                let packs = tycoon.openSealed(here, sets: sets)
+                tycoon.rememberOpening(packs)
+                let same = Set(here.map { $0.setID + $0.kind }).count == 1
+                bulk = BulkOpening(title: same ? productCount(here.count, first.kind) : "\(here.count) sealed products",
+                                   setName: sets.count == 1 ? first.setName : "\(sets.count) sets",
+                                   images: sets[first.setID]?.info.pack?.imageURLs ?? first.imageURLs,
+                                   paid: here.reduce(0) { $0 + $1.paid }, packs: packs)
             }
             busy = false
         }
@@ -528,10 +668,8 @@ struct TycoonRip: View {
 
     private var pack: OpenedPack? { packIndex < packs.count ? packs[packIndex] : nil }
     private var cardWidth: CGFloat { min(UIScreen.main.bounds.width * 0.62, 260) }
-    private var onePiece: Bool { opened.set.info.isOnePiece }
     private func rarityClass(_ c: OwnedCard) -> RarityClass {
-        opened.set.info.isJapanese ? RarityClass.japanese(c.rarity, name: c.name)
-                                   : RarityClass.of(c.rarity, name: c.name, onePiece: onePiece)
+        SlabRoller.rarityClass(of: c)
     }
 
     var body: some View {
@@ -807,7 +945,7 @@ struct TycoonRip: View {
             return
         }
         let kept = packs.filter { !$0.decided }
-        for p in kept { tycoon.keep(p) }
+        tycoon.keep(kept)
         let pictures = kept.flatMap(\.cards).sorted { $0.price > $1.price }.prefix(5).map(\.smallImages)
         dismiss()
         if !pictures.isEmpty {
@@ -868,10 +1006,8 @@ struct TycoonResults: View {
             }
             HStack(spacing: 10) {
                 Button {
-                    for i in packs.indices where !packs[i].decided {
-                        tycoon.keep(packs[i])
-                        packs[i].decided = true
-                    }
+                    tycoon.keep(open)
+                    for i in packs.indices where !packs[i].decided { packs[i].decided = true }
                     onDone()
                 } label: {
                     Text(open.isEmpty ? "Done" : "Keep all")
@@ -880,9 +1016,9 @@ struct TycoonResults: View {
                         .glowButton(Theme.accent, radius: 18)
                 }
                 Button {
+                    tycoon.sell(open)
+                    SFX.play(.coin)
                     for i in packs.indices where !packs[i].decided {
-                        tycoon.sell(packs[i])
-                        SFX.play(.coin)
                         packs[i].decided = true
                         packs[i].sold = true
                     }
@@ -904,7 +1040,7 @@ struct TycoonResults: View {
 }
 
 /// The best card of the opening, shown big under the packs
-private struct BestPullSpotlight: View {
+struct BestPullSpotlight: View {
     let card: OwnedCard
     let cardCount: Int
     @State private var glow = false

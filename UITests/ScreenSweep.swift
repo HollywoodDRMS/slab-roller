@@ -72,6 +72,11 @@ final class ScreenSweep: XCTestCase {
         Screen(name: "tycoon-japan", args: ["-startTab", "4", "-autoTycoon", "3", "-ciBalance", "5000"], wait: 16, pages: 2),
         Screen(name: "vintage-shop", args: ["-startTab", "4", "-autoTycoon", "1", "-autoTycoonSet", "Unseen Forces", "-ciBalance", "100"], wait: 14, pages: 2),
         Screen(name: "vintage-open", args: ["-startTab", "4", "-autoTycoon", "1", "-autoTycoonSet", "Unseen Forces", "-ciBalance", "5000"], wait: 16, pages: 2),
+        Screen(name: "bulk-amount", args: ["-startTab", "4", "-autoTycoon", "1", "-autoBulk", "10", "-autoBulkLook", "1", "-ciBalance", "50000"], wait: 14, pages: 2),
+        Screen(name: "bulk-opening", args: ["-startTab", "4", "-autoTycoon", "1", "-autoBulk", "10", "-ciBalance", "50000"], wait: 16, pages: 1),
+        Screen(name: "bulk-results", args: ["-startTab", "4", "-autoTycoon", "1", "-autoBulk", "10", "-ciBalance", "50000"], wait: 34, pages: 4),
+        Screen(name: "bulk-onepiece", args: ["-startTab", "4", "-autoTycoon", "2", "-autoBulk", "3", "-ciBalance", "50000"], wait: 34, pages: 2),
+        Screen(name: "vault", args: ["-startTab", "4", "-autoVault", "1", "-ciBalance", "50000"], wait: 10, pages: 3),
         Screen(name: "grading", args: ["-startTab", "4", "-autoGrade", "1"], wait: 12, pages: 2),
         Screen(name: "ar-slab", args: ["-startTab", "2", "-seedPack", "9", "-autoTilt", "1", "-autoAR", "1"], wait: 14, pages: 1),  // last: the AR view can stop the whole check on the simulator
     ]
@@ -89,6 +94,7 @@ final class ScreenSweep: XCTestCase {
     func test07() { sweep(group: 6) }
     func test08() { sweep(group: 7) }
     func test09() { sweep(group: 8) }
+    func test10() { sweep(group: 9) }
 
     private func sweep(group: Int) {
         continueAfterFailure = true
@@ -107,6 +113,12 @@ final class ScreenSweep: XCTestCase {
                 app.launch()
             }
             sleep(screen.wait)
+            // the "you've kept $1,000" popup covers the screen: close it like a player would
+            let bulk = screen.name.hasPrefix("bulk") || screen.name == "vault"
+            for _ in 0..<4 where bulk && app.buttons["Nice!"].waitForExistence(timeout: 2) {
+                app.buttons["Nice!"].tap()
+                sleep(1)
+            }
             let width = app.windows.firstMatch.frame.width
             let height = app.windows.firstMatch.frame.height
             var lastLook = ""
@@ -152,7 +164,13 @@ final class ScreenSweep: XCTestCase {
                     }
                 }
                 if page < screen.pages - 1 {
-                    app.swipeUp()
+                    if bulk {
+                        // from low on the screen: the pack at the top turns when it's dragged
+                        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+                    } else {
+                        app.swipeUp()
+                    }
                     sleep(1)
                 }
             }

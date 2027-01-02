@@ -693,6 +693,7 @@ final class TycoonStore: ObservableObject {
     @Published var sealed: [SealedItem] = [] { didSet { save() } }
 
     private var loading = true
+    private var batching = 0
 
     private struct Saved: Codable {
         var balance: Double
@@ -723,10 +724,19 @@ final class TycoonStore: ObservableObject {
             sealed = saved.sealed ?? []
         }
         loading = false
+        recoverOpening()
+    }
+
+    /// Several changes, saved once at the end (saving writes your whole collection)
+    private func batch(_ changes: () -> Void) {
+        batching += 1
+        changes()
+        batching -= 1
+        save()
     }
 
     private func save() {
-        guard !loading else { return }
+        guard !loading, batching == 0 else { return }
         let saved = Saved(balance: balance, cards: cards, packsOpened: packsOpened, spent: spent,
                           earned: earned, restarts: restarts, grading: grading, stats: stats, sealed: sealed)
         if let data = try? JSONEncoder().encode(saved) { try? data.write(to: file, options: .atomic) }
@@ -736,24 +746,26 @@ final class TycoonStore: ObservableObject {
     var sealedValue: Double { sealed.reduce(0) { $0 + $1.value } }
     var netWorth: Double { balance + collectionValue + sealedValue }
 
-    func canBuy(_ product: TycoonProduct) -> Bool { balance >= product.price - 0.0001 }
+    func canBuy(_ product: TycoonProduct, count: Int = 1) -> Bool { balance >= product.price * Double(count) - 0.0001 }
 
-    /// Rips every pack in a product (already paid for)
-    private func rip(kind: String, set: TycoonSet) -> [OpenedPack] {
-        let maker = PackMaker(set: set)
-        let count: Int = packsIn(kind, set: set.info)
+    /// Rips every pack in these products (already paid for)
+    private func rip(_ products: [(kind: String, set: TycoonSet)]) -> [OpenedPack] {
+        var makers: [String: PackMaker] = [:]
         var packs: [OpenedPack] = []
-        var best: Double = stats.bestPull
-        for (n, contents) in maker.packs(count).enumerated() {
-            let pulled: [OwnedCard] = contents.map { OwnedCard(card: $0, set: set.info) }
-            for c in pulled { best = max(best, c.price) }
-            packs.append(OpenedPack(number: n + 1, cards: pulled))
-        }
-        packsOpened += count
         var next = stats
-        next.bestPull = best
-        if kind == "box" { next.boxes += 1 }
-        if set.info.isOnePiece { next.onePiecePacks += count }
+        for (kind, set) in products {
+            let maker = makers[set.info.id] ?? PackMaker(set: set)
+            makers[set.info.id] = maker
+            let count: Int = packsIn(kind, set: set.info)
+            for contents in maker.packs(count) {
+                let pulled: [OwnedCard] = contents.map { OwnedCard(card: $0, set: set.info) }
+                for c in pulled { next.bestPull = max(next.bestPull, c.price) }
+                packs.append(OpenedPack(number: packs.count + 1, cards: pulled))
+            }
+            if kind == "box" { next.boxes += 1 }
+            if set.info.isOnePiece { next.onePiecePacks += count }
+        }
+        packsOpened += packs.count
         stats = next
         // share the best card of the lot with friends, if it's a big one
         if let top = packs.flatMap({ $0.cards }).max(by: { $0.price < $1.price }) { Online.brag(top) }
@@ -761,36 +773,90 @@ final class TycoonStore: ObservableObject {
         return packs
     }
 
-    /// Pays for a product and rips every pack in it
-    func buy(_ product: TycoonProduct, set: TycoonSet) -> [OpenedPack]? {
-        guard canBuy(product) else { return nil }
-        balance -= product.price
-        spent += product.price
-        return rip(kind: product.kind, set: set)
+    /// Pays for a product (or several of it) and rips every pack
+    func buy(_ product: TycoonProduct, set: TycoonSet, count: Int = 1) -> [OpenedPack]? {
+        guard count > 0, canBuy(product, count: count) else { return nil }
+        var packs: [OpenedPack] = []
+        batch {
+            let cost: Double = product.price * Double(count)
+            balance -= cost
+            spent += cost
+            packs = rip((0..<count).map { _ in (kind: product.kind, set: set) })
+        }
+        return packs
     }
 
     /// Buys a product to keep sealed
-    func buySealed(_ product: TycoonProduct, set: TycoonSetInfo) -> Bool {
-        guard canBuy(product) else { return false }
-        balance -= product.price
-        spent += product.price
-        sealed.insert(SealedItem(id: UUID(), setID: set.id, setName: set.name, kind: product.kind, name: product.name,
-                                 image: product.image, paid: product.price, bought: Date(), value: product.price), at: 0)
+    func buySealed(_ product: TycoonProduct, set: TycoonSetInfo, count: Int = 1) -> Bool {
+        guard count > 0, canBuy(product, count: count) else { return false }
+        batch {
+            let cost: Double = product.price * Double(count)
+            balance -= cost
+            spent += cost
+            let items = (0..<count).map { _ in
+                SealedItem(id: UUID(), setID: set.id, setName: set.name, kind: product.kind, name: product.name,
+                           image: product.image, paid: product.price, bought: Date(), value: product.price)
+            }
+            sealed.insert(contentsOf: items, at: 0)
+        }
         return true
     }
 
     /// Opens something you kept sealed
-    func openSealed(_ item: SealedItem, set: TycoonSet) -> [OpenedPack] {
-        sealed.removeAll { $0.id == item.id }
-        return rip(kind: item.kind, set: set)
+    func openSealed(_ item: SealedItem, set: TycoonSet) -> [OpenedPack] { openSealed([item], sets: [set.info.id: set]) }
+
+    /// Opens several sealed products at once (those whose set is loaded)
+    func openSealed(_ items: [SealedItem], sets: [String: TycoonSet]) -> [OpenedPack] {
+        let here = Set(sealed.map(\.id))
+        let opening = items.filter { here.contains($0.id) && sets[$0.setID] != nil }
+        let gone = Set(opening.map(\.id))
+        var packs: [OpenedPack] = []
+        batch {
+            sealed.removeAll { gone.contains($0.id) }
+            packs = rip(opening.map { (kind: $0.kind, set: sets[$0.setID]!) })
+        }
+        return packs
     }
 
-    func sellSealed(_ item: SealedItem) {
-        guard sealed.contains(where: { $0.id == item.id }) else { return }
-        sealed.removeAll { $0.id == item.id }
-        let gain: Double = sellValue(item.value)
-        balance += gain
-        earned += gain
+    // MARK: Big openings
+
+    /// The cards of a big opening that hasn't been sorted yet. If the app is closed halfway, they're kept next time.
+    private var openingFile: URL { file.deletingLastPathComponent().appendingPathComponent("tycoon-opening.json") }
+
+    func rememberOpening(_ packs: [OpenedPack]) {
+        if let data = try? JSONEncoder().encode(packs.flatMap(\.cards)) { try? data.write(to: openingFile, options: .atomic) }
+    }
+
+    /// Keeps some cards and sells the others, all in one go
+    func settle(keep: [OwnedCard], sell: [OwnedCard]) {
+        batch {
+            if !keep.isEmpty { cards.insert(contentsOf: keep, at: 0) }
+            let gain: Double = sellValue(sell.reduce(0) { $0 + $1.price })
+            balance += gain
+            earned += gain
+        }
+        try? FileManager.default.removeItem(at: openingFile)
+    }
+
+    private func recoverOpening() {
+        guard let data = try? Data(contentsOf: openingFile) else { return }
+        let known = Set(cards.map(\.id))
+        let lost = ((try? JSONDecoder().decode([OwnedCard].self, from: data)) ?? []).filter { !known.contains($0.id) }
+        settle(keep: lost, sell: [])
+    }
+
+    func sellSealed(_ item: SealedItem) { sellSealed([item]) }
+
+    func sellSealed(_ items: [SealedItem]) {
+        let wanted = Set(items.map(\.id))
+        let here = sealed.filter { wanted.contains($0.id) }
+        guard !here.isEmpty else { return }
+        batch {
+            sealed.removeAll { wanted.contains($0.id) }
+            let gain: Double = here.reduce(0) { $0 + sellValue($1.value) }
+            balance += gain
+            earned += gain
+        }
     }
 
     /// Updates sealed values from today's prices
@@ -839,6 +905,15 @@ final class TycoonStore: ObservableObject {
     }
 
     func keep(_ pack: OpenedPack) { cards.insert(contentsOf: pack.cards, at: 0) }
+
+    func keep(_ packs: [OpenedPack]) {
+        // the last pack ends up on top, like keeping them one by one
+        if !packs.isEmpty { cards.insert(contentsOf: packs.reversed().flatMap(\.cards), at: 0) }
+    }
+
+    func sell(_ packs: [OpenedPack]) {
+        batch { for p in packs { sell(p) } }
+    }
 
     func sellValue(_ value: Double) -> Double { (value * TycoonStore.sellRate * 100).rounded() / 100 }
 
