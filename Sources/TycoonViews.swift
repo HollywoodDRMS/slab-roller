@@ -438,7 +438,7 @@ struct SetShop: View {
             opened = OpenedProduct(set: set, product: product, packs: packs)
         } else {
             tycoon.rememberOpening(packs)
-            bulk = BulkOpening(title: productCount(amount, product.kind), setName: info.name, images: product.imageURLs,
+            bulk = BulkOpening(title: productCount(amount, product.kind), setName: info.name, images: (info.pack ?? product).imageURLs,
                                paid: product.price * Double(amount), packs: packs)
         }
     }
@@ -629,7 +629,8 @@ struct SealedVault: View {
                 tycoon.rememberOpening(packs)
                 let same = Set(here.map { $0.setID + $0.kind }).count == 1
                 bulk = BulkOpening(title: same ? productCount(here.count, first.kind) : "\(here.count) sealed products",
-                                   setName: sets.count == 1 ? first.setName : "\(sets.count) sets", images: first.imageURLs,
+                                   setName: sets.count == 1 ? first.setName : "\(sets.count) sets",
+                                   images: sets[first.setID]?.info.pack?.imageURLs ?? first.imageURLs,
                                    paid: here.reduce(0) { $0 + $1.paid }, packs: packs)
             }
             busy = false

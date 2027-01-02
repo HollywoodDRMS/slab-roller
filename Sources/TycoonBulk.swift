@@ -9,6 +9,7 @@ struct BulkOpening: Identifiable {
     /// "10 Booster Boxes"
     let title: String
     let setName: String
+    /// The pack that's ripped on screen
     let images: [URL]
     let paid: Double
     let packs: [OpenedPack]
