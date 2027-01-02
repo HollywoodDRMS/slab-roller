@@ -567,6 +567,7 @@ struct SealedVault: View {
                 Text("Paid \(money(pile.paid)) · now \(money(pile.value)) (" + (change >= 0 ? "+" : "−") + money(abs(change)) + ")")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(change >= 0 ? Theme.value : Theme.loss)
+                    .lineLimit(1).minimumScaleFactor(0.75)
             }
             Spacer(minLength: 4)
             VStack(spacing: 6) {
